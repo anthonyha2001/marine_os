@@ -118,3 +118,31 @@ export async function reorderLines(slug: CompanySlug): Promise<ReorderLine[]> {
       };
     });
 }
+
+/** Days from order to receipt per supplier id, learned from received purchase orders (absent when none). */
+export async function supplierLeadDays(slug: CompanySlug): Promise<Record<string, number>> {
+  return (await loadPurchasingFacts(await companyIdFor(slug))).lead;
+}
+
+async function loadBoughtFrom(companyId: string, supplierId: string) {
+  "use cache";
+  cacheTag(DATA_TAG, tags.purchases(companyId));
+  cacheLife("hours");
+  const items = await prisma.purchaseItem.findMany({
+    where: { purchase: { companyId, supplierId } },
+    select: { productId: true, quantity: true, unitPriceHT: true, product: { select: { code: true, name: true } }, purchase: { select: { purchaseDate: true } } },
+  });
+  return items.map((i) => ({
+    productId: i.productId,
+    code: i.product.code,
+    name: i.product.name,
+    date: i.purchase.purchaseDate,
+    unitPriceHT: Number(i.unitPriceHT),
+    quantity: Number(i.quantity),
+  }));
+}
+
+/** Every line bought from one supplier by this company, for its price history. */
+export async function boughtFrom(slug: CompanySlug, supplierId: string) {
+  return loadBoughtFrom(await companyIdFor(slug), supplierId);
+}

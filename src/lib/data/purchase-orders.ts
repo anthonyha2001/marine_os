@@ -30,6 +30,7 @@ async function loadPurchaseOrders(companyId: string) {
       reference: true,
       totalTTC: true,
       purchaseId: true,
+      supplierId: true,
       supplier: { select: { name: true } },
       _count: { select: { lines: true } },
     },
@@ -44,6 +45,7 @@ async function loadPurchaseOrders(companyId: string) {
     reference: o.reference,
     totalTTC: Number(o.totalTTC),
     purchaseId: o.purchaseId,
+    supplierId: o.supplierId,
     supplierName: o.supplier.name,
     lineCount: o._count.lines,
   }));

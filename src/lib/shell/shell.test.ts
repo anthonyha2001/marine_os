@@ -80,5 +80,6 @@ test("objectFromPath: record pages are recognised, list and new pages are not", 
   assert.equal(objectFromPath("/c/xpert-marine/customers/messages"), null);
   assert.equal(objectFromPath("/c/xpert-marine/offers/new"), null);
   assert.equal(objectFromPath("/c/xpert-marine/inventory/counts"), null);
+  assert.equal(objectFromPath("/c/xpert-marine/purchase-orders/reorder"), null);
   assert.equal(objectFromPath("/c/xpert-marine/invoices"), null);
 });

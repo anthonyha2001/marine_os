@@ -14,7 +14,12 @@ async function NewPurchaseOrder({ params, searchParams }: { params: Promise<{ co
   const [{ company }, search] = await Promise.all([params, searchParams]);
   const { slug } = await requireModule(company, "purchases");
   const [suppliers, catalogue] = await Promise.all([listSuppliers(), productCatalogue()]);
-  const prefill = search.lines ? await fromSuggestions(slug, search, suppliers, catalogue) : undefined;
+  // ?supplier= alone (from a supplier page) only chooses the supplier.
+  const prefill = search.lines
+    ? await fromSuggestions(slug, search, suppliers, catalogue)
+    : suppliers.some((s) => s.id === search.supplier)
+      ? { supplierId: search.supplier!, expectedDate: businessToday(), notes: "", rows: [] }
+      : undefined;
 
   if (suppliers.length === 0) {
     return (

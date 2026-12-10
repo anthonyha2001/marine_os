@@ -44,3 +44,41 @@ export function learnedLeadDays(received: { supplierId: string; orderDate: Date;
   }
   return new Map([...sums].map(([id, s]) => [id, Math.max(1, Math.ceil(s.days / s.n))]));
 }
+
+export type BoughtLine = { productId: string; code: string; name: string; date: Date; unitPriceHT: number; quantity: number };
+export type PriceHistory = {
+  productId: string;
+  code: string;
+  name: string;
+  lastPrice: number;
+  lastDate: Date;
+  previousPrice: number | null;
+  /** Change from the previous different purchase, in percent (null when bought once or never changed). */
+  change: number | null;
+  times: number;
+  quantity: number;
+};
+
+/** Price paid per product from one supplier: last price, the one before, and how it moved (vendor price history). */
+export function priceHistory(lines: BoughtLine[]): PriceHistory[] {
+  const byProduct = new Map<string, BoughtLine[]>();
+  for (const l of lines) byProduct.set(l.productId, [...(byProduct.get(l.productId) ?? []), l]);
+  return [...byProduct.values()]
+    .map((rows) => {
+      const sorted = [...rows].sort((a, b) => b.date.getTime() - a.date.getTime());
+      const last = sorted[0];
+      const previous = sorted.find((r) => r.date.getTime() < last.date.getTime() && r.unitPriceHT !== last.unitPriceHT) ?? null;
+      return {
+        productId: last.productId,
+        code: last.code,
+        name: last.name,
+        lastPrice: last.unitPriceHT,
+        lastDate: last.date,
+        previousPrice: previous?.unitPriceHT ?? null,
+        change: previous && previous.unitPriceHT > 0 ? Math.round(((last.unitPriceHT - previous.unitPriceHT) / previous.unitPriceHT) * 1000) / 10 : null,
+        times: rows.length,
+        quantity: rows.reduce((s, r) => s + r.quantity, 0),
+      };
+    })
+    .sort((a, b) => b.lastDate.getTime() - a.lastDate.getTime() || a.name.localeCompare(b.name));
+}

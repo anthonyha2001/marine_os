@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { learnedLeadDays, reorder } from "./reorder";
+import { learnedLeadDays, priceHistory, reorder } from "./reorder";
 
 test("reorder: below the reorder point tops up to it plus 30 days of use", () => {
   // 90 used in 90 days = 1 a day; 14 days lead + 5 minimum = reorder point 19.
@@ -29,4 +29,16 @@ test("learnedLeadDays: average days from order to receipt per supplier", () => {
   ]);
   assert.equal(m.get("a"), 13);
   assert.equal(m.get("b"), 1);
+});
+
+test("priceHistory: last price, previous different price and change", () => {
+  const D = (s: string) => new Date(`${s}T00:00:00Z`);
+  const line = (date: string, price: number, productId = "p") => ({ productId, code: "1", name: productId, date: D(date), unitPriceHT: price, quantity: 2 });
+  const [p, q] = priceHistory([line("2026-01-10", 100), line("2026-03-10", 100), line("2026-06-10", 110), line("2026-02-01", 50, "q")]);
+  assert.equal(p.lastPrice, 110);
+  assert.equal(p.previousPrice, 100);
+  assert.equal(p.change, 10);
+  assert.equal(p.times, 3);
+  assert.equal(p.quantity, 6);
+  assert.equal(q.change, null);
 });

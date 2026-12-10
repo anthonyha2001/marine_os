@@ -91,3 +91,4 @@ References first (Shopify POS, Odoo, web.dev). Pages opened while online are **k
 - New **Reorder suggestions** page (Purchasing menu): per supplier, what to order and how many, with on hand, on order, needed by job cards, use in 90 days, reorder point and last price; "Create draft order" fills a new purchase order.
 - Purchase orders list rebuilt on the kit: metrics, views Open / Late / Due in 14 days / Drafts / Received / Cancelled / All, "N days late" badges.
 - Calculation in `src/lib/reorder.ts` with tests. No schema change, no posting change.
+- Later the same day: Purchases list with amounts left to pay (views To pay, Overdue, Due in 7 days, Paid; Pay link); Suppliers list on the kit with this company's figures; new supplier record page with prices paid, open orders and invoices.
