@@ -1,0 +1,12 @@
+# Progress
+
+## Phase 0: Foundation (2026-12-10), complete
+
+- Cloned the repo; created branch `next`. `main` is untouched.
+- Local database: Docker container `marineos_next_pg` (Postgres 16, port 55432) and a local `.env` (git-ignored). The production Supabase is not used.
+- Audit written (REPOSITORY_AUDIT.md), vision and scope (VISION.md), three design directions with the decision (DESIGN_SYSTEM.md), architecture (ARCHITECTURE.md), roadmap, queue, decisions, feature inventory.
+- Skills located and read: taste-skill (`design-taste-frontend`), web-design-guidelines, design-md-library (Linear, Raycast and Apple read for the directions), playwright-cli (CLI 0.1.25 installed). How each is applied is in DECISIONS.md D-010 and DESIGN_SYSTEM.md.
+- Drafted ahead for later phases, not yet wired or committed: desk store, registries, calculator, desk server actions (see TASK_QUEUE.md).
+- `npm install` was still running at the end of the phase (very slow registry downloads today); nothing has been run against the app yet.
+
+Waiting for the owner's command to start phase 1.
