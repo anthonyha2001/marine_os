@@ -1,4 +1,6 @@
 import {
+  Hourglass,
+  CalendarRange,
   PackagePlus,
   History,
   Gauge,
@@ -68,6 +70,8 @@ export const NAV_ICONS: Record<NavIcon, LucideIcon> = {
   journal: BookOpen,
   chart: ListTree,
   profit: TrendingUp,
+  ageing: Hourglass,
+  forecast: CalendarRange,
   cheques: FileCheck2,
   reconcile: CheckCheck,
   appointments: CalendarDays,

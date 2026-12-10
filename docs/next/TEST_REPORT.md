@@ -128,3 +128,8 @@ Screenshots: `docs/next/shots/phase-7/`.
 - `npm test`: 33 pass (new `src/lib/stock.test.ts`: running balance, daily levels, dead stock). `tsc` and eslint clean.
 - Browser (Xpert Marine, 1440 / 390, light and dark; shots in `docs/next/shots/phase-9`): stock value $28,235.20 over 14 products in stock; product 1003 shows 3 movements linked to YME-55120, JC-2026-0001 and JC-2026-0002 with balances 12 → 11 → 10; edit pop-up opens; A4 labels with "one per item in stock" printed 10 + 6 labels; services show 12-month billing (Labour $1,215); transfers and counts render their empty states.
 - Demo data note: every movement was recorded when the database was filled, so "last moved" is today and nothing is dead stock yet.
+
+## Phase 10 (2026-12-10)
+
+- `npm test`: 38 pass (new `src/lib/finance.test.ts`: bucket edges at 30/31/90/91 days, ageing rows and totals, weekly forecast with overdue apart, reconciliation match of 1/2/3 lines, quarter presets across the year end). `tsc` and eslint clean.
+- Browser (Xpert Marine; shots in `docs/next/shots/phase-10`): ageing receivable $1,935.12 (Rami Saade $771.73 in 61–90), payable $3,827.99 all 31–60 (matches the purchases list); cash forecast starts at −$31,948.58, the same as Cash & bank (demo books have no opening capital), with everything past due shown apart; reconciliation: statement −$27,774.42 → suggested JV-2026-00002 + JV-2026-00004, "Tick them" balanced it (not saved); quick periods highlight the active one. The demo has no cheques, so the calendar showed its empty state.

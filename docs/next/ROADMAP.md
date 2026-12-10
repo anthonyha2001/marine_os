@@ -104,7 +104,7 @@ Keep working through internet and power cuts. Today the app is installable but s
 - Redesign: Products, Product record, Services, Serials, Counts, Transfers.
 - **New:** stock value by product and in total; movement history with a chart per product; dead stock (no movement in 90 days); barcode label printing.
 
-## Phase 10: Money and accounting
+## Phase 10: Money and accounting (new tools done 2026-12-10; list redesigns of receipts, vouchers, journal, accounts still open)
 
 - Redesign: Receipts, Vouchers, Cheques, Cash & bank, Overview, Reports, Profit, Journal, Chart of accounts, Reconciliation.
 - **New:** **receivables and payables ageing** (0-30, 31-60, 61-90, 90+); a cash-flow view; a VAT summary per period for the declaration; cheque calendar; reconciliation with suggested matches.

@@ -4,6 +4,7 @@ import { useActionState, useMemo, useState, useTransition } from "react";
 import { Undo2 } from "lucide-react";
 import { finishReconciliation, undoReconciliation, type ReconcileState } from "@/lib/actions/reconcile";
 import { formatMoney, round2 } from "@/lib/money";
+import { linesForDifference } from "@/lib/finance";
 import { useFeedback } from "@/components/feedback";
 import { FormMessage, Kbd, StickyActions, cardClass, inputClass, labelClass, primaryButton, secondaryButtonSm } from "@/components/ui";
 
@@ -23,6 +24,11 @@ export function ReconcileForm({ companySlug, accountId, openingBalance, lines, d
   const cleared = round2(openingBalance + visible.filter((l) => ticked.has(l.id)).reduce((s, l) => s + l.debit - l.credit, 0));
   const statement = balance === "" ? null : Number(balance);
   const diff = statement === null ? null : round2(statement - cleared);
+  // Unticked lines that add up exactly to the difference: probably on the statement but not ticked yet.
+  const suggestion = useMemo(
+    () => (diff ? linesForDifference(visible.filter((l) => !ticked.has(l.id)).map((l) => ({ id: l.id, amount: l.debit - l.credit })), diff) : null),
+    [diff, visible, ticked],
+  );
   const toggle = (id: string) =>
     setTicked((t) => {
       const n = new Set(t);
@@ -54,6 +60,17 @@ export function ReconcileForm({ companySlug, accountId, openingBalance, lines, d
           <p className={`font-semibold ${diff === 0 ? "text-success" : "text-danger"}`}>{diff === null ? "Enter the statement balance" : diff === 0 ? "Balanced ✓" : `Difference: ${formatMoney(diff)}`}</p>
         </div>
       </div>
+      {suggestion && (
+        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-200">
+          <span>
+            {suggestion.length === 1 ? "One unticked line equals" : `${suggestion.length} unticked lines add up to`} the difference:{" "}
+            {visible.filter((l) => suggestion.includes(l.id)).map((l) => `${l.number} (${formatMoney(l.debit - l.credit)})`).join(", ")}. Check they are on the statement.
+          </span>
+          <button type="button" className={secondaryButtonSm} onClick={() => setTicked((t) => new Set([...t, ...suggestion]))}>
+            Tick {suggestion.length === 1 ? "it" : "them"}
+          </button>
+        </div>
+      )}
       <div className={`${cardClass} mt-4 overflow-x-auto`}>
         <table className="w-full min-w-[48rem] text-sm">
           <thead className="bg-surface-2 text-left text-[11px] font-semibold uppercase tracking-wider text-muted">

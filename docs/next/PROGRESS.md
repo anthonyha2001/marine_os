@@ -99,3 +99,12 @@ References first (Shopify POS, Odoo, web.dev). Pages opened while online are **k
 - Product page: on hand, value, use in 90 days, last moved; stock level chart (180 days, minimum line, hover); every movement with its document and the quantity after it; edit in a pop-up; print label.
 - Services with what each earned in 12 months; stock counts valued at cost; transfers with To receive / On the way views.
 - Label page shared by the till and the stock pages.
+
+## Phase 10: money and accounting (new tools done 2026-12-10)
+
+- Ageing (Accounting → Ageing): customers and suppliers by 0 / 1–30 / 31–60 / 61–90 / 90+ days past due.
+- Cash forecast (Accounting → Cash forecast): 8 weeks from cash and bank, invoices, bills and cheques by date; past-due shown apart.
+- Cheques: Calendar view by week of cheque date.
+- Bank reconciliation: suggests the 1–3 unticked lines that explain the difference.
+- Quick periods (month, quarter, last quarter, year) on all finance reports, for the quarterly VAT return.
+- Still to do in this area: receipts, vouchers, journal and chart of accounts lists on the kit (they work as before).

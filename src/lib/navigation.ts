@@ -33,6 +33,8 @@ export type NavIcon =
   | "profit"
   | "cheques"
   | "reconcile"
+  | "ageing"
+  | "forecast"
   | "appointments"
   | "pos"
   | "vessels"
@@ -175,6 +177,8 @@ export const NAV: NavGroup[] = [
       { label: "Journal", path: "finance/journal", module: "accounting", icon: "journal" },
       { label: "Chart of accounts", path: "finance/accounts", module: "accounting", icon: "chart" },
       { label: "Bank reconciliation", path: "finance/reconcile", module: "accounting", icon: "reconcile" },
+      { label: "Ageing", path: "finance/ageing", module: "accounting", icon: "ageing" },
+      { label: "Cash forecast", path: "finance/forecast", module: "accounting", icon: "forecast" },
     ],
   },
   {

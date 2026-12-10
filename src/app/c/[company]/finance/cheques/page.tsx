@@ -12,6 +12,7 @@ import { COMPANIES } from "@/lib/permissions";
 import { Modal } from "@/components/modal";
 import { Badge, EmptyState, PageHeader, StatCard, cardClass, primaryButton, secondaryButton, secondaryButtonSm, tdClass, thClass } from "@/components/ui";
 import { LinkTabs } from "../finance-ui";
+import { ChequeCalendar } from "./cheque-calendar";
 import { ChequeRowActions, ClearChequeForm, IssuedChequeForm, ReceivedChequeForm } from "./cheque-forms";
 
 type Search = { view?: string; new?: string; clear?: string; saved?: string; cleared?: string };
@@ -24,9 +25,9 @@ async function ChequesContent({ params, searchParams }: { params: Promise<{ comp
   const all = await listCheques(slug);
   const todayIso = businessToday();
   const weekIso = new Date(new Date(`${todayIso}T00:00:00Z`).getTime() + 7 * 86400000).toISOString().slice(0, 10);
-  const view = ["received", "issued", "settled", "all"].includes(search.view ?? "") ? search.view! : "received";
+  const view = ["received", "issued", "calendar", "settled", "all"].includes(search.view ?? "") ? search.view! : "received";
   const shown = all.filter((c) =>
-    view === "received" ? c.direction === "RECEIVED" && isOpenCheque(c) : view === "issued" ? c.direction === "ISSUED" && isOpenCheque(c) : view === "settled" ? !isOpenCheque(c) : true,
+    view === "received" ? c.direction === "RECEIVED" && isOpenCheque(c) : view === "calendar" ? isOpenCheque(c) : view === "issued" ? c.direction === "ISSUED" && isOpenCheque(c) : view === "settled" ? !isOpenCheque(c) : true,
   );
   const openIn = all.filter((c) => c.direction === "RECEIVED" && isOpenCheque(c));
   const openOut = all.filter((c) => c.direction === "ISSUED" && isOpenCheque(c));
@@ -73,14 +74,17 @@ async function ChequesContent({ params, searchParams }: { params: Promise<{ comp
           tabs={[
             { key: "received", label: `Received (${openIn.length})`, href: base },
             { key: "issued", label: `Given (${openOut.length})`, href: `${base}?view=issued` },
+            { key: "calendar", label: "Calendar", href: `${base}?view=calendar` },
             { key: "settled", label: "Cleared, bounced & cancelled", href: `${base}?view=settled` },
             { key: "all", label: `All (${all.length})`, href: `${base}?view=all` },
           ]}
         />
       </div>
       <div className={`${cardClass} mt-4 overflow-x-auto`}>
-        {shown.length === 0 ? (
-          <EmptyState icon={FileCheck2} title="No cheques here" />
+        {view === "calendar" && shown.length > 0 ? (
+          <ChequeCalendar cheques={shown} todayIso={todayIso} />
+        ) : shown.length === 0 ? (
+          <EmptyState icon={FileCheck2} title="No cheques here" description={view === "calendar" ? "No open cheque: nothing to collect or to be paid." : undefined} />
         ) : (
           <table className="w-full min-w-[64rem] text-sm">
             <thead>

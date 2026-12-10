@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { businessToday, parseDay, parseDayEnd } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
+import { periodPresets } from "@/lib/finance";
+import { withParams } from "@/lib/url";
 import { inputClass, secondaryButton } from "@/components/ui";
 
 // Small pieces shared by the finance pages.
@@ -44,6 +46,16 @@ export function PeriodFilter({
       <button type="submit" className={`${secondaryButton} h-9`}>
         Apply
       </button>
+      <nav aria-label="Quick periods" className="flex flex-wrap items-center gap-1 pb-1.5 text-xs">
+        {periodPresets(businessToday()).map((p) => {
+          const on = p.from === from && p.to === to;
+          return (
+            <Link key={p.key} href={withParams(action, { ...keep, from: p.from, to: p.to })} aria-current={on ? "true" : undefined} className={`rounded-md px-2 py-1 font-medium ${on ? "bg-brand/10 text-brand" : "text-muted hover:bg-surface-2 hover:text-foreground"}`}>
+              {p.label}
+            </Link>
+          );
+        })}
+      </nav>
     </form>
   );
 }
