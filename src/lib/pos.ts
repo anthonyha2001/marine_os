@@ -58,7 +58,8 @@ export const canSetRate = (role: Role) => role === "ADMIN" || role === "MANAGER"
 /** LBP amounts are handled in steps of 1,000 (smaller notes aren't in use). */
 export const LBP_STEP = 1000;
 export const roundLbp = (value: number) => Math.round(value / LBP_STEP) * LBP_STEP;
-export const ceilLbp = (value: number) => Math.ceil(value / LBP_STEP - 1e-9) * LBP_STEP;
+// "+ 0" turns -0 (Math.ceil of a tiny negative) into 0, so an empty sale shows "LBP 0", not "LBP -0".
+export const ceilLbp = (value: number) => Math.ceil(value / LBP_STEP - 1e-9) * LBP_STEP + 0;
 
 const lbpFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 export const formatLbp = (value: number) => `LBP ${lbpFormat.format(value)}`;
@@ -134,4 +135,38 @@ export const SALE_STATUS = { COMPLETED: "Completed", PARTLY_REFUNDED: "Partly re
 export function shiftDifference(s: { expectedUsd: number | null; expectedLbp: number | null; countedUsd: number | null; countedLbp: number | null; closeRate: number | null }) {
   if (s.countedUsd === null || s.expectedUsd === null || s.countedLbp === null || s.expectedLbp === null || !s.closeRate) return null;
   return round2(s.countedUsd - s.expectedUsd + (s.countedLbp - s.expectedLbp) / s.closeRate);
+}
+
+// ---------------------------------------------------------------- quick-add tiles
+
+/**
+ * The till's quick-add tiles: the products sold most (pieces, net of refunds) since `sinceIso`,
+ * as Shopify POS suggests smart-grid tiles from what staff sell most.
+ */
+export function topSellers(
+  sales: { saleDate: Date; lines: { productId: string; quantity: number; refunded: number }[] }[],
+  sinceIso: string,
+  limit = 12,
+) {
+  const qty = new Map<string, number>();
+  for (const s of sales) {
+    if (s.saleDate.toISOString().slice(0, 10) < sinceIso) continue;
+    for (const l of s.lines) qty.set(l.productId, (qty.get(l.productId) ?? 0) + l.quantity - l.refunded);
+  }
+  return [...qty.entries()]
+    .filter(([, n]) => n > 0)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, limit)
+    .map(([id]) => id);
+}
+
+// ---------------------------------------------------------------- counting the drawer
+
+/** Notes counted at closing (Odoo's and Lightspeed's count by denomination). Coins go in "other". */
+export const USD_NOTES = [100, 50, 20, 10, 5, 1] as const;
+export const LBP_NOTES = [100000, 50000, 20000, 10000, 5000, 1000] as const;
+
+/** Total of a count: pieces per note plus any loose amount. */
+export function countTotal(notes: readonly number[], pieces: number[], other = 0) {
+  return round2(notes.reduce((sum, n, i) => sum + n * Math.max(0, Math.floor(pieces[i] || 0)), 0) + Math.max(0, other));
 }

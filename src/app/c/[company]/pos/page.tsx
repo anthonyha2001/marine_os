@@ -6,7 +6,9 @@ import { requireModule } from "@/lib/auth";
 import { expectedCash, getPosRules, getRate, listSales, openShiftFor, posCatalogue } from "@/lib/data/pos";
 import { listCustomers } from "@/lib/data/sales";
 import { formatMoney, round2 } from "@/lib/money";
-import { canSetRate, formatRate, hasPos, rulesFor } from "@/lib/pos";
+import { canSetRate, formatRate, hasPos, rulesFor, topSellers } from "@/lib/pos";
+import { businessToday } from "@/lib/dates";
+import { addDays } from "@/lib/dashboard/compute";
 import { COMPANIES } from "@/lib/permissions";
 import { Modal } from "@/components/modal";
 import { EmptyState, PageHeader, cardClass, secondaryButton } from "@/components/ui";
@@ -93,6 +95,11 @@ async function PosContent({ params, searchParams }: { params: Promise<{ company:
   const shiftSales = sales.filter((s) => s.shiftId === shift.id);
   const takings = round2(shiftSales.reduce((s, x) => s + x.totalTTC, 0));
   const expected = expectedCash(shift, sales);
+  // Card taken in this shift, less card refunds made in it (the card machine's total to check).
+  const cardTaken = round2(
+    shiftSales.reduce((s, x) => s + x.paidCard, 0) -
+      sales.flatMap((x) => x.refunds).filter((r) => r.shiftId === shift.id && r.method === "CARD").reduce((s, r) => s + r.totalTTC, 0),
+  );
 
   return (
     <>
@@ -129,7 +136,8 @@ async function PosContent({ params, searchParams }: { params: Promise<{ company:
         <PosTerminal
           companySlug={slug}
           products={products}
-          customers={customers.map((c) => ({ id: c.id, name: c.name, taxNumber: c.taxNumber }))}
+          customers={customers.map((c) => ({ id: c.id, name: c.name, taxNumber: c.taxNumber, phone: c.phone }))}
+          quick={topSellers(sales, addDays(businessToday(), -90))}
           rate={rate.lbpPerUsd}
           rules={rules}
         />
@@ -140,6 +148,7 @@ async function PosContent({ params, searchParams }: { params: Promise<{ company:
           <CloseShiftForm key={crypto.randomUUID()} companySlug={slug} shiftId={shift.id} expectedUsd={rules.blindClose ? 0 : expected.usd}
             expectedLbp={rules.blindClose ? 0 : expected.lbp}
             rate={rate.lbpPerUsd}
+            cardTaken={cardTaken}
             blind={rules.blindClose}
           />
         </Modal>

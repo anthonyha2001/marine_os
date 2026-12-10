@@ -69,6 +69,19 @@ A task is done only when it works, meets the design system, has its states (load
 **Waiting for the owner (schema):** time clocked per technician (DockMaster time clock), checklist templates per job type (Odoo worksheets), photos on job cards, a hold reason, parts reserved in stock. Drag and drop on the planning board.
 **Still not done:** table density and column choice, combobox, date and money fields (carried since phase 1).
 
-## Phase 6: point of sale (next, on the owner's command)
+## Phase 6: point of sale (done 2026-12-10)
 
-See ROADMAP.md, phase 6.
+1. ✔ References: Odoo POS, Shopify POS, Lightspeed (sources in `marine-erp-references.md`).
+2. ✔ Best-seller tiles on the till (last 90 days, net of refunds; tested pure function). Tapping a tile honours "3*".
+3. ✔ Hold sale / Held sales: kept in this browser, so on this till only; resuming takes today's prices and stock.
+4. ✔ Customer search at the till by name or phone, instead of a long dropdown.
+5. ✔ Closing: count note by note (USD and LBP notes plus loose amount; tested), card takings shown to check against the card machine.
+6. ✔ Shifts list on the kit with figures and a "Short or over" view; counter sales on the kit.
+7. ✔ Fixed: an empty sale showed "LBP -0".
+
+**Waiting for the owner (schema):** held sales shared between tills (needs a table); counted notes saved with the shift.
+**Still not done:** table density and column choice, combobox, date and money fields (carried since phase 1).
+
+## Phase 7: offline mode (next, on the owner's command)
+
+See ROADMAP.md, phase 7.

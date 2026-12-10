@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { closeShift, openShift, setExchangeRate, type PosFormState } from "@/lib/actions/pos";
 import { formatMoney, round2 } from "@/lib/money";
-import { formatLbp, formatRate } from "@/lib/pos";
+import { LBP_NOTES, USD_NOTES, countTotal, formatLbp, formatRate } from "@/lib/pos";
 import { useFocusOnShow } from "@/components/use-focus-on-show";
 import { FormMessage, Kbd, inputClass, labelClass, primaryButton } from "@/components/ui";
 
@@ -59,6 +59,7 @@ export function CloseShiftForm({
   expectedUsd,
   expectedLbp,
   rate,
+  cardTaken = 0,
   blind = false,
 }: {
   companySlug: string;
@@ -66,6 +67,8 @@ export function CloseShiftForm({
   expectedUsd: number;
   expectedLbp: number;
   rate: number;
+  /** Card payments taken in this shift, to check against the card machine's slip. */
+  cardTaken?: number;
   /** Count without seeing what the drawer should hold (set in the POS settings). */
   blind?: boolean;
 }) {
@@ -77,6 +80,7 @@ export function CloseShiftForm({
   const diffLbp = Math.round(num(lbp) - expectedLbp);
   const total = round2(diffUsd + diffLbp / rate);
   const counted = usd !== "" && lbp !== "";
+  const [byNote, setByNote] = useState(false);
 
   return (
     <form action={formAction} data-save-shortcut className="space-y-4">
@@ -88,6 +92,21 @@ export function CloseShiftForm({
           <p className="tabular mt-1">
             {formatMoney(expectedUsd)} and {formatLbp(expectedLbp)}
           </p>
+          {cardTaken > 0 && (
+            <p className="mt-2 text-muted">
+              Card payments: <span className="tabular font-medium text-navy">{formatMoney(cardTaken)}</span>. Check it against the card machine&apos;s end-of-day slip; it is not in the drawer.
+            </p>
+          )}
+        </div>
+      )}
+      <label className="flex items-center gap-2 text-sm text-navy">
+        <input type="checkbox" checked={byNote} onChange={(e) => setByNote(e.target.checked)} className="size-4 accent-brand" />
+        Count note by note
+      </label>
+      {byNote && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <NoteCount title="USD" notes={USD_NOTES} format={(n) => `$${n}`} otherLabel="Coins and other USD" onTotal={(t) => setUsd(String(t))} />
+          <NoteCount title="LBP" notes={LBP_NOTES} format={(n) => n.toLocaleString("en-US")} otherLabel="Other LBP" onTotal={(t) => setLbp(String(Math.round(t)))} />
         </div>
       )}
       <div className="grid gap-4 sm:grid-cols-2">
@@ -117,5 +136,39 @@ export function CloseShiftForm({
         <Kbd className="border-white/30 bg-white/10 text-white">Ctrl S</Kbd>
       </button>
     </form>
+  );
+}
+
+/** Pieces per note; the total goes into the counted field (which can still be typed over). */
+function NoteCount({ title, notes, format, otherLabel, onTotal }: { title: string; notes: readonly number[]; format: (n: number) => string; otherLabel: string; onTotal: (total: number) => void }) {
+  const [pieces, setPieces] = useState<string[]>(() => notes.map(() => ""));
+  const [other, setOther] = useState("");
+  const update = (next: string[], nextOther: string) => {
+    setPieces(next);
+    setOther(nextOther);
+    onTotal(countTotal(notes, next.map(num), num(nextOther)));
+  };
+  return (
+    <fieldset className="rounded-lg border border-border p-3">
+      <legend className="px-1 text-xs font-medium text-muted">{title} notes</legend>
+      <div className="grid gap-1.5">
+        {notes.map((n, i) => (
+          <label key={n} className="grid grid-cols-[5.5rem_1fr] items-center gap-2 text-sm">
+            <span className="tabular text-right text-muted">{format(n)} ×</span>
+            <input
+              inputMode="numeric"
+              value={pieces[i]}
+              aria-label={`Number of ${format(n)} ${title} notes`}
+              onChange={(e) => update(pieces.map((p, j) => (j === i ? e.target.value : p)), other)}
+              className={`${inputClass} tabular h-9 text-right`}
+            />
+          </label>
+        ))}
+        <label className="grid grid-cols-[5.5rem_1fr] items-center gap-2 text-sm">
+          <span className="text-right text-xs text-muted">{otherLabel}</span>
+          <input inputMode="decimal" value={other} onChange={(e) => update(pieces, e.target.value)} className={`${inputClass} tabular h-9 text-right`} />
+        </label>
+      </div>
+    </fieldset>
   );
 }

@@ -8,7 +8,9 @@ import { listSales, salesSummary } from "@/lib/data/pos";
 import { formatMoney } from "@/lib/money";
 import { SALE_STATUS, formatLbp, hasPos } from "@/lib/pos";
 import { COMPANIES } from "@/lib/permissions";
-import { Badge, ButtonLink, EmptyState, PageHeader, SearchBar, StatCard, cardClass, tdClass, thClass } from "@/components/ui";
+import { Badge, ButtonLink, EmptyState, PageHeader, SearchBar } from "@/components/ui";
+import { Card, IndexFrame, MetricStrip, table } from "@/components/kit";
+import { OpenRow } from "@/components/open-row";
 import { PeriodFilter } from "../../finance/finance-ui";
 
 type Search = { q?: string; from?: string; to?: string; cashier?: string };
@@ -47,37 +49,46 @@ async function SalesContent({ params, searchParams }: { params: Promise<{ compan
         <PeriodFilter action={base} from={fromStr} to={toStr} keep={{ q: search.q }} />
       </div>
 
-      <div className="mt-6 grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-4">
-        <StatCard label="Net sales" value={formatMoney(sum.net)} hint={`${sum.count} sale${sum.count === 1 ? "" : "s"}${sum.refunded ? ` · ${formatMoney(sum.refunded)} refunded` : ""}`} icon={ReceiptText} />
-        <StatCard label="Cash USD" value={formatMoney(sum.methods.usd)} hint="kept after change and refunds" />
-        <StatCard label="Cash LBP" value={formatLbp(sum.methods.lbp)} hint="kept after change and refunds" />
-        <StatCard label="Card" value={formatMoney(sum.methods.card)} />
-        <StatCard label="VAT collected" value={formatMoney(sum.vat)} />
+      <div className="mt-4">
+        <MetricStrip
+          metrics={[
+            { label: "Net sales", value: formatMoney(sum.net), hint: `${sum.count} sale${sum.count === 1 ? "" : "s"}${sum.refunded ? ` · ${formatMoney(sum.refunded)} refunded` : ""}` },
+            { label: "Cash USD", value: formatMoney(sum.methods.usd), hint: "kept after change and refunds" },
+            { label: "Cash LBP", value: formatLbp(sum.methods.lbp), hint: "kept after change and refunds" },
+            { label: "Card", value: formatMoney(sum.methods.card) },
+            { label: "VAT collected", value: formatMoney(sum.vat) },
+          ]}
+        />
       </div>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_22rem]">
-        <div>
-          <SearchBar action={base} defaultValue={search.q} placeholder="Search by sale number, customer or product" keep={{ from: fromStr, to: toStr }} />
-          <div className={`${cardClass} mt-4 overflow-x-auto`}>
+      <div className="mt-5 grid items-start gap-5 2xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <IndexFrame
+          toolbar={
+            <div className="w-full sm:w-80">
+              <SearchBar action={base} defaultValue={search.q} placeholder="Sale number, customer or product" keep={{ from: fromStr, to: toStr }} />
+            </div>
+          }
+        >
+          <div className="relative overflow-x-auto">
             {shown.length === 0 ? (
-              <EmptyState icon={ReceiptText} title="No sales in this period" />
+              <EmptyState icon={ReceiptText} title={needle ? "No sale matches" : "No sales in this period"} />
             ) : (
-              <table className="w-full min-w-[48rem] text-sm">
+              <table className={`${table.table} min-w-[46rem]`}>
                 <thead>
                   <tr>
-                    <th className={thClass}>Sale</th>
-                    <th className={thClass}>Time</th>
-                    <th className={thClass}>Customer</th>
-                    <th className={thClass}>Items</th>
-                    <th className={thClass}>Paid with</th>
-                    <th className={`${thClass} text-right`}>Total</th>
-                    <th className={thClass} />
+                    <th scope="col" className={table.th}>Sale</th>
+                    <th scope="col" className={table.th}>Time</th>
+                    <th scope="col" className={table.th}>Customer</th>
+                    <th scope="col" className={table.th}>Items</th>
+                    <th scope="col" className={table.th}>Paid with</th>
+                    <th scope="col" className={table.thNum}>Total</th>
+                    <th scope="col" className={table.th}><span className="sr-only">Receipt</span></th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border">
+                <tbody>
                   {shown.map((s) => (
-                    <tr key={s.id} className="hover:bg-surface-2/60">
-                      <td className={tdClass}>
+                    <OpenRow key={s.id} href={`${base}/${s.id}`} className={table.tr}>
+                      <td className={table.td}>
                         <Link href={`${base}/${s.id}`} className="font-mono text-xs font-medium text-brand hover:underline">
                           {s.number}
                         </Link>
@@ -87,17 +98,17 @@ async function SalesContent({ params, searchParams }: { params: Promise<{ compan
                           </span>
                         )}
                       </td>
-                      <td className={`${tdClass} whitespace-nowrap text-muted`}>
+                      <td className={`${table.td} whitespace-nowrap text-muted`}>
                         {fromStr === toStr ? time.format(s.createdAt) : `${dayFormat.format(s.saleDate)} ${time.format(s.createdAt)}`}
                         <span className="block text-xs">{s.cashierName}</span>
                       </td>
-                      <td className={tdClass}>{s.customerName}</td>
-                      <td className={`${tdClass} text-muted`}>{s.lines.reduce((n, l) => n + l.quantity, 0)}</td>
-                      <td className={`${tdClass} text-xs text-muted`}>
+                      <td className={table.td}>{s.customerName}</td>
+                      <td className={`${table.td} text-muted`}>{s.lines.reduce((n, l) => n + l.quantity, 0)}</td>
+                      <td className={`${table.td} text-xs text-muted`}>
                         {[s.paidUsd - s.changeUsd > 0 && "USD", s.paidLbp - s.changeLbp > 0 && "LBP", s.paidCard > 0 && "Card"].filter(Boolean).join(" + ") || "—"}
                       </td>
-                      <td className={`${tdClass} tabular text-right font-semibold`}>{formatMoney(s.totalTTC)}</td>
-                      <td className={`${tdClass} text-right`}>
+                      <td className={`${table.tdNum} font-semibold`}>{formatMoney(s.totalTTC)}</td>
+                      <td className={`${table.td} text-right`}>
                         <a
                           href={`${base}/${s.id}/receipt?print=1`}
                           target="_blank"
@@ -109,18 +120,17 @@ async function SalesContent({ params, searchParams }: { params: Promise<{ compan
                           <Printer className="size-4" aria-hidden />
                         </a>
                       </td>
-                    </tr>
+                    </OpenRow>
                   ))}
                 </tbody>
               </table>
             )}
           </div>
-        </div>
+        </IndexFrame>
 
-        <aside className="space-y-6">
+        <aside className="grid items-start gap-4 md:grid-cols-2 2xl:grid-cols-1">
           {user.role !== "CASHIER" && (
-            <section className={`${cardClass} overflow-hidden`}>
-              <h2 className="border-b border-border px-4 py-3 text-sm font-semibold uppercase tracking-wider text-muted">By cashier</h2>
+            <Card title="By cashier" flush>
               {sum.cashiers.length === 0 ? (
                 <p className="p-4 text-sm text-muted">No sales.</p>
               ) : (
@@ -135,10 +145,9 @@ async function SalesContent({ params, searchParams }: { params: Promise<{ compan
                   ))}
                 </ul>
               )}
-            </section>
+            </Card>
           )}
-          <section className={`${cardClass} overflow-hidden`}>
-            <h2 className="border-b border-border px-4 py-3 text-sm font-semibold uppercase tracking-wider text-muted">Best sellers</h2>
+          <Card title="Best sellers" flush>
             {sum.products.length === 0 ? (
               <p className="p-4 text-sm text-muted">No products sold.</p>
             ) : (
@@ -153,7 +162,7 @@ async function SalesContent({ params, searchParams }: { params: Promise<{ compan
                 ))}
               </ul>
             )}
-          </section>
+          </Card>
         </aside>
       </div>
     </>

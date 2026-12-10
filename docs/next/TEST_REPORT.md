@@ -88,3 +88,16 @@ Screenshots: `docs/next/shots/phase-4/` (before, light at 1920/1440/1280/1024, p
 
 Demo data note: no job is short of parts with the demo stock; the case is covered by the unit test.
 Screenshots: `docs/next/shots/phase-5/` (light at 1920/1440/1280/1024, phones at 390, dark at 1440).
+
+## Phase 6 (2026-12-10)
+
+| Check | Result |
+|---|---|
+| Typecheck, lint | Clean |
+| `npm test` | 26 / 26 pass (new: best sellers since a date net of refunds, count by note) |
+| Console | 0 errors |
+| Overflow | None at 1920, 1280, 1024, 390 (till, sales, shifts, close dialog). Fixed: sales table cut at 1280 |
+| Till run (Eliche Radice, local DB) | Rate set, shift opened, 2 items added, sale held, resumed, paid exact USD, saved; tile appeared; closing count $100 + $5 + $1.56 balanced. All test rows (sale, stock, ledger entry, shift, rate, log, counters) then removed |
+
+The demo database has no till sales, so the tiles are empty until the first sale.
+Screenshots: `docs/next/shots/phase-6/`.

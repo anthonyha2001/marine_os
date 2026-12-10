@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import Link from "next/link";
-import { CheckCircle2, FileText, ImageOff, Minus, Plus, Printer, ScanBarcode, Trash2, UserRound } from "lucide-react";
+import { CheckCircle2, FileText, ImageOff, Minus, PauseCircle, Plus, Printer, ScanBarcode, Search, Trash2, UserRound, X } from "lucide-react";
 import { completeSale, type CompleteSaleResult } from "@/lib/actions/pos";
 import type { PosProduct } from "@/lib/data/pos";
 import { formatMoney, round2, withVat } from "@/lib/money";
@@ -13,7 +13,43 @@ import { useFocusOnShow } from "@/components/use-focus-on-show";
 import { FormMessage, Kbd, cardClass, inputClass, labelClass, primaryButton, secondaryButton, secondaryButtonSm } from "@/components/ui";
 
 type CartItem = { productId: string; code: string; name: string; priceHT: number; quantity: number; stock: number };
-type Customer = { id: string; name: string; taxNumber: string | null };
+type Customer = { id: string; name: string; taxNumber: string | null; phone: string | null };
+
+// Held sales (Lightspeed "park sale"; Shopify POS "save cart"): kept in this browser, so on this till only.
+type HeldSale = { id: string; at: string; cart: CartItem[]; discount: string; customerId: string; customerName: string; customerTax: string };
+const heldKey = (slug: string) => `pos:held:${slug}`;
+const heldListeners = new Set<() => void>();
+function readHeld(slug: string) {
+  try {
+    return localStorage.getItem(heldKey(slug)) ?? "[]";
+  } catch {
+    return "[]";
+  }
+}
+function writeHeld(slug: string, list: HeldSale[]) {
+  try {
+    localStorage.setItem(heldKey(slug), JSON.stringify(list));
+  } catch {}
+  heldListeners.forEach((l) => l());
+}
+const subscribeHeld = (l: () => void) => {
+  heldListeners.add(l);
+  window.addEventListener("storage", l);
+  return () => {
+    heldListeners.delete(l);
+    window.removeEventListener("storage", l);
+  };
+};
+function parseHeld(raw: string): HeldSale[] {
+  try {
+    const v = JSON.parse(raw);
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+}
+const newHeldId = () => `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+const heldTime = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
 
 // "Print automatically" is a per-till preference kept in this browser.
 const AUTO_PRINT_KEY = "pos:autoprint";
@@ -61,12 +97,15 @@ export function PosTerminal({
   companySlug,
   products,
   customers,
+  quick = [],
   rate,
   rules,
 }: {
   companySlug: string;
   products: PosProduct[];
   customers: Customer[];
+  /** Product ids for the quick-add tiles (best sellers). */
+  quick?: string[];
   rate: number;
   /** The till settings as they apply to the person at the till. */
   rules: PosRules;
@@ -87,6 +126,17 @@ export function PosTerminal({
   const [customerTax, setCustomerTax] = useState("");
   const [error, setError] = useState<string>();
   const [done, setDone] = useState<CompleteSaleResult & { totalTTC: number }>();
+  const [customerQuery, setCustomerQuery] = useState("");
+  const [heldOpen, setHeldOpen] = useState(false);
+  const heldRaw = useSyncExternalStore(subscribeHeld, () => readHeld(companySlug), () => "[]");
+  const held = useMemo(() => parseHeld(heldRaw), [heldRaw]);
+  const quickProducts = useMemo(() => quick.map((id) => products.find((p) => p.id === id)).filter((p): p is PosProduct => !!p), [quick, products]);
+  const customerMatches = useMemo(() => {
+    const n = customerQuery.trim().toLowerCase();
+    if (!n) return [];
+    const digits = n.replace(/\D/g, "");
+    return customers.filter((c) => c.name.toLowerCase().includes(n) || (digits.length >= 3 && (c.phone ?? "").replace(/\D/g, "").includes(digits))).slice(0, 6);
+  }, [customers, customerQuery]);
   const autoPrint = useSyncExternalStore(subscribeAutoPrint, readAutoPrint, () => true);
   const [pending, startTransition] = useTransition();
   const { toast } = useFeedback();
@@ -162,10 +212,35 @@ export function PosTerminal({
     setCustomerId("");
     setCustomerName("");
     setCustomerTax("");
+    setCustomerQuery("");
     setError(undefined);
     setDone(undefined);
     setTimeout(() => scanRef.current?.focus(), 0);
   };
+
+  const holdSale = () => {
+    if (!cart.length || done) return;
+    writeHeld(companySlug, [...held, { id: newHeldId(), at: new Date().toISOString(), cart, discount, customerId, customerName, customerTax }]);
+    toast.success("Sale held on this till. Resume it from Held sales.");
+    reset();
+  };
+  const resumeSale = (h: HeldSale) => {
+    // Prices and stock are taken from the till as it is now; items no longer sold are dropped.
+    const fresh = h.cart.flatMap((c) => {
+      const p = products.find((x) => x.id === c.productId);
+      return p ? [{ ...c, name: p.name, code: p.code, priceHT: p.priceHT, stock: p.stock }] : [];
+    });
+    setCart(fresh);
+    setDiscount(h.discount);
+    setCustomerId(h.customerId && customers.some((c) => c.id === h.customerId) ? h.customerId : "");
+    setCustomerName(h.customerName);
+    setCustomerTax(h.customerTax);
+    writeHeld(companySlug, held.filter((x) => x.id !== h.id));
+    setHeldOpen(false);
+    if (fresh.length < h.cart.length) toast.error("Some items are no longer sold at the till and were left out.");
+    setTimeout(() => scanRef.current?.focus(), 0);
+  };
+  const discardHeld = (h: HeldSale) => writeHeld(companySlug, held.filter((x) => x.id !== h.id));
 
   const submit = () => {
     if (done) {
@@ -262,6 +337,62 @@ export function PosTerminal({
           )}
         </div>
 
+        {!done && !q && quickProducts.length > 0 && (
+          <section aria-label="Best sellers">
+            <p className="mb-1.5 text-xs text-muted">Best sellers, last 90 days{hasQty ? ` · tap to add ${typedQty}` : ""}</p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 2xl:grid-cols-4">
+              {quickProducts.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => add(p)}
+                  className="flex min-h-16 flex-col justify-between rounded-lg border border-border bg-surface px-3 py-2 text-left shadow-card transition hover:border-brand/50 hover:bg-surface-2"
+                >
+                  <span className="line-clamp-2 text-[13px] font-medium leading-4 text-foreground">{p.name}</span>
+                  <span className="mt-1 flex items-center justify-between gap-2 text-xs">
+                    <span className={p.stock > 0 ? "text-muted" : "text-danger"}>{p.stock} in stock</span>
+                    <span className="tabular font-semibold text-foreground">{formatMoney(withVat(p.priceHT))}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" disabled={!cart.length || !!done} onClick={holdSale} className={secondaryButtonSm} title="Put this sale aside and serve the next customer">
+            <PauseCircle className="size-3.5" aria-hidden /> Hold sale
+          </button>
+          <button type="button" disabled={!held.length} onClick={() => setHeldOpen((o) => !o)} aria-expanded={heldOpen} className={secondaryButtonSm}>
+            Held sales ({held.length})
+          </button>
+          <span className="text-xs text-muted">Held sales stay on this computer only.</span>
+        </div>
+        {heldOpen && held.length > 0 && (
+          <ul className={`${cardClass} divide-y divide-border`}>
+            {held.map((h) => {
+              const total = round2(h.cart.reduce((n, c) => n + withVat(c.priceHT) * c.quantity, 0));
+              const who = h.customerId ? customers.find((c) => c.id === h.customerId)?.name : h.customerName;
+              return (
+                <li key={h.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-sm">
+                  <span className="min-w-0 flex-1">
+                    <span className="font-medium text-foreground">{who || "Walk-in customer"}</span>
+                    <span className="block text-xs text-muted">
+                      held at {heldTime.format(new Date(h.at))} · {h.cart.reduce((n, c) => n + c.quantity, 0)} items · {formatMoney(total)} before discount
+                    </span>
+                  </span>
+                  <button type="button" disabled={cart.length > 0} title={cart.length ? "Hold or finish the current sale first" : undefined} onClick={() => resumeSale(h)} className={secondaryButtonSm}>
+                    Resume
+                  </button>
+                  <button type="button" onClick={() => discardHeld(h)} aria-label="Discard this held sale" title="Discard" className="inline-flex size-8 items-center justify-center rounded-md text-muted hover:bg-red-50 hover:text-danger">
+                    <Trash2 className="size-4" aria-hidden />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
         <div className={`${cardClass} overflow-hidden`}>
           {cart.length === 0 ? (
             <div className="flex flex-col items-center px-6 py-16 text-center">
@@ -343,17 +474,48 @@ export function PosTerminal({
           </button>
           {customerOpen && (
             <div className="mt-3 grid gap-3 sm:grid-cols-3">
-              <label className={labelClass}>
-                Saved customer
-                <select value={customerId} onChange={(e) => setCustomerId(e.target.value)} className={inputClass}>
-                  <option value="">— Walk-in / type below —</option>
-                  {customers.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className={`${labelClass} relative`}>
+                <span>Saved customer</span>
+                {customerId ? (
+                  <span className={`${inputClass} flex items-center justify-between gap-2`}>
+                    <span className="truncate">{customers.find((c) => c.id === customerId)?.name}</span>
+                    <button type="button" onClick={() => setCustomerId("")} aria-label="Back to walk-in" className="text-muted hover:text-foreground">
+                      <X className="size-4" aria-hidden />
+                    </button>
+                  </span>
+                ) : (
+                  <span className="relative block">
+                    <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-subtle" aria-hidden />
+                    <input
+                      value={customerQuery}
+                      onChange={(e) => setCustomerQuery(e.target.value)}
+                      placeholder="Name or phone"
+                      aria-label="Find a saved customer by name or phone"
+                      autoComplete="off"
+                      className={`${inputClass} pl-8`}
+                    />
+                  </span>
+                )}
+                {!customerId && customerMatches.length > 0 && (
+                  <ul className={`${cardClass} absolute inset-x-0 top-full z-20 mt-1 py-1 shadow-lg`}>
+                    {customerMatches.map((c) => (
+                      <li key={c.id}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCustomerId(c.id);
+                            setCustomerQuery("");
+                          }}
+                          className="block w-full px-3 py-1.5 text-left text-sm hover:bg-surface-2"
+                        >
+                          <span className="block truncate font-medium text-foreground">{c.name}</span>
+                          {c.phone && <span className="tabular block text-xs text-muted">{c.phone}</span>}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
               <label className={labelClass}>
                 Name
                 <input value={customerName} disabled={!!customerId} onChange={(e) => setCustomerName(e.target.value)} maxLength={200} className={inputClass} />

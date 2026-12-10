@@ -77,3 +77,7 @@ References first (DockMaster, Yamaha, Mercury, YachtWave, Business Central, Odoo
 ## Phase 5: workshop (done 2026-12-10)
 
 References first (DockMaster, Odoo Field Service, Business Central, RepairDesk). Job cards have an **On hold** status for work waiting on parts or the customer. The app now works out which open jobs are **short of parts**, giving the shelf to the job due first. The **Workshop** list has figures and views for late, on hold, short of parts, no technician and ready to invoice. A **Planning** board shows jobs by technician and day. The **job card page** shows total, still to invoice, labour hours, parts and due date, with details, boat and billing beside them. **Warranties** moved onto the list layout with an Open claims view, and **Appointments** shows which booked boats are due in with no job card.
+
+## Phase 6: point of sale (done 2026-12-10)
+
+References first (Odoo POS, Shopify POS, Lightspeed). The till shows **best-seller tiles** (last 90 days). Sales can be **held** and resumed on the same till. **Customers** are found by name or phone. **Closing a shift** can count note by note in USD and LBP, and shows card takings to check against the card machine. **Shifts** and **counter sales** moved onto the list layout, with a "Short or over" view. Fixed: an empty sale showed "LBP -0".

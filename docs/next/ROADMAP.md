@@ -68,10 +68,11 @@ Carried over from phase 1: row selection with a bulk bar (send, export, print se
 - **New:** a **planning board** by technician and day (drag to reschedule); time logged per job; parts reserved from stock when added to a job; checklist templates per job type; photos on job cards; "ready to invoice" queue.
 - **Done:** On hold status, parts short, workshop views and planning board, job card page, warranties and appointments figures. **Waiting for approval (schema):** time clock, checklists, photos, hold reason, parts reservation, drag and drop.
 
-## Phase 6: Point of sale
+## Phase 6: Point of sale (done 2026-12-10)
 
 - Redesign: Till, Counter sales, Shifts, Prices, Settings.
 - **New:** faster product search and favourites grid, held sales, customer lookup at the till, a clearer end-of-day close with cash count.
+- **Done:** best-seller tiles, held sales (this till), customer search, count by note, card check at closing, shifts and sales on the kit. **Waiting for approval (schema):** held sales across tills, saving the note count.
 
 ## Phase 7: Offline mode
 
