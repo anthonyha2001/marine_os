@@ -253,6 +253,8 @@ async function loadInvoice(companyId: string, id: string) {
     number: i.number,
     offer: i.offer,
     lbpRate,
+    customerId: i.customerId,
+    jobCardId: i.jobCardId,
     customerName: i.customerName,
     customerAttention: i.customerAttention,
     customerAddress: i.customerAddress,
@@ -274,6 +276,7 @@ async function loadInvoice(companyId: string, id: string) {
     createdByName: i.createdBy.name,
     lines: i.lines.map((l) => ({
       id: l.id,
+      productId: l.productId,
       title: l.title,
       description: l.description,
       quantity: Number(l.quantity),

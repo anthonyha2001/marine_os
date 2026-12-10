@@ -97,8 +97,8 @@ async function Today({ params }: { params: Promise<{ company: string }> }) {
     metrics.push({
       label: "Offers waiting",
       value: money(pulse.pipeline.total),
-      hint: `${plural(pulse.pipeline.count, "offer")} sent${pulse.pipeline.win ? ` · ${pulse.pipeline.win.rate}% won lately` : ""}`,
-      href: `${c}/offers`,
+      hint: [plural(pulse.pipeline.count, "offer"), pulse.pipeline.expired ? `${pulse.pipeline.expired} expired` : null, pulse.pipeline.win ? `${pulse.pipeline.win.rate}% won lately` : null].filter(Boolean).join(" · "),
+      href: `${c}/offers?show=waiting&sort=valid`,
     });
   }
   if (may.workshop) {

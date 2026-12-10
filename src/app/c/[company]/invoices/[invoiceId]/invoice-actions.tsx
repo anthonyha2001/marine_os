@@ -3,13 +3,16 @@
 import { useEffect, useTransition } from "react";
 import Link from "next/link";
 import { payHref } from "@/lib/url";
-import { Ban, FileMinus, HandCoins } from "lucide-react";
+import { Ban, ChevronDown, Copy, Download, FileMinus, HandCoins } from "lucide-react";
 import { cancelInvoice } from "@/lib/actions/invoices";
 import { useFeedback } from "@/components/feedback";
 import type { InvoiceStatus } from "@/lib/offers";
 import { Kbd, primaryButton, secondaryButton } from "@/components/ui";
+import { Dropdown } from "../../shell/dropdown";
 
-/** PDF buttons (Ctrl+P opens the PDF), record a payment, issue a credit note, cancel. */
+const item = "flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-[13px] text-foreground hover:bg-surface-2 disabled:opacity-50";
+
+/** Receive a payment and open the PDF (Ctrl+P); download, credit note, duplicate and cancel sit in a "More" menu. */
 export function InvoiceActions({
   companySlug,
   invoiceId,
@@ -75,22 +78,53 @@ export function InvoiceActions({
           <HandCoins className="size-4" aria-hidden /> Receive payment (RV)
         </Link>
       )}
+      <Dropdown
+        label="More actions"
+        width="w-64"
+        buttonClass={secondaryButton}
+        button={
+          <>
+            More <ChevronDown className="size-4" aria-hidden />
+          </>
+        }
+      >
+        {(close) => (
+          <div className="p-1" role="menu">
+            <a role="menuitem" href={`${pdfUrl}?download=1`} onClick={close} className={item}>
+              <Download className="size-4 text-muted" aria-hidden /> Download PDF
+            </a>
+            {status !== "CANCELLED" && creditable > 0 && (
+              <Link role="menuitem" href={`/c/${companySlug}/invoices/${invoiceId}?create=credit`} scroll={false} onClick={close} className={item}>
+                <FileMinus className="size-4 text-muted" aria-hidden /> Issue a credit note
+              </Link>
+            )}
+            <Link role="menuitem" href={`/c/${companySlug}/invoices?new=custom&copy=${invoiceId}`} scroll={false} onClick={close} className={item}>
+              <Copy className="size-4 shrink-0 text-muted" aria-hidden />
+              <span>
+                Duplicate
+                <span className="block text-xs text-muted">Same customer and lines, checked before saving</span>
+              </span>
+            </Link>
+            {status !== "CANCELLED" && (
+              <button
+                role="menuitem"
+                type="button"
+                disabled={pending}
+                onClick={() => {
+                  close();
+                  void cancel();
+                }}
+                className={`${item} text-danger`}
+              >
+                <Ban className="size-4" aria-hidden /> Cancel invoice
+              </button>
+            )}
+          </div>
+        )}
+      </Dropdown>
       <a href={pdfUrl} target="_blank" rel="noopener" className={`${receivable ? secondaryButton : primaryButton} gap-2`}>
-        Open PDF <Kbd className={receivable ? "" : "border-white/30 bg-white/10 text-white"}>Ctrl P</Kbd>
+        Open PDF <Kbd className={receivable ? "" : "border-[#ffffff4d] bg-[#ffffff1a] text-[#fff]"}>Ctrl P</Kbd>
       </a>
-      <a href={`${pdfUrl}?download=1`} className={secondaryButton}>
-        Download PDF
-      </a>
-      {status !== "CANCELLED" && creditable > 0 && (
-        <Link href={`/c/${companySlug}/invoices/${invoiceId}?create=credit`} scroll={false} className={secondaryButton}>
-          <FileMinus className="size-4" aria-hidden /> Credit note
-        </Link>
-      )}
-      {status !== "CANCELLED" && (
-        <button type="button" disabled={pending} onClick={cancel} className={`${secondaryButton} text-danger hover:bg-red-50`}>
-          <Ban className="size-4" aria-hidden /> Cancel invoice
-        </button>
-      )}
     </div>
   );
 }

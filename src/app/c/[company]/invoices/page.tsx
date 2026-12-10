@@ -9,8 +9,8 @@ import { requireModule } from "@/lib/auth";
 import { businessToday } from "@/lib/dates";
 import { listJobCards } from "@/lib/data/workshop";
 import { companyIdFor, getCatalogue } from "@/lib/data/inventory";
-import { listCustomers, listOffers } from "@/lib/data/sales";
-import { LIST_PAGE_SIZE, invoicePage, invoiceSummary } from "@/lib/data/lists";
+import { getInvoice, listCustomers, listOffers } from "@/lib/data/sales";
+import { INVOICE_SORTS, INVOICE_VIEWS, LIST_PAGE_SIZE, invoicePage, invoiceSummary, receiptSummary, type InvoiceSort, type InvoiceView } from "@/lib/data/lists";
 import { Pager, pageFrom } from "@/components/pager";
 import { withParams } from "@/lib/url";
 import { vesselOptions } from "@/lib/data/vessels";
@@ -18,27 +18,63 @@ import { VAT_RATE, formatMoney, round2 } from "@/lib/money";
 import { InvoiceDialog } from "@/components/document-dialogs";
 import { Modal } from "@/components/modal";
 import { OpenRow } from "@/components/open-row";
-import { RowSelection } from "@/components/row-selection";
+import { RowSelection, SelectAllBox, SelectBox } from "@/components/row-selection";
+import { IndexFrame, MetricStrip, PeekButton, SortHeader, ViewTab, table } from "@/components/kit";
 import { INVOICE_STATUSES } from "@/lib/offers";
 import { InvoiceBulkBar } from "./bulk-bar";
-import { COMPANIES, canAccessModule } from "@/lib/permissions";
-import { cardClass, PageHeader, ButtonLink, ProgressBar, SearchBar, secondaryButton } from "@/components/ui";
+import { COMPANIES, canAccessModule, type CompanySlug } from "@/lib/permissions";
+import { PageHeader, ButtonLink, SearchBar, secondaryButton } from "@/components/ui";
 import { CustomInvoiceForm } from "./custom-invoice-form";
 import { JobInvoicePicker } from "./job-invoice-picker";
-import { StandaloneInvoiceForm } from "./standalone-invoice-form";
+import { StandaloneInvoiceForm, type InvoiceCopy } from "./standalone-invoice-form";
 import { LinkTabs } from "../finance/finance-ui";
 import { InvoiceStatusBadge } from "./status-badge";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" });
+const VIEW_LABEL: Record<InvoiceView, string> = { all: "All", unpaid: "Unpaid", overdue: "Overdue", paid: "Paid", cancelled: "Cancelled" };
+const daysLate = (due: Date, today: string) => Math.max(0, Math.round((Date.parse(today) - due.getTime()) / 86_400_000));
+/** The original invoice as a starting point for a new one (Duplicate). Discounts are folded into the unit price. */
+async function invoiceCopy(slug: CompanySlug, id: string, catalogue: { id: string; type: string }[]): Promise<InvoiceCopy | undefined> {
+  const inv = await getInvoice(slug, id);
+  if (!inv) return undefined;
+  const kindOf = new Map(catalogue.map((c) => [c.id, c.type]));
+  return {
+    number: inv.number,
+    customerId: inv.customerId,
+    customerName: inv.customerName,
+    customerAddress: inv.customerAddress ?? "",
+    customerTaxNumber: inv.customerTaxNumber ?? "",
+    subject: inv.subject ?? "",
+    reference: inv.reference ?? "",
+    notes: inv.notes ?? "",
+    applyVat: inv.applyVat,
+    dueDays: Math.max(0, Math.round((inv.dueDate.getTime() - inv.invoiceDate.getTime()) / 86_400_000)),
+    lines: inv.lines.map((l) => ({
+      key: l.id,
+      // Products no longer in the catalogue come back empty, so the line asks to be picked again.
+      productId: l.productId && kindOf.has(l.productId) ? l.productId : null,
+      kind: kindOf.get(l.productId ?? "") === "SERVICE" ? ("SERVICE" as const) : ("PART" as const),
+      title: l.title,
+      quantity: String(l.quantity),
+      unitPrice: String(round2(l.unitPrice * (1 - l.discountPercent / 100))),
+      billable: true,
+    })),
+  };
+}
+
+type Search = { q?: string; new?: string; copy?: string; rate?: string; rateSaved?: string; view?: string; page?: string; show?: string; sort?: string };
 
 async function InvoicesContent({
   params,
   searchParams,
 }: {
   params: Promise<{ company: string }>;
-  searchParams: Promise<{ q?: string; new?: string; rate?: string; rateSaved?: string; view?: string; page?: string }>;
+  searchParams: Promise<Search>;
 }) {
-  const [{ company }, { q = "", new: creating, rate: editingRate, rateSaved, view, page: pageParam }] = await Promise.all([params, searchParams]);
+  const [{ company }, { q = "", new: creating, copy, rate: editingRate, rateSaved, view, page: pageParam, show: showParam, sort: sortParam }] = await Promise.all([params, searchParams]);
+  // ?show= picks the saved view (?view= already opens an invoice in a pop-up).
+  const show: InvoiceView = INVOICE_VIEWS.includes(showParam as InvoiceView) ? (showParam as InvoiceView) : "all";
+  const sort: InvoiceSort = INVOICE_SORTS.includes(sortParam as InvoiceSort) ? (sortParam as InvoiceSort) : "date";
   const { user, slug } = await requireModule(company, "invoices");
   const lbpRate = await currentLbpRate(prisma, await companyIdFor(slug));
   const mayRate = canSetRate(user.role);
@@ -46,9 +82,10 @@ async function InvoicesContent({
   const today = businessToday();
   const custom = creating === "custom";
   const fromJob = creating === "job";
-  const [list, summary, offers, customers, vessels, catalogue, jobs] = await Promise.all([
-    invoicePage(slug, q, page),
+  const [list, summary, received, offers, customers, vessels, catalogue, jobs] = await Promise.all([
+    invoicePage(slug, q, page, show, sort, today),
     invoiceSummary(slug, today),
+    receiptSummary(slug, today.slice(0, 7)),
     creating && !custom && !fromJob ? listOffers(slug) : [],
     custom ? listCustomers() : [],
     custom ? vesselOptions() : [],
@@ -57,15 +94,18 @@ async function InvoicesContent({
   ]);
   const invoices = list.rows;
   const base = `/c/${slug}/invoices`;
-  // This list's address (search and page), kept when a row's pop-up opens and closes.
-  const here = withParams(base, { q: q || null, page: page > 1 ? String(page) : null });
+  // This list's address (search, view, sort and page), kept when a row's pop-up opens and closes.
+  const listParams = { q: q || null, show: show === "all" ? null : show, sort: sort === "date" ? null : sort };
+  const here = withParams(base, { ...listParams, page: page > 1 ? String(page) : null });
+  const sortHref = (k: InvoiceSort) => withParams(base, { ...listParams, sort: k === "date" ? null : k });
+  const canMoney = canAccessModule(user, slug, "accounting");
 
   return (
     <>
       <PageHeader
         eyebrow={COMPANIES[slug].name}
         title="Invoices"
-        description="Three ways to invoice: from an offer (its payment plan), from a workshop job card, or a custom invoice with any lines. Double-click an invoice to see what's inside."
+        description={`${summary.issued} issued · from an offer, a job card, or with any lines. Tick invoices to print, send, remind or export several at once.`}
         action={
           <>
             {mayRate ? (
@@ -84,12 +124,12 @@ async function InvoicesContent({
         }
       />
       {rateSaved && lbpRate && (
-        <p role="status" className="mt-4 rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-success">
+        <p role="status" className="mb-5 rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-[13px] text-success">
           Rate saved: {formatRate(lbpRate)}. New invoices print their VAT in LBP at this rate.
         </p>
       )}
       {!lbpRate && (
-        <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+        <p className="mb-5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] text-amber-800">
           No LBP rate yet: invoices can&apos;t show their VAT in Lebanese pounds. {mayRate ? "Set it with the rate button above." : "Ask a manager or the accountant to set it."}
         </p>
       )}
@@ -100,7 +140,7 @@ async function InvoicesContent({
       )}
 
       {creating && (
-        <Modal title="New invoice" closeHref={base} size={custom ? "xl" : "md"}>
+        <Modal title={custom && copy ? "Duplicate invoice" : "New invoice"} closeHref={base} size={custom ? "xl" : "md"}>
           <div className="mb-4">
             <LinkTabs
               active={custom ? "custom" : fromJob ? "job" : "offer"}
@@ -118,6 +158,7 @@ async function InvoicesContent({
               customers={customers.map((c) => ({ id: c.id, name: c.name }))}
               vessels={vessels}
               catalogue={catalogue.filter((c) => c.active).map((c) => ({ id: c.id, code: c.code, name: c.name, type: c.type, priceHT: c.priceHT }))}
+              initial={copy ? await invoiceCopy(slug, copy, catalogue.filter((c) => c.active)) : undefined}
             />
           ) : fromJob ? (
             <JobInvoicePicker
@@ -154,93 +195,157 @@ async function InvoicesContent({
 
       {view && <InvoiceDialog slug={slug} id={view} closeHref={here} canReceive={canAccessModule(user, slug, "accounting")} canOpen />}
 
-      <div className="mt-6 grid gap-3 sm:grid-cols-3">
-        {[
-          ["Unpaid", formatMoney(summary.openSum), `${summary.openCount} invoices`],
-          ["Overdue", formatMoney(summary.overdueSum), `${summary.overdueCount} invoices`],
-          ["Invoices issued", String(summary.issued), "excluding cancelled"],
-        ].map(([label, value, hint]) => (
-          <div key={label} className={`${cardClass} p-4`}>
-            <p className="text-sm text-muted">{label}</p>
-            <p className={`mt-1 text-2xl font-semibold ${label === "Overdue" && summary.overdueCount ? "text-danger" : "text-navy"}`}>{value}</p>
-            <p className="text-xs text-muted">{hint}</p>
-          </div>
-        ))}
-      </div>
+      <div className="flex flex-col gap-5">
+        <MetricStrip
+          metrics={[
+            { label: "Still to collect", value: formatMoney(summary.openSum), hint: `${summary.openCount} unpaid invoice${summary.openCount === 1 ? "" : "s"}`, href: withParams(base, { show: "unpaid" }) },
+            {
+              label: "Overdue",
+              value: formatMoney(summary.overdueSum),
+              hint: summary.overdueCount ? `${summary.overdueCount} past the due date` : "nothing overdue",
+              tone: summary.overdueCount ? "danger" : "default",
+              href: withParams(base, { show: "overdue", sort: "due" }),
+            },
+            { label: "Collected this month", value: formatMoney(received.thisMonth), hint: "posted receipts", href: canMoney ? `/c/${slug}/finance/receipts` : undefined },
+          ]}
+        />
 
-      <div className="mt-6">
-        <SearchBar action={base} defaultValue={q} placeholder="Search by invoice number, customer or offer" />
-      </div>
+        <RowSelection ids={invoices.map((i) => i.id)}>
+          <IndexFrame
+            views={INVOICE_VIEWS.map((v) => (
+              <ViewTab
+                key={v}
+                href={withParams(base, { q: q || null, show: v === "all" ? null : v, sort: v === "overdue" ? "due" : sort === "date" ? null : sort })}
+                active={show === v}
+                label={VIEW_LABEL[v]}
+                count={list.viewCounts[v]}
+                tone={v === "overdue" ? "red" : v === "unpaid" ? "amber" : undefined}
+              />
+            ))}
+            toolbar={<SearchBar action={base} defaultValue={q} placeholder="Number, customer or offer" keep={{ show: listParams.show ?? undefined, sort: listParams.sort ?? undefined }} />}
+            footer={list.total > LIST_PAGE_SIZE ? <Pager href={here} page={page} pageSize={LIST_PAGE_SIZE} total={list.total} /> : undefined}
+          >
+            {invoices.length === 0 ? (
+              <p className="px-4 py-12 text-center text-[13px] text-muted">
+                {q
+                  ? `No ${show === "all" ? "" : VIEW_LABEL[show].toLowerCase() + " "}invoices match "${q}".`
+                  : show === "overdue"
+                    ? "Nothing overdue. Every unpaid invoice is still within its terms."
+                    : show === "all"
+                      ? "No invoices yet. Create one from an offer, a job card, or with any lines."
+                      : `No ${VIEW_LABEL[show].toLowerCase()} invoices.`}
+              </p>
+            ) : (
+              <>
+                <table className={`${table.table} max-md:hidden`}>
+                  <thead>
+                    <tr>
+                      <th scope="col" className={`${table.th} w-10`}>
+                        <SelectAllBox label="Select all invoices on this page" />
+                      </th>
+                      <SortHeader label="Invoice" href={sortHref("date")} active={sort === "date"} dir="desc" />
+                      <SortHeader label="Customer" href={sortHref("customer")} active={sort === "customer"} />
+                      <SortHeader label="Due" href={sortHref("due")} active={sort === "due"} />
+                      <th scope="col" className={table.th}>Status</th>
+                      <th scope="col" className={`${table.th} max-xl:hidden`}>Offer</th>
+                      <SortHeader label="Total" href={sortHref("amount")} active={sort === "amount"} dir="desc" numeric />
+                      <th scope="col" className={table.thNum}>Still to pay</th>
+                      <th scope="col" className={`${table.th} w-10`}>
+                        <span className="sr-only">Preview</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {invoices.map((i) => {
+                      const late = i.status === "ISSUED" ? daysLate(i.dueDate, today) : 0;
+                      return (
+                        <OpenRow key={i.id} selectId={i.id} href={withParams(here, { view: i.id })} className={`${table.tr} ${i.status === "CANCELLED" ? "text-muted" : ""}`}>
+                          <td className={table.td}>
+                            <SelectBox id={i.id} label={i.number} />
+                          </td>
+                          <td className={`${table.td} whitespace-nowrap`}>
+                            <Link href={`${base}/${i.id}`} className="font-medium text-foreground hover:underline">
+                              {i.number}
+                            </Link>
+                            <span className="block text-xs text-muted">{dateFormat.format(i.invoiceDate)}</span>
+                          </td>
+                          <td className={`${table.td} max-w-[260px]`}>
+                            <span className="block truncate text-foreground">{i.customerName}</span>
+                          </td>
+                          <td className={`${table.td} whitespace-nowrap`}>
+                            <span className={late > 0 ? "text-danger" : "text-muted"}>{dateFormat.format(i.dueDate)}</span>
+                            {late > 0 && <span className="block text-xs font-medium text-danger">{late} days late</span>}
+                          </td>
+                          <td className={table.td}>
+                            <InvoiceStatusBadge status={i.status} dueDate={i.dueDate} partial={i.settled > 0} />
+                          </td>
+                          <td className={`${table.td} max-xl:hidden`}>
+                            {i.offer ? (
+                              <Link href={`/c/${slug}/offers/${i.offer.id}`} className="text-xs text-muted hover:underline">
+                                {i.offer.number}
+                              </Link>
+                            ) : (
+                              <span className="text-subtle">—</span>
+                            )}
+                          </td>
+                          <td className={table.tdNum}>{formatMoney(i.totalTTC)}</td>
+                          <td className={`${table.tdNum} ${i.balance > 0 ? (late > 0 ? "font-medium text-danger" : "font-medium text-foreground") : "text-subtle"}`}>
+                            {i.status === "CANCELLED" || i.balance <= 0 ? "—" : formatMoney(i.balance)}
+                            {i.status !== "CANCELLED" && i.settled > 0 && i.balance > 0 && (
+                              <span className="mt-1 block h-1 overflow-hidden rounded-full bg-surface-3" aria-hidden>
+                                <span className="block h-full bg-success" style={{ width: `${Math.min(100, (i.settled / i.totalTTC) * 100)}%` }} />
+                              </span>
+                            )}
+                          </td>
+                          <td className={table.td}>
+                            <PeekButton href={`${base}/${i.id}`} label={i.number} />
+                          </td>
+                        </OpenRow>
+                      );
+                    })}
+                  </tbody>
+                </table>
 
-      <RowSelection ids={invoices.map((i) => i.id)}>
-      <div className={`${cardClass} mt-4 overflow-x-auto`}>
-        {invoices.length === 0 ? (
-          <p className="p-10 text-center text-muted">
-            {q ? "No invoices match this search." : "No invoices yet. Create them from an offer's Invoicing panel."}
-          </p>
-        ) : (
-          <table className="w-full min-w-[52rem] text-left text-sm">
-            <thead className="border-b border-border text-xs uppercase tracking-wider text-muted">
-              <tr>
-                <th className="px-4 py-3">Invoice</th>
-                <th className="px-4 py-3">Date</th>
-                <th className="px-4 py-3">Due</th>
-                <th className="px-4 py-3">Customer</th>
-                <th className="px-4 py-3">Offer</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Amount</th>
-                <th className="px-4 py-3 text-right">Balance due</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {invoices.map((i) => (
-                <OpenRow key={i.id} selectId={i.id} href={withParams(here, { view: i.id })} className={`hover:bg-background/60 ${i.status === "CANCELLED" ? "opacity-60" : ""}`}>
-                  <td className="px-4 py-3">
-                    <Link href={`${base}/${i.id}`} className="font-mono font-medium text-brand hover:underline">
-                      {i.number}
-                    </Link>
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3">{dateFormat.format(i.invoiceDate)}</td>
-                  <td className="whitespace-nowrap px-4 py-3">{dateFormat.format(i.dueDate)}</td>
-                  <td className="px-4 py-3 font-medium text-navy">{i.customerName}</td>
-                  <td className="px-4 py-3">
-                    {i.offer ? (
-                      <Link href={`/c/${slug}/offers/${i.offer.id}`} className="font-mono text-xs text-muted hover:underline">
-                        {i.offer.number}
-                      </Link>
-                    ) : (
-                      "—"
-                    )}
-                  </td>
-                  <td className="px-4 py-3">
-                    <InvoiceStatusBadge status={i.status} dueDate={i.dueDate} partial={i.settled > 0} />
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    {formatMoney(i.totalTTC)}
-                    {i.status !== "CANCELLED" && <ProgressBar value={i.totalTTC > 0 ? i.settled / i.totalTTC : 1} label="Settled" className="mt-1 min-w-24" />}
-                  </td>
-                  <td className="px-4 py-3 text-right font-semibold">{i.status === "CANCELLED" ? "—" : formatMoney(i.balance)}</td>
-                </OpenRow>
-              ))}
-            </tbody>
-          </table>
-        )}
+                <ul className="divide-y divide-border md:hidden">
+                  {invoices.map((i) => {
+                    const late = i.status === "ISSUED" ? daysLate(i.dueDate, today) : 0;
+                    return (
+                      <li key={i.id}>
+                        <Link href={`${base}/${i.id}`} data-nav-row className="flex items-center gap-3 px-4 py-3 active:bg-surface-2">
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[13px] font-medium text-foreground">{i.customerName}</span>
+                            <span className="block text-xs text-muted">
+                              {i.number} · {late > 0 ? <span className="text-danger">{late} days late</span> : `due ${dateFormat.format(i.dueDate)}`}
+                            </span>
+                          </span>
+                          <span className="flex shrink-0 flex-col items-end gap-1">
+                            <span className="sounding text-[13px] font-medium text-foreground">{formatMoney(i.balance > 0 ? i.balance : i.totalTTC)}</span>
+                            <InvoiceStatusBadge status={i.status} dueDate={i.dueDate} partial={i.settled > 0} />
+                          </span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
+            )}
+          </IndexFrame>
+          <InvoiceBulkBar
+            companySlug={slug}
+            invoices={invoices.map((i) => ({
+              id: i.id,
+              number: i.number,
+              customerName: i.customerName,
+              invoiceDate: i.invoiceDate.toISOString().slice(0, 10),
+              dueDate: i.dueDate.toISOString().slice(0, 10),
+              status: INVOICE_STATUSES[i.status],
+              totalTTC: i.totalTTC,
+              balance: i.status === "CANCELLED" ? 0 : i.balance,
+              daysLate: i.status === "ISSUED" ? daysLate(i.dueDate, today) : 0,
+            }))}
+          />
+        </RowSelection>
       </div>
-      <Pager href={here} page={page} pageSize={LIST_PAGE_SIZE} total={list.total} />
-      <InvoiceBulkBar
-        companySlug={slug}
-        invoices={invoices.map((i) => ({
-          id: i.id,
-          number: i.number,
-          customerName: i.customerName,
-          invoiceDate: i.invoiceDate.toISOString().slice(0, 10),
-          dueDate: i.dueDate.toISOString().slice(0, 10),
-          status: INVOICE_STATUSES[i.status],
-          totalTTC: i.totalTTC,
-          balance: i.status === "CANCELLED" ? 0 : i.balance,
-        }))}
-      />
-      </RowSelection>
     </>
   );
 }
@@ -248,7 +353,7 @@ async function InvoicesContent({
 export default function InvoicesPage({ params, searchParams }: PageProps<"/c/[company]/invoices">) {
   return (
     <Suspense fallback={<p className="text-muted">Loading invoices…</p>}>
-      <InvoicesContent params={params} searchParams={searchParams as Promise<{ q?: string; new?: string; rate?: string; rateSaved?: string; view?: string; page?: string }>} />
+      <InvoicesContent params={params} searchParams={searchParams as Promise<Search>} />
     </Suspense>
   );
 }

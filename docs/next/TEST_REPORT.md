@@ -35,3 +35,18 @@ Not covered yet: a screen reader pass (planned for phase 13), Safari.
 Fixed during the checks: chart bars black (colour variables dropped by the CSS build), chart text ~5px on phones (chart now drawn at its real width), uneven axis steps, "-11.7 months" runway with negative cash (now "No cash left"), figure hints cut off on phones, workshop table scrolling on phones.
 
 Screenshots: `docs/next/shots/phase-2/` (today and owner, light at five widths, dark at 1440 and 390).
+
+## Phase 3 (2026-12-10)
+
+| Check | Result |
+|---|---|
+| `npx tsc --noEmit` | Clean |
+| `npx eslint src/app/c/[company] src/components src/lib` | Clean |
+| `npm test` | 21 / 21 pass |
+| Browser console (invoices, offers, credit notes, letters, invoice and offer records) | 0 errors, 0 warnings |
+| Horizontal overflow at 390 | None (fixed: the payments table's hidden header escaped its scroll box by 4px) |
+| Reminder message | Checked on XM-INV-2026-0003: $771.73 still due after a $500 payment, 61 days late, PDF link |
+| Duplicate invoice | Form opens pre-filled with customer, subject and 5 lines linked to the catalogue; totals match the original ($1,271.73). Not saved during the test, to keep the local books unchanged |
+
+Screenshots: `docs/next/shots/phase-3/` (lists at 1920, 1440, 1280, 1024; records, menus and the duplicate form at 1440; phones at 390; dark at 1440).
+

@@ -5,7 +5,8 @@ import { requireModule } from "@/lib/auth";
 import { LIST_PAGE_SIZE } from "@/lib/data/lists";
 import { letterPage } from "@/lib/data/letters";
 import { COMPANIES } from "@/lib/permissions";
-import { ButtonLink, PageHeader, SearchBar, cardClass } from "@/components/ui";
+import { ButtonLink, PageHeader, SearchBar } from "@/components/ui";
+import { IndexFrame, PeekButton, table } from "@/components/kit";
 import { OpenRow } from "@/components/open-row";
 import { Pager, pageFrom } from "@/components/pager";
 import { withParams } from "@/lib/url";
@@ -30,45 +31,75 @@ async function LettersContent({ params, searchParams }: { params: Promise<{ comp
         action={<ButtonLink icon={Plus} href={`${base}/new`}>New letter</ButtonLink>}
       />
 
-      <div className="mt-6">
-        <SearchBar action={base} defaultValue={q} placeholder="Search by number, addressee or subject" />
-      </div>
-
-      <div className={`${cardClass} mt-4 overflow-x-auto`}>
+      <IndexFrame
+        toolbar={<SearchBar action={base} defaultValue={q} placeholder="Number, addressee or subject" />}
+        footer={list.total > LIST_PAGE_SIZE ? <Pager href={withParams(base, { q: q || null })} page={page} pageSize={LIST_PAGE_SIZE} total={list.total} /> : undefined}
+      >
         {list.rows.length === 0 ? (
-          <p className="p-10 text-center text-muted">{q ? "No letters match this search." : "No letters yet. Use New letter to write one."}</p>
+          <p className="px-4 py-12 text-center text-[13px] text-muted">{q ? `No letters match "${q}".` : "No letters yet. Use New letter to write one."}</p>
         ) : (
-          <table className="w-full min-w-[48rem] text-left text-sm">
-            <thead className="border-b border-border text-xs uppercase tracking-wider text-muted">
-              <tr>
-                <th className="px-4 py-3">Number</th>
-                <th className="px-4 py-3">Date</th>
-                <th className="px-4 py-3">To</th>
-                <th className="px-4 py-3">Title</th>
-                <th className="px-4 py-3">Subject</th>
-                <th className="px-4 py-3">Offer</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
+          <>
+            <table className={`${table.table} max-md:hidden`}>
+              <thead>
+                <tr>
+                  <th scope="col" className={table.th}>Letter</th>
+                  <th scope="col" className={table.th}>To</th>
+                  <th scope="col" className={table.th}>Subject</th>
+                  <th scope="col" className={table.th}>Offer</th>
+                  <th scope="col" className={`${table.th} w-12`}>
+                    <span className="sr-only">Open</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.rows.map((l) => (
+                  <OpenRow key={l.id} href={`${base}/${l.id}`} className={table.tr}>
+                    <td className={`${table.td} whitespace-nowrap`}>
+                      <Link href={`${base}/${l.id}`} className="font-medium text-foreground hover:underline">
+                        {l.number}
+                      </Link>
+                      <span className="block text-xs text-muted">{dateFormat.format(l.letterDate)}</span>
+                    </td>
+                    <td className={`${table.td} max-w-[260px]`}>
+                      <span className="block truncate text-foreground">{l.customerName}</span>
+                      <span className="block truncate text-xs text-muted">{l.title}</span>
+                    </td>
+                    <td className={`${table.td} max-w-[380px]`}>
+                      <span className="block truncate text-muted">{l.subject ?? "—"}</span>
+                    </td>
+                    <td className={`${table.td} whitespace-nowrap`}>
+                      {l.offer ? (
+                        <Link href={`/c/${slug}/offers/${l.offer.id}`} className="text-brand hover:underline">
+                          {l.offer.number}
+                        </Link>
+                      ) : (
+                        <span className="text-subtle">—</span>
+                      )}
+                    </td>
+                    <td className={`${table.td} text-right`}>
+                      <PeekButton href={`${base}/${l.id}`} label={l.number} />
+                    </td>
+                  </OpenRow>
+                ))}
+              </tbody>
+            </table>
+
+            <ul className="divide-y divide-border md:hidden">
               {list.rows.map((l) => (
-                <OpenRow key={l.id} href={`${base}/${l.id}`} className="hover:bg-background/60">
-                  <td className="px-4 py-3">
-                    <Link href={`${base}/${l.id}`} className="font-mono font-medium text-brand hover:underline">
-                      {l.number}
-                    </Link>
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3">{dateFormat.format(l.letterDate)}</td>
-                  <td className="px-4 py-3 font-medium text-navy">{l.customerName}</td>
-                  <td className="px-4 py-3 text-xs uppercase tracking-wide text-muted">{l.title}</td>
-                  <td className="max-w-xs truncate px-4 py-3 text-muted">{l.subject ?? "—"}</td>
-                  <td className="px-4 py-3 font-mono text-xs">{l.offer?.number ?? "—"}</td>
-                </OpenRow>
+                <li key={l.id}>
+                  <Link href={`${base}/${l.id}`} data-nav-row className="block px-4 py-3 active:bg-surface-2">
+                    <span className="block truncate text-[13px] font-medium text-foreground">{l.customerName}</span>
+                    <span className="block truncate text-xs text-muted">
+                      {l.number} · {dateFormat.format(l.letterDate)}
+                      {l.subject ? ` · ${l.subject}` : ""}
+                    </span>
+                  </Link>
+                </li>
               ))}
-            </tbody>
-          </table>
+            </ul>
+          </>
         )}
-      </div>
-      <Pager href={withParams(base, { q: q || null })} page={page} pageSize={LIST_PAGE_SIZE} total={list.total} />
+      </IndexFrame>
     </>
   );
 }

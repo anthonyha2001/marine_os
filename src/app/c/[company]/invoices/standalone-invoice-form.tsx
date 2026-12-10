@@ -8,22 +8,39 @@ import { FreeLinesEditor, lineAmount, newLine, type CatalogueItem, type FreeLine
 import { useFocusOnShow } from "@/components/use-focus-on-show";
 import { FormMessage, Kbd, inputClass, labelClass, primaryButton } from "@/components/ui";
 
+/** What a duplicated invoice starts from: the customer, texts and lines of the original. */
+export type InvoiceCopy = {
+  number: string;
+  customerId: string | null;
+  customerName: string;
+  customerAddress: string;
+  customerTaxNumber: string;
+  subject: string;
+  reference: string;
+  notes: string;
+  applyVat: boolean;
+  dueDays: number;
+  lines: FreeLine[];
+};
+
 /** An invoice with no offer and no job card: pick or type the customer, then any lines. */
 export function StandaloneInvoiceForm({
   companySlug,
   customers,
   vessels,
   catalogue,
+  initial,
 }: {
   companySlug: string;
   customers: { id: string; name: string }[];
   vessels: VesselOption[];
   catalogue: CatalogueItem[];
+  initial?: InvoiceCopy;
 }) {
   const [state, formAction, pending] = useActionState<CustomInvoiceState, FormData>(createStandaloneInvoice.bind(null, companySlug), {});
-  const [customerId, setCustomerId] = useState("");
-  const [lines, setLines] = useState<FreeLine[]>(() => [newLine()]);
-  const [applyVat, setApplyVat] = useState(true);
+  const [customerId, setCustomerId] = useState(initial?.customerId ?? "");
+  const [lines, setLines] = useState<FreeLine[]>(() => (initial?.lines.length ? initial.lines : [newLine()]));
+  const [applyVat, setApplyVat] = useState(initial?.applyVat ?? true);
   const first = useFocusOnShow<HTMLSelectElement>();
   const ht = round2(lines.reduce((s, l) => s + lineAmount(l), 0));
   const vat = applyVat ? round2(ht * VAT_RATE) : 0;
@@ -56,6 +73,11 @@ export function StandaloneInvoiceForm({
       data-save-shortcut
       className="space-y-4"
     >
+      {initial && (
+        <p className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">
+          Copy of {initial.number}. Check the lines and dates, then create the invoice; it gets the next number.
+        </p>
+      )}
       <p className="rounded-lg bg-background p-3 text-sm text-muted">
         For sales with no offer and no job card. To bill an offer, use its Invoicing panel; to bill workshop work, use the job card.
       </p>
@@ -86,25 +108,25 @@ export function StandaloneInvoiceForm({
           <>
             <label className={labelClass}>
               Customer name *
-              <input name="customerName" maxLength={200} className={inputClass} />
+              <input name="customerName" maxLength={200} defaultValue={initial?.customerName} className={inputClass} />
             </label>
             <label className={labelClass}>
               Customer VAT no.
-              <input name="customerTaxNumber" maxLength={100} className={inputClass} />
+              <input name="customerTaxNumber" maxLength={100} defaultValue={initial?.customerTaxNumber} className={inputClass} />
             </label>
             <label className={`${labelClass} sm:col-span-2`}>
               Customer address
-              <textarea name="customerAddress" rows={2} maxLength={500} className={inputClass} />
+              <textarea name="customerAddress" rows={2} maxLength={500} defaultValue={initial?.customerAddress} className={inputClass} />
             </label>
           </>
         )}
         <label className={labelClass}>
           Subject
-          <input name="subject" maxLength={300} className={inputClass} />
+          <input name="subject" maxLength={300} defaultValue={initial?.subject} className={inputClass} />
         </label>
         <label className={labelClass}>
           Customer reference
-          <input name="reference" maxLength={200} className={inputClass} />
+          <input name="reference" maxLength={200} defaultValue={initial?.reference} className={inputClass} />
         </label>
       </div>
 
@@ -113,7 +135,7 @@ export function StandaloneInvoiceForm({
       <div className="grid gap-4 sm:grid-cols-3">
         <label className={labelClass}>
           Payment due in (days)
-          <input name="dueDays" type="number" min="0" max="365" defaultValue="0" className={inputClass} />
+          <input name="dueDays" type="number" min="0" max="365" defaultValue={String(initial?.dueDays ?? 0)} className={inputClass} />
         </label>
         <label className="flex items-center gap-2 pt-6 text-sm">
           <input type="checkbox" checked={applyVat} onChange={(e) => setApplyVat(e.target.checked)} className="size-4 accent-brand" />
@@ -128,7 +150,7 @@ export function StandaloneInvoiceForm({
       </div>
       <label className={labelClass}>
         Notes printed on the invoice
-        <textarea name="notes" rows={2} maxLength={2000} className={inputClass} />
+        <textarea name="notes" rows={2} maxLength={2000} defaultValue={initial?.notes} className={inputClass} />
       </label>
       <FormMessage error={state.error} />
       <button type="submit" disabled={pending} className={`${primaryButton} w-full gap-2`}>

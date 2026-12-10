@@ -141,7 +141,13 @@ export async function todayData(user: SessionUser, slug: CompanySlug) {
       owed,
       overdue,
       dso: may.invoices ? daysToGetPaid(invoices, today) : null,
-      pipeline: { count: pending.length, total: pending.reduce((s, o) => s + o.totalTTC, 0), win: winRate(offers, today) },
+      // Same rule as the offers list: sent and still valid (expired ones are counted apart).
+      pipeline: {
+        count: pending.filter((o) => iso(o.validUntil) >= today).length,
+        total: pending.filter((o) => iso(o.validUntil) >= today).reduce((s, o) => s + o.totalTTC, 0),
+        expired: pending.filter((o) => iso(o.validUntil) < today).length,
+        win: winRate(offers, today),
+      },
       workshop: { open: floor.open.length, late: floor.late, cycleDays: floor.cycleDays },
     },
     agenda: groupAgenda(items, today),

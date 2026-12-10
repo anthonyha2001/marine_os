@@ -132,3 +132,11 @@ Every page is one of two layouts, both in `src/components/kit/`. New pages use t
 - Charts: `MoneyChart` (two series, grouped columns, hover details, "View as table", empty state). Colours `series-1` / `series-2` only, validated per mode with the dataviz validator. Drawn at the real width of their frame.
 - Blocks a role cannot open are not shown at all (no locked cards).
 
+
+## Patterns added in phase 3
+
+- **Row selection:** a checkbox column (`SelectBox`, `SelectAllBox` from `src/components/row-selection.tsx`); select all turns indeterminate when some rows are ticked; shift-click ticks a range. The bulk bar is dark in both themes and uses hex white, because the theme remaps Tailwind's white.
+- **Record header actions:** at most one primary button, two or three frequent actions, then a **More** menu (`Dropdown`) for download, duplicate, revisions, credit notes and cancel. Menu items with a consequence get a one-line hint under the label; destructive items are red and last.
+- **Saved views:** `?show=` with counts in the view tabs; amber for views that need action (waiting, unpaid), red for overdue or expired.
+- **Lateness:** "N days late" in red under the due date; waiting offers turn amber at 7 days and red at 14.
+- **Scroll boxes** that hold a table get `relative`, so a hidden (`sr-only`) header cannot stretch the page on phones.

@@ -11,7 +11,9 @@ import { COMPANIES } from "@/lib/permissions";
 
 // Prepares a message with a private link to a document, for the "Send" button (WhatsApp or email).
 
-export type SendKind = "invoice" | "offer" | "statement" | "portal";
+// "reminder": a polite payment reminder for an unpaid invoice (what is still due, days late).
+// "followup": a nudge about an offer still waiting for an answer.
+export type SendKind = "invoice" | "reminder" | "offer" | "followup" | "statement" | "portal";
 export type SendResult = { error?: string; phone?: string | null; email?: string | null; subject?: string; message?: string; url?: string };
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
@@ -35,7 +37,7 @@ async function portalTokenFor(customerId: string) {
 }
 
 export async function prepareSend(companySlug: string, kind: SendKind, id: string): Promise<SendResult> {
-  const mod = kind === "offer" ? "offers" : kind === "invoice" ? "invoices" : "customers";
+  const mod = kind === "offer" || kind === "followup" ? "offers" : kind === "invoice" || kind === "reminder" ? "invoices" : "customers";
   const { user, slug } = await requireModule(companySlug, mod);
   const companyId = await companyIdFor(slug);
   const company = COMPANIES[slug].name;
@@ -52,6 +54,41 @@ export async function prepareSend(companySlug: string, kind: SendKind, id: strin
       email: inv.customer.email ?? inv.customerEmail,
       subject: `Invoice ${inv.number} from ${company}`,
       message: `Dear ${inv.customer.contactName ?? inv.customerName},\n\nPlease find our invoice ${inv.number} of ${money.format(Number(inv.totalTTC))}, due on ${day.format(inv.dueDate)}:\n${url}${sign}`,
+      url,
+    };
+  }
+  if (kind === "reminder") {
+    const inv = await prisma.invoice.findFirst({ where: { id, companyId }, include: { customer: true } });
+    if (!inv) return { error: "This invoice no longer exists." };
+    if (!inv.customer) return { error: "Save this customer first (Customers page) to send them a private link." };
+    if (inv.status !== "ISSUED") return { error: inv.status === "PAID" ? "This invoice is already paid." : "This invoice is cancelled." };
+    // Still due = total − posted receipts − issued credit notes (same rule as everywhere else).
+    const [paid, credited] = await Promise.all([
+      prisma.customerReceipt.aggregate({ where: { invoiceId: inv.id, status: "POSTED" }, _sum: { amount: true } }),
+      prisma.creditNote.aggregate({ where: { invoiceId: inv.id, status: "ISSUED" }, _sum: { totalTTC: true } }),
+    ]);
+    const due = Math.max(0, Number(inv.totalTTC) - Number(paid._sum.amount ?? 0) - Number(credited._sum.totalTTC ?? 0));
+    const late = Math.floor((Date.now() - inv.dueDate.getTime()) / 86_400_000);
+    const url = `${base}/p/${await portalTokenFor(inv.customer.id)}/invoices/${inv.id}/pdf`;
+    const when = late > 0 ? `was due on ${day.format(inv.dueDate)} (${late} day${late === 1 ? "" : "s"} ago)` : `is due on ${day.format(inv.dueDate)}`;
+    return {
+      phone: inv.customer.phone ?? inv.customerPhone,
+      email: inv.customer.email ?? inv.customerEmail,
+      subject: `Reminder: invoice ${inv.number} from ${company}`,
+      message: `Dear ${inv.customer.contactName ?? inv.customerName},\n\nA friendly reminder that our invoice ${inv.number} ${when}. The amount still due is ${money.format(due)}.\nYou can see the invoice here:\n${url}\n\nIf you have already paid, please ignore this message, and thank you.${sign}`,
+      url,
+    };
+  }
+  if (kind === "followup") {
+    const offer = await prisma.offer.findFirst({ where: { id, companyId }, include: { customer: true } });
+    if (!offer) return { error: "This offer no longer exists." };
+    if (offer.status !== "SENT" || !offer.shareToken) return { error: "Send the offer first; a follow-up is for offers waiting for an answer." };
+    const url = `${base}/p/o/${offer.shareToken}`;
+    return {
+      phone: offer.customer?.phone ?? offer.customerPhone,
+      email: offer.customer?.email ?? offer.customerEmail,
+      subject: `Offer ${offer.number}${offer.subject ? ` · ${offer.subject}` : ""} — ${company}`,
+      message: `Dear ${offer.customerAttention ?? offer.customerName},\n\nI wanted to follow up on our offer ${offer.number}${offer.subject ? ` for ${offer.subject}` : ""} (${money.format(Number(offer.totalTTC))}). ${offer.validUntil.getTime() < Date.now() ? `Its validity ended on ${day.format(offer.validUntil)}, but we would be glad to confirm or update it for you.` : `It is valid until ${day.format(offer.validUntil)}.`} Do you have any questions, or anything you would like us to change?\nYou can read it and accept it online here:\n${url}${sign}`,
       url,
     };
   }

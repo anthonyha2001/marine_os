@@ -34,7 +34,7 @@ export function StatusSelect({ companySlug, offerId, status }: { companySlug: st
         });
       }}
       aria-label="Offer status"
-      className={`cursor-pointer rounded-full border-0 py-1 pl-2.5 pr-7 text-xs font-medium outline-none focus:ring-2 focus:ring-brand/30 ${STATUS_STYLE[shown]}`}
+      className={`h-6 cursor-pointer rounded-[5px] border-0 py-0 pl-2 pr-7 text-[12px] font-medium outline-none focus:ring-2 focus:ring-brand/30 ${STATUS_STYLE[shown]}`}
     >
       {Object.entries(OFFER_STATUSES).map(([value, label]) => (
         <option key={value} value={value}>

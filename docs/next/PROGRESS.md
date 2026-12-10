@@ -46,3 +46,14 @@ References first: what Lightspeed DMS, DockMaster and Boatyard (marine dealer an
 **Owner view:** group figures (including what the cash covers), one comparison table of both companies and the total (sales, profit, cash, runway, 8-week net, who owes whom, days to get paid, stock, jobs, cheques), then per company: 12-month sales vs expenses, cash outlook, best customers, most profitable products.
 
 Demo data note: the demo invoices are dated August to November 2026, so "this month" figures and the 7-day agenda are empty today; the blocks show their empty states.
+
+## Phase 3: sales (done 2026-12-10)
+
+**Invoices.** The list opens on what matters: money still to collect, what is overdue and what came in this month. Views (unpaid, overdue, paid, cancelled) show their counts; each row shows how many days late it is and how much is still to pay. Tick invoices (or shift-click a range) to print, download, send, export, or **send payment reminders** to every late customer, most late first. The invoice page has a balance card and a **reminder card** that writes the message with what is still due (after payments and credit notes), how late it is, and a private link to the PDF. **Duplicate** starts a new invoice with the same customer and lines.
+
+**Offers.** "Waiting for an answer" now means sent and still valid. Offers waiting a week are flagged to follow up, two weeks urgent, with a **Follow up** button that writes the message (a different one if the offer has expired). The list shows the win rate and what was won this year; accepted offers show how much is invoiced. The offer page shows **estimated profit** from the average cost of parts, plus a More menu (download, duplicate, new revision, write a letter).
+
+**Credit notes and letters** moved onto the same list layout.
+
+Fixed on the way: the dashboard pipeline counted expired offers; a phone-width overflow on the invoice page.
+

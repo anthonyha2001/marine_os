@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { Copy, Mail, MessageCircle, Send } from "lucide-react";
 import { prepareSend, type SendKind, type SendResult } from "@/lib/actions/send";
 import { useFeedback } from "@/components/feedback";
-import { secondaryButton } from "@/components/ui";
+import { secondaryButton, secondaryButtonSm } from "@/components/ui";
 
 /** WhatsApp wants the number in international form, digits only (Lebanon: 961…). */
 function waNumber(phone: string | null | undefined) {
@@ -20,7 +20,8 @@ function waNumber(phone: string | null | undefined) {
  * "Send": prepares a message with a private link to the document, then opens WhatsApp or the
  * email app with it ready to send (or copies the link).
  */
-export function SendButton({ companySlug, kind, id, label = "Send" }: { companySlug: string; kind: SendKind; id: string; label?: string }) {
+/** `small` fits it in a table row. */
+export function SendButton({ companySlug, kind, id, label = "Send", small = false }: { companySlug: string; kind: SendKind; id: string; label?: string; small?: boolean }) {
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState<SendResult | null>(null);
   const [pending, startTransition] = useTransition();
@@ -39,14 +40,14 @@ export function SendButton({ companySlug, kind, id, label = "Send" }: { companyS
     <div className="relative">
       <button
         type="button"
-        className={secondaryButton}
+        className={small ? secondaryButtonSm : secondaryButton}
         aria-expanded={open}
         onClick={() => {
           setOpen((o) => !o);
           if (!ready) prepare();
         }}
       >
-        <Send className="size-4" aria-hidden /> {label}
+        <Send className={small ? "size-3.5" : "size-4"} aria-hidden /> {label}
       </button>
       {open && (
         <div role="menu" className="absolute right-0 top-full z-30 mt-1 w-64 rounded-lg border border-border bg-surface p-1 shadow-lg">

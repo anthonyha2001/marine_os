@@ -1,27 +1,30 @@
 "use client";
 
 import { useState } from "react";
-import { FileDown, FileSpreadsheet, Printer, Send, X } from "lucide-react";
+import { BellRing, FileDown, FileSpreadsheet, Printer, Send, X } from "lucide-react";
 import { formatMoney, round2 } from "@/lib/money";
 import { Modal } from "@/components/modal";
 import { useRowSelection } from "@/components/row-selection";
 import { SendButton } from "@/components/send-button";
 import { secondaryButtonSm } from "@/components/ui";
 
-export type BulkInvoice = { id: string; number: string; customerName: string; invoiceDate: string; dueDate: string; status: string; totalTTC: number; balance: number };
+export type BulkInvoice = { id: string; number: string; customerName: string; invoiceDate: string; dueDate: string; status: string; totalTTC: number; balance: number; daysLate: number };
 
 const csvCell = (v: string | number) => (typeof v === "number" ? String(v) : /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
 
 /** What to do with the selected invoices: one PDF to print, download, send each, or a spreadsheet. */
 export function InvoiceBulkBar({ companySlug, invoices }: { companySlug: string; invoices: BulkInvoice[] }) {
   const selection = useRowSelection();
-  const [sending, setSending] = useState(false);
+  const [sending, setSending] = useState<"send" | "remind" | null>(null);
   const chosen = invoices.filter((i) => selection?.selected.includes(i.id));
   if (!selection || chosen.length === 0) return null;
 
   const pdf = `/c/${companySlug}/invoices/bulk-pdf?ids=${chosen.map((i) => i.id).join(",")}`;
   const total = round2(chosen.reduce((s, i) => s + i.totalTTC, 0));
   const due = round2(chosen.reduce((s, i) => s + i.balance, 0));
+  // Reminders only make sense for what is still unpaid; the latest first.
+  const unpaid = chosen.filter((i) => i.balance > 0).sort((a, b) => b.daysLate - a.daysLate);
+  const listed = sending === "remind" ? unpaid : chosen;
 
   const spreadsheet = () => {
     const rows = [
@@ -39,42 +42,56 @@ export function InvoiceBulkBar({ companySlug, invoices }: { companySlug: string;
 
   return (
     <>
-      <div role="region" aria-label="Selected invoices" className="fixed inset-x-0 bottom-4 z-30 flex justify-center px-4">
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-navy px-4 py-2.5 text-sm text-white shadow-2xl">
+      <div role="region" aria-label="Selected invoices" className="pointer-events-none fixed inset-x-0 bottom-4 z-30 flex justify-center px-4">
+        <div className="mo-in pointer-events-auto flex flex-wrap items-center gap-2 rounded-xl bg-[#141c27] px-3 py-2 text-[13px] text-[#fff] shadow-pop ring-1 ring-[#ffffff26]">
           <span className="mr-2">
             <span className="font-semibold">{chosen.length}</span> selected · {formatMoney(total)}
-            {due > 0 && <span className="text-white/70"> · {formatMoney(due)} due</span>}
+            {due > 0 && <span className="text-[#ffffffb3]"> · {formatMoney(due)} due</span>}
           </span>
-          <a href={pdf} target="_blank" rel="noopener" className={`${secondaryButtonSm} border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white`}>
+          <a href={pdf} target="_blank" rel="noopener" className={`${secondaryButtonSm} border-[#ffffff33] bg-[#ffffff1a] text-[#fff] hover:bg-[#ffffff33] hover:text-[#fff]`}>
             <Printer className="size-3.5" aria-hidden /> PDF / print
           </a>
-          <a href={`${pdf}&download=1`} className={`${secondaryButtonSm} border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white`}>
+          <a href={`${pdf}&download=1`} className={`${secondaryButtonSm} border-[#ffffff33] bg-[#ffffff1a] text-[#fff] hover:bg-[#ffffff33] hover:text-[#fff]`}>
             <FileDown className="size-3.5" aria-hidden /> Download
           </a>
-          <button type="button" onClick={() => setSending(true)} className={`${secondaryButtonSm} border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white`}>
+          <button type="button" onClick={() => setSending("send")} className={`${secondaryButtonSm} border-[#ffffff33] bg-[#ffffff1a] text-[#fff] hover:bg-[#ffffff33] hover:text-[#fff]`}>
             <Send className="size-3.5" aria-hidden /> Send
           </button>
-          <button type="button" onClick={spreadsheet} className={`${secondaryButtonSm} border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white`}>
+          {unpaid.length > 0 && (
+            <button type="button" onClick={() => setSending("remind")} className={`${secondaryButtonSm} border-[#ffffff33] bg-[#ffffff1a] text-[#fff] hover:bg-[#ffffff33] hover:text-[#fff]`} title="Payment reminders for the unpaid ones">
+              <BellRing className="size-3.5" aria-hidden /> Remind {unpaid.length < chosen.length ? `(${unpaid.length})` : ""}
+            </button>
+          )}
+          <button type="button" onClick={spreadsheet} className={`${secondaryButtonSm} border-[#ffffff33] bg-[#ffffff1a] text-[#fff] hover:bg-[#ffffff33] hover:text-[#fff]`}>
             <FileSpreadsheet className="size-3.5" aria-hidden /> Excel
           </button>
-          <button type="button" onClick={selection.clear} title="Clear the selection (Esc)" aria-label="Clear the selection" className="ml-1 rounded-md p-1.5 text-white/70 hover:bg-white/10 hover:text-white">
+          <button type="button" onClick={selection.clear} title="Clear the selection (Esc)" aria-label="Clear the selection" className="ml-1 rounded-md p-1.5 text-[#ffffffb3] hover:bg-[#ffffff1a] hover:text-[#fff]">
             <X className="size-4" aria-hidden />
           </button>
         </div>
       </div>
 
       {sending && (
-        <Modal title={`Send ${chosen.length} invoice${chosen.length === 1 ? "" : "s"}`} onClose={() => setSending(false)} size="lg">
-          <p className="mb-3 text-sm text-muted">Each customer gets their own message with a private link to the invoice.</p>
-          <ul className="divide-y divide-border rounded-xl border border-border bg-surface">
-            {chosen.map((i) => (
+        <Modal
+          title={sending === "remind" ? `Payment reminders · ${listed.length}` : `Send ${listed.length} invoice${listed.length === 1 ? "" : "s"}`}
+          onClose={() => setSending(null)}
+          size="lg"
+        >
+          <p className="mb-3 text-[13px] text-muted">
+            {sending === "remind"
+              ? "Each customer gets a polite reminder with what is still due, how late it is and a private link to the invoice. Most late first."
+              : "Each customer gets their own message with a private link to the invoice."}
+          </p>
+          <ul className="divide-y divide-border rounded-lg border border-border bg-surface">
+            {listed.map((i) => (
               <li key={i.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
-                <span className="min-w-0">
-                  <span className="font-mono text-xs font-semibold text-brand">{i.number}</span>
-                  <span className="ml-2 font-medium text-navy">{i.customerName}</span>
-                  <span className="ml-2 text-xs text-muted">{formatMoney(i.totalTTC)}</span>
+                <span className="min-w-0 text-[13px]">
+                  <span className="font-medium text-foreground">{i.number}</span>
+                  <span className="ml-2 text-foreground">{i.customerName}</span>
+                  <span className="sounding ml-2 text-muted">{formatMoney(sending === "remind" ? i.balance : i.totalTTC)}</span>
+                  {sending === "remind" && i.daysLate > 0 && <span className="ml-2 text-xs font-medium text-danger">{i.daysLate} days late</span>}
                 </span>
-                <SendButton companySlug={companySlug} kind="invoice" id={i.id} />
+                <SendButton companySlug={companySlug} kind={sending === "remind" ? "reminder" : "invoice"} id={i.id} label={sending === "remind" ? "Remind" : "Send"} small />
               </li>
             ))}
           </ul>

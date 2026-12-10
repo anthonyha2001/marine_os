@@ -50,7 +50,7 @@ The base every later page is built on.
 - Redesign: Today (per role) and Owner view.
 - **New:** a "needs attention" inbox (overdue invoices, due job cards, low stock, cheques due, unread messages), today's agenda (appointments, deliveries), a sales and cash trend from real ledger sums, both companies side by side for the owner.
 
-## Phase 3: Sales
+## Phase 3: Sales (done 2026-12-10)
 
 - Redesign: Offers list and editor, Invoices list and editor, Credit notes, Letters.
 - **New:** offer follow-up dates and an "offers waiting for an answer" view; duplicate an offer or invoice; payment reminder from an overdue invoice; profit per offer from cost prices; an invoice preview that matches the PDF.

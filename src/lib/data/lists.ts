@@ -35,23 +35,56 @@ export function invoiceBalances(companyId: string) {
 
 // ── Invoices ──
 
-async function loadInvoicePage(companyId: string, q: string, page: number) {
+export const INVOICE_VIEWS = ["all", "unpaid", "overdue", "paid", "cancelled"] as const;
+export type InvoiceView = (typeof INVOICE_VIEWS)[number];
+export const INVOICE_SORTS = ["date", "due", "amount", "customer"] as const;
+export type InvoiceSort = (typeof INVOICE_SORTS)[number];
+
+/** Saved views of the invoice list. "Paid" follows the invoice status, which posting keeps in step with receipts and credit notes. */
+function invoiceViewWhere(view: InvoiceView, today: string): Prisma.InvoiceWhereInput {
+  const day = new Date(`${today}T00:00:00Z`);
+  switch (view) {
+    case "unpaid":
+      return { status: "ISSUED" };
+    case "overdue":
+      return { status: "ISSUED", dueDate: { lt: day } };
+    case "paid":
+      return { status: "PAID" };
+    case "cancelled":
+      return { status: "CANCELLED" };
+    default:
+      return {};
+  }
+}
+
+const INVOICE_ORDER: Record<InvoiceSort, Prisma.InvoiceOrderByWithRelationInput[]> = {
+  date: [{ invoiceDate: "desc" }, { number: "desc" }],
+  due: [{ dueDate: "asc" }, { number: "asc" }],
+  amount: [{ totalTTC: "desc" }, { number: "desc" }],
+  customer: [{ customerName: "asc" }, { invoiceDate: "desc" }],
+};
+
+async function loadInvoicePage(companyId: string, q: string, page: number, view: InvoiceView, sort: InvoiceSort, today: string) {
   "use cache";
   cacheTag(DATA_TAG, salesTags.invoices(companyId), ledgerTag(companyId));
   cacheLife("hours");
-  const where: Prisma.InvoiceWhereInput = {
+  const search: Prisma.InvoiceWhereInput = {
     companyId,
     ...(q ? { OR: [{ number: contains(q) }, { customerName: contains(q) }, { offer: { number: contains(q) } }] } : {}),
   };
-  const [total, rows] = await Promise.all([
+  const where: Prisma.InvoiceWhereInput = { AND: [search, invoiceViewWhere(view, today)] };
+  const [total, rows, ...counts] = await Promise.all([
     prisma.invoice.count({ where }),
     prisma.invoice.findMany({
       where,
       select: { id: true, number: true, customerId: true, customerName: true, invoiceDate: true, dueDate: true, status: true, totalTTC: true, offer: { select: { id: true, number: true } } },
-      orderBy: [{ invoiceDate: "desc" }, { number: "desc" }],
+      orderBy: INVOICE_ORDER[sort],
       ...skipTake(page),
     }),
+    // Each view's count for the tabs, within the current search.
+    ...INVOICE_VIEWS.map((v) => prisma.invoice.count({ where: { AND: [search, invoiceViewWhere(v, today)] } })),
   ]);
+  const viewCounts = Object.fromEntries(INVOICE_VIEWS.map((v, i) => [v, counts[i]])) as Record<InvoiceView, number>;
   const ids = rows.map((r) => r.id);
   const [paid, credited] = await Promise.all([
     prisma.customerReceipt.groupBy({ by: ["invoiceId"], where: { invoiceId: { in: ids }, status: "POSTED" }, _sum: { amount: true } }),
@@ -62,6 +95,7 @@ async function loadInvoicePage(companyId: string, q: string, page: number) {
   for (const c of credited) settled.set(c.invoiceId!, (settled.get(c.invoiceId!) ?? 0) + Number(c._sum.totalTTC ?? 0));
   return {
     total,
+    viewCounts,
     rows: rows.map((i) => {
       const totalTTC = Number(i.totalTTC);
       const done = round2(settled.get(i.id) ?? 0);
@@ -70,9 +104,9 @@ async function loadInvoicePage(companyId: string, q: string, page: number) {
   };
 }
 
-/** One page of invoices (newest first) with what was settled and is still due, searched by number, customer or offer. */
-export async function invoicePage(slug: CompanySlug, q: string, page: number) {
-  return loadInvoicePage(await companyIdFor(slug), q.trim(), page);
+/** One page of invoices with what was settled and is still due, searched by number, customer or offer, in a saved view. */
+export async function invoicePage(slug: CompanySlug, q: string, page: number, view: InvoiceView = "all", sort: InvoiceSort = "date", today = new Date().toISOString().slice(0, 10)) {
+  return loadInvoicePage(await companyIdFor(slug), q.trim(), page, view, sort, today);
 }
 
 async function loadInvoiceSummary(companyId: string, today: string) {
@@ -97,11 +131,45 @@ export async function invoiceSummary(slug: CompanySlug, today: string) {
 
 // ── Offers ──
 
-async function loadOfferPage(companyId: string, q: string, page: number) {
+export const OFFER_VIEWS = ["all", "draft", "waiting", "expired", "accepted", "rejected"] as const;
+export type OfferView = (typeof OFFER_VIEWS)[number];
+export const OFFER_SORTS = ["date", "amount", "customer", "valid"] as const;
+export type OfferSort = (typeof OFFER_SORTS)[number];
+
+/** "Waiting" = sent and still valid; "expired" = sent, no answer, past its validity date. */
+function offerViewWhere(view: OfferView, today: string): Prisma.OfferWhereInput {
+  const day = new Date(`${today}T00:00:00Z`);
+  switch (view) {
+    case "draft":
+      return { status: "DRAFT" };
+    case "waiting":
+      return { status: "SENT", validUntil: { gte: day } };
+    case "expired":
+      return { status: "SENT", validUntil: { lt: day } };
+    case "accepted":
+      return { status: "ACCEPTED" };
+    case "rejected":
+      return { status: "REJECTED" };
+    default:
+      return {};
+  }
+}
+
+const OFFER_ORDER: Record<OfferSort, Prisma.OfferOrderByWithRelationInput[]> = {
+  date: [{ offerDate: "desc" }, { createdAt: "desc" }],
+  amount: [{ totalTTC: "desc" }, { createdAt: "desc" }],
+  customer: [{ customerName: "asc" }, { offerDate: "desc" }],
+  valid: [{ validUntil: "asc" }, { createdAt: "desc" }],
+};
+
+async function loadOfferPage(companyId: string, q: string, page: number, view: OfferView, sort: OfferSort, today: string) {
   "use cache";
   cacheTag(DATA_TAG, salesTags.offers(companyId), salesTags.invoices(companyId));
   cacheLife("hours");
-  const where: Prisma.OfferWhereInput = { companyId, ...(q ? { OR: [{ number: contains(q) }, { customerName: contains(q) }, { subject: contains(q) }] } : {}) };
+  const search: Prisma.OfferWhereInput = { companyId, ...(q ? { OR: [{ number: contains(q) }, { customerName: contains(q) }, { subject: contains(q) }] } : {}) };
+  const where: Prisma.OfferWhereInput = { AND: [search, offerViewWhere(view, today)] };
+  const counts = await Promise.all(OFFER_VIEWS.map((v) => prisma.offer.count({ where: { AND: [search, offerViewWhere(v, today)] } })));
+  const viewCounts = Object.fromEntries(OFFER_VIEWS.map((v, i) => [v, counts[i]])) as Record<OfferView, number>;
   const [total, rows] = await Promise.all([
     prisma.offer.count({ where }),
     prisma.offer.findMany({
@@ -111,12 +179,13 @@ async function loadOfferPage(companyId: string, q: string, page: number) {
         // Any invoice (even cancelled) blocks deleting the offer; non-cancelled ones count as invoiced.
         invoices: { select: { status: true, totalTTC: true } },
       },
-      orderBy: [{ offerDate: "desc" }, { createdAt: "desc" }],
+      orderBy: OFFER_ORDER[sort],
       ...skipTake(page),
     }),
   ]);
   return {
     total,
+    viewCounts,
     rows: rows.map(({ invoices, ...o }) => ({
       ...o,
       status: o.status as OfferStatus,
@@ -128,9 +197,9 @@ async function loadOfferPage(companyId: string, q: string, page: number) {
   };
 }
 
-/** One page of offers (newest first), searched by number, customer or subject. */
-export async function offerPage(slug: CompanySlug, q: string, page: number) {
-  return loadOfferPage(await companyIdFor(slug), q.trim(), page);
+/** One page of offers, searched by number, customer or subject, in a saved view. */
+export async function offerPage(slug: CompanySlug, q: string, page: number, view: OfferView = "all", sort: OfferSort = "date", today = new Date().toISOString().slice(0, 10)) {
+  return loadOfferPage(await companyIdFor(slug), q.trim(), page, view, sort, today);
 }
 
 // ── Receipts ──

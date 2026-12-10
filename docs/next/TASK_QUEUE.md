@@ -30,6 +30,19 @@ A task is done only when it works, meets the design system, has its states (load
 4. ✔ Charts follow light and dark, draw at their real width on phones, clean axis steps.
 5. ✔ Tests (21), typecheck, lint, screenshots, docs, commit.
 
-## Phase 3: sales (next, on the owner's command)
+## Phase 3: sales (done 2026-12-10)
 
-See ROADMAP.md, phase 3.
+1. ✔ Invoices list: figures (still to collect, overdue, collected this month), views with counts (all, unpaid, overdue, paid, cancelled), sortable columns, days late, still to pay with a progress line, checkboxes with select all, bulk Remind.
+2. ✔ Invoice record: record header, lines card, payments and credit notes, balance, payment reminder card, details; PDF, download, credit note, duplicate and cancel in a More menu.
+3. ✔ Offers list: waiting for an answer (to follow up after 7 days, urgent after 14), won this year, win rate, drafts; views and sorts; Answer column; Follow up button.
+4. ✔ Offer record: record header with expired and locked badges, estimated profit, More menu (download, duplicate, new revision, letter).
+5. ✔ Payment reminder and offer follow-up messages (Send button kinds).
+6. ✔ Duplicate an invoice (pre-filled custom invoice).
+7. ✔ Credit notes and Letters lists on the kit.
+8. ✔ Typecheck, lint, tests, screenshots, docs, commit.
+
+**Not done, moved:** table density and column choice, combobox, date and money fields (phase 4 with the customer and vessel editors, which need them most); an invoice preview matching the PDF (the PDF already opens in one click and with Ctrl+P, so a second renderer was not worth the risk of the two drifting apart; revisit with the PDF redesign).
+
+## Phase 4: customers and vessels (next, on the owner's command)
+
+See ROADMAP.md, phase 4.
