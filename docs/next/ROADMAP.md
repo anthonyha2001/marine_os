@@ -135,13 +135,15 @@ Keep working through internet and power cuts. Today the app is installable but s
 
 ## Phase 16: Eliche Radice website rebuilt with the motion kit
 
-## Phase 17: Boat rental in the app (needs the owner to approve 3 new tables)
+## Phase 17: Boat rental in the app (needs the owner to approve 3 new tables and a "Boat rentals" tick on the website settings)
+
+- Off by default for every company. Ticking "Boat rentals" in Marketing → Website turns it on for that company: the Rentals menu in the app and the Rentals page on its own website. No separate rental website (owner, 2026-12-11).
 
 - Rental fleet, bookings calendar without double booking, pick-up and return check, deposit, invoice from the booking.
 
 ## Phase 18: Boat rental on the website
 
-- Fleet page with filters, boat page with live availability and full price, request to book, status in the customer account. No online payment until a provider is connected.
+- A Rentals page inside the company's existing website, shown only when the tick is on. Fleet page with filters, boat page with live availability and full price, request to book, status in the customer account. No online payment until a provider is connected.
 
 ## Phase 19: Testing and rollout of the website and rental
 
