@@ -39,25 +39,28 @@ export function PurchaseOrderForm({
   suppliers,
   catalogue,
   order,
+  prefill,
 }: {
   companySlug: string;
   companyName: string;
   suppliers: { id: string; name: string }[];
   catalogue: CatalogueItem[];
   order?: PurchaseOrderValue;
+  /** A new order started from the reorder suggestions: supplier, lines and expected date filled in. */
+  prefill?: { supplierId: string; expectedDate: string; notes: string; rows: InitialRow[] };
 }) {
   const [header, setHeader] = useState({
-    supplierId: order?.supplierId ?? "",
+    supplierId: order?.supplierId ?? prefill?.supplierId ?? "",
     orderDate: order?.orderDate ?? today(),
-    expectedDate: order?.expectedDate ?? today(),
+    expectedDate: order?.expectedDate ?? prefill?.expectedDate ?? today(),
     status: order?.status ?? ("DRAFT" as "DRAFT" | "SENT"),
     reference: order?.reference ?? "",
     terms: order?.terms ?? DEFAULT_PO_TERMS,
-    notes: order?.notes ?? "",
+    notes: order?.notes ?? prefill?.notes ?? "",
     discount: order?.discount ? String(order.discount) : "",
   });
   const [dirty, setDirty] = useState(false);
-  const [lines, searchInput] = useOrderLines(catalogue, order?.rows);
+  const [lines, searchInput] = useOrderLines(catalogue, order?.rows ?? prefill?.rows);
   const [creating, setCreating] = useState<string | null>(null);
   const [loadedMessage, setLoadedMessage] = useState("");
   const supplierSelect = useFocusOnShow<HTMLSelectElement>(!order);

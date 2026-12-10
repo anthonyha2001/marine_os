@@ -94,6 +94,6 @@ A task is done only when it works, meets the design system, has its states (load
 **Waiting for the owner:** the decisions in OFFLINE_TILL_DESIGN.md (receipt number, cards, prices, stock, shift close, limits) and the schema change before stage B. Stage C (drafts offline) after B.
 **Still not done:** table density and column choice, combobox, date and money fields (carried since phase 1).
 
-## Phase 8: purchasing and suppliers (next, on the owner's command)
+## Phase 8: purchasing and suppliers (done 2026-12-10: reorder suggestions, purchase orders list. Still open: suppliers and purchases lists on the kit, price history per supplier)
 
 See ROADMAP.md, phase 8.

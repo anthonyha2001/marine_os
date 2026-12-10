@@ -84,9 +84,9 @@ export async function noticesFor(user: SessionUser, slug: CompanySlug): Promise<
   if (out) notices.push({ label: `${plural(out, "product")} out of stock`, detail: "Reorder with a purchase order", href: `${base}/inventory?status=out`, tone: "red" });
   if (low) notices.push({ label: `${plural(low, "product")} low on stock`, detail: "At or below the minimum quantity", href: `${base}/inventory?status=low`, tone: "amber" });
 
-  const late = orders.filter((o) => (o.status === "DRAFT" || o.status === "SENT") && o.expectedDate && iso(o.expectedDate) < todayIso);
+  const late = orders.filter((o) => o.status === "SENT" && o.expectedDate && iso(o.expectedDate) < todayIso);
   if (late.length) {
-    notices.push({ label: `${plural(late.length, "purchase order")} late`, detail: "Expected delivery date has passed", href: `${base}/purchase-orders`, tone: "amber" });
+    notices.push({ label: `${plural(late.length, "purchase order")} late`, detail: "Sent, and the expected delivery date has passed", href: `${base}/purchase-orders?v=late`, tone: "amber" });
   }
 
   const expiring = offers.filter((o) => o.status === "SENT" && iso(o.validUntil) >= todayIso && iso(o.validUntil) <= weekIso);

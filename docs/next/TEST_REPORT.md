@@ -113,3 +113,11 @@ Screenshots: `docs/next/shots/phase-6/`.
 
 Note: in development (`next dev`) a saved page shows its content offline but its scripts don't start, because the dev server loads code on demand. Use a production build to try offline mode.
 Screenshots: `docs/next/shots/phase-7/`.
+
+## Phase 8 (2026-12-10)
+
+- `npm test`: 29 pass (new `src/lib/reorder.test.ts`: reorder point, top-up quantity, covered-at-minimum gives nothing, learned delivery days). `tsc` and eslint clean.
+- Browser (Xpert Marine, 1440 / 1024 / 390, light and dark; shots in `docs/next/shots/phase-8`):
+  - Reorder page lists 8 products for 2 suppliers; "Create draft order" opened the new order form with supplier, 5 lines, prices and expected date today + 14.
+  - Saved a 2-line test order, set it Sent with a past date: list shows "7 days late", Late view 1; the reorder page showed the 2 products on order and dropped them (bug found and fixed: a product covered exactly to its minimum was still suggested 1 piece).
+  - Test order, its lines and audit row deleted afterwards; PO numbers come from the latest order, so nothing else to reset.

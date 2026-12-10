@@ -1,4 +1,5 @@
 import {
+  PackagePlus,
   History,
   Gauge,
   CalendarDays,
@@ -51,6 +52,7 @@ export const NAV_ICONS: Record<NavIcon, LucideIcon> = {
   invoices: Receipt,
   customers: Users,
   purchaseOrders: ClipboardList,
+  reorder: PackagePlus,
   purchases: ShoppingCart,
   suppliers: Truck,
   stock: Package,

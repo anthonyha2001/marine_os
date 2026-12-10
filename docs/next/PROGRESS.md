@@ -85,3 +85,9 @@ References first (Odoo POS, Shopify POS, Lightspeed). The till shows **best-sell
 ## Phase 7: offline mode, stage A (done 2026-12-10)
 
 References first (Shopify POS, Odoo, web.dev). Pages opened while online are **kept on the device** and shown when the connection drops, with a banner giving the time they were saved. Customers, vessels, stock, workshop, invoices and offers are **saved in the background**. A page that wasn't saved shows the list of those that were. **Forms are stopped** while offline with "Nothing was sent". **Signing out deletes** everything kept on the device. Selling offline (stage B) is written up for the owner's review in OFFLINE_TILL_DESIGN.md.
+
+## Phase 8: purchasing (done 2026-12-10)
+
+- New **Reorder suggestions** page (Purchasing menu): per supplier, what to order and how many, with on hand, on order, needed by job cards, use in 90 days, reorder point and last price; "Create draft order" fills a new purchase order.
+- Purchase orders list rebuilt on the kit: metrics, views Open / Late / Due in 14 days / Drafts / Received / Cancelled / All, "N days late" badges.
+- Calculation in `src/lib/reorder.ts` with tests. No schema change, no posting change.

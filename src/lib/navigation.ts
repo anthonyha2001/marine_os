@@ -16,6 +16,7 @@ export type NavIcon =
   | "invoices"
   | "customers"
   | "purchaseOrders"
+  | "reorder"
   | "purchases"
   | "suppliers"
   | "stock"
@@ -128,6 +129,7 @@ export const NAV: NavGroup[] = [
     icon: "purchases",
     items: [
       { label: "Purchase orders", path: "purchase-orders", module: "purchases", icon: "purchaseOrders" },
+      { label: "Reorder suggestions", tab: "Reorder", path: "purchase-orders/reorder", module: "purchases", icon: "reorder" },
       { label: "Purchases", path: "purchases", module: "purchases", icon: "purchases" },
       { label: "Suppliers", path: "suppliers", module: "suppliers", icon: "suppliers" },
       { label: "Supplier statements", tab: "Statements", path: "suppliers/statements", module: "accounting", icon: "statements" },
