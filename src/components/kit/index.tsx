@@ -16,20 +16,26 @@ export function MetricStrip({ metrics }: { metrics: Metric[] }) {
   return (
     <dl className="grid grid-cols-2 overflow-hidden rounded-lg border border-border bg-surface shadow-card sm:flex sm:divide-x sm:divide-border">
       {metrics.map((m, i) => {
+        // A <dl> may only hold dt/dd or div groups: the link sits on the label and stretches over the
+        // whole figure, so the group stays a div (WCAG 1.3.1; axe "definition-list").
         const body = (
           <>
-            <dt className="text-[12px] text-muted">{m.label}</dt>
+            <dt className="text-[12px] text-muted">
+              {m.href ? (
+                <Link href={m.href} className="after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-brand">
+                  {m.label}
+                </Link>
+              ) : (
+                m.label
+              )}
+            </dt>
             <dd className={`sounding mt-1 text-[19px] font-semibold leading-6 ${m.tone === "danger" ? "text-danger" : m.tone === "success" ? "text-success" : "text-foreground"}`}>{m.value}</dd>
             {m.hint && <dd className="mt-0.5 text-[11.5px] text-subtle sm:truncate">{m.hint}</dd>}
           </>
         );
         const cls = `min-w-0 flex-1 px-4 py-3 ${i % 2 === 1 ? "border-l border-border sm:border-l-0" : ""} ${i > 1 ? "border-t border-border sm:border-t-0" : ""}`;
-        return m.href ? (
-          <Link key={m.label} href={m.href} className={`${cls} transition-colors hover:bg-surface-2`}>
-            {body}
-          </Link>
-        ) : (
-          <div key={m.label} className={cls}>
+        return (
+          <div key={m.label} className={m.href ? `${cls} relative transition-colors hover:bg-surface-2` : cls}>
             {body}
           </div>
         );

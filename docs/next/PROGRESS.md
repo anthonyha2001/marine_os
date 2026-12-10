@@ -131,3 +131,11 @@ References first (Shopify POS, Odoo, web.dev). Pages opened while online are **k
 - My preferences (user menu): light / dark / device, compact rows, start page after sign-in.
 - Team & roles: pop-up to add a person, Active / Deactivated tabs, confirmation before deactivating.
 - Kept as they were (already on the standard layout): Company details, Recycle bin, Sign-in, Select company. The customer portal was not redone in this phase.
+
+## Phase 13: hardening and rollout (done 2026-12-11)
+
+- Contrast and markup fixed in both themes; axe-core finds 0 violations on 18 pages, light and dark.
+- Permission test: every server action must check who is signed in before touching the database (45 tests pass).
+- Role flows: the six Xpert Marine roles each open the 14 pages they should and are refused the others.
+- Speed with 20,000 invoices, 60,000 invoice lines, 3,000 customers, 2,000 products and 50,000 log rows: the Accounting overview went from 7.8 s to 0.19 s and Stock from 2.6 s to 0.32 s; every timed page now loads in under 1 s.
+- What's new page (user menu), user guide (`USER_GUIDE.md`) and rollout plan (`ROLLOUT_PLAN.md`). Nothing has been switched over: that waits for the owner.

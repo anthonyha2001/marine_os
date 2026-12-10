@@ -15,7 +15,7 @@
   --surface-2: #f8f7f3; /* table headers, quiet fills */
   --surface-3: #efece5; /* pressed, selected-quiet */
   --muted: #5f6875;
-  --subtle: #8a909a;
+  --subtle: #696d74; /* 4.6:1 on the canvas (WCAG 1.4.3), was #8a909a */
   --border: #e3dfd5;
   --border-strong: #cdc7ba;
   --navy: #141c27; /* headings, primary buttons */
@@ -34,7 +34,7 @@
   --sidebar-hover: #e3dfd6;
   --sidebar-active: #ffffff;
   --sidebar-text: #3e4652;
-  --sidebar-muted: #7b8290;
+  --sidebar-muted: #5d626b; /* 4.6:1 on hover, was #7b8290 */
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   color-scheme: light;
 }
@@ -56,7 +56,7 @@
   --surface-2: #161d27;
   --surface-3: #1c2531;
   --muted: #9aa5b5;
-  --subtle: #758093;
+  --subtle: #7d8899; /* 4.7:1 on surface-2, was #758093 */
   --border: #232d3b;
   --border-strong: #344155;
   --navy: #e9eef4; /* primary buttons become light, like an instrument panel */
@@ -73,7 +73,7 @@
   --sidebar-hover: #161e29;
   --sidebar-active: #1a2330;
   --sidebar-text: #b4bfcd;
-  --sidebar-muted: #6f7b8d;
+  --sidebar-muted: #838e9c; /* 4.7:1 on the active row, was #6f7b8d */
 
   /* Tailwind palette remap: pages written with bg-white / slate / status tints follow. */
   --color-white: #121821;
@@ -98,6 +98,7 @@
   --color-green-600: #57c68a;
   --color-green-700: #79d6a3;
   --color-green-800: #9be3bb;
+  --color-green-900: #b9ecd0;
   --color-red-50: #2a1414;
   --color-red-100: #381a19;
   --color-red-200: #5a2522;
@@ -105,6 +106,7 @@
   --color-red-600: #f17b70;
   --color-red-700: #f59b92;
   --color-red-800: #f8b7b0;
+  --color-red-900: #fbd0cb;
   --color-amber-50: #2a1f0e;
   --color-amber-100: #3a2b11;
   --color-amber-200: #5a4317;
@@ -112,12 +114,16 @@
   --color-amber-600: #f0b44c;
   --color-amber-700: #f4c46e;
   --color-amber-800: #f7d394;
+  --color-amber-900: #f9e0b5; /* note text on amber-50 in dark (was the light theme brown) */
+  --color-amber-950: #fbe9c9;
   --color-blue-50: #122034;
   --color-blue-100: #172a44;
   --color-blue-200: #21406a;
   --color-blue-500: #5b9be8;
   --color-blue-600: #6aa6ee;
   --color-blue-700: #8dbbf3;
+  --color-blue-800: #a9cbf6;
+  --color-blue-900: #c3dbf9;
 }
 [data-theme="dark"] [data-company="eliche-radice"] {
   --brand: #d9a36a;

@@ -119,7 +119,7 @@ Keep working through internet and power cuts. Today the app is installable but s
 - Redesign: Company details, Team & roles, Audit log (as an activity timeline with filters), Recycle bin, Login, Select company, Customer portal.
 - **New:** an activity timeline per record and for the company; preferences per person (theme, density, start page).
 
-## Phase 13: Hardening and rollout
+## Phase 13: Hardening and rollout (done 2026-12-11; switch-over waits for the owner)
 
 - Accessibility pass (web-design-guidelines) and contrast in both themes on every page.
 - Performance: page loads and table rendering with real-size data.

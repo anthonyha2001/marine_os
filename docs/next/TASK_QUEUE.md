@@ -107,3 +107,14 @@ See ROADMAP.md, phase 8.
 **Waiting for the owner (schema):**
 - Leave days: a table of leave taken (employee, type annual / sick / unpaid, from, to, days, note) and a yearly allowance per employee; unpaid leave could fill the payroll deduction. Lebanese Labour Code (1946, art. 39): 15 working days of paid annual leave after 12 months of service, weekly rest days and public holidays not counted (WageIndicator Lebanon, NRC employment rights guide). Some sources add 17 / 19 / 21 days at 5 / 10 / 15 years of service after a 2025 amendment: not confirmed from the official text, so to check with the accountant before building.
 - Staff documents: files on the employee (contract, ID copy, NSSF card) with an optional expiry date.
+
+## Phase 13 (done 2026-12-11)
+
+1. ✔ References: WCAG 2.2, axe-core rules, Core Web Vitals.
+2. ✔ Contrast and markup in both themes (axe 0).
+3. ✔ Permission test for server actions; role flows for six roles.
+4. ✔ Timing with large data; Accounting overview and Stock drawn in pages.
+5. ✔ What's new page, user guide, rollout plan.
+
+**Waiting for the owner:** the switch-over itself (`ROLLOUT_PLAN.md`), and the schema items listed there.
+**Open:** `@playwright/test` not installed (blocked here; the scripts run with playwright-cli); customer portal not redone; offline drafts (stage C).

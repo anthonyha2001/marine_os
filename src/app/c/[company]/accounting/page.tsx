@@ -76,6 +76,9 @@ async function AccountingContent({
 
   // Customer side
   const unpaid = invoices.filter((i) => i.balance > 0);
+  // Only the oldest due are drawn here (phase 13 timing: 16,000 rows took 10 s); the full list is on Invoices.
+  const UNPAID_SHOWN = 25;
+  const unpaidShown = [...unpaid].sort((a, b) => a.dueDate.getTime() - b.dueDate.getTime()).slice(0, UNPAID_SHOWN);
   const toCollect = round2(unpaid.reduce((s, i) => s + i.balance, 0));
   const overdueCollect = round2(unpaid.filter((i) => i.dueDate.toISOString().slice(0, 10) < todayIso).reduce((s, i) => s + i.balance, 0));
   const net = round2(toCollect - toPay);
@@ -287,8 +290,8 @@ async function AccountingContent({
       {showReceivables && (
         <>
           <SectionTitle title="Unpaid customer invoices">
-            <Link href={`/c/${slug}/invoices`} className="text-sm text-brand hover:underline">
-              All invoices →
+            <Link href={`/c/${slug}/invoices?show=unpaid`} className="text-sm text-brand hover:underline">
+              All unpaid invoices →
             </Link>
           </SectionTitle>
           <div className={`${cardClass} mt-3 overflow-x-auto`}>
@@ -306,7 +309,7 @@ async function AccountingContent({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {unpaid.map((i) => {
+                  {unpaidShown.map((i) => {
                     const overdue = i.dueDate.toISOString().slice(0, 10) < todayIso;
                     return (
                       <tr key={i.id}>
@@ -330,6 +333,14 @@ async function AccountingContent({
                   })}
                 </tbody>
               </table>
+            )}
+            {unpaid.length > UNPAID_SHOWN && (
+              <p className="border-t border-border px-4 py-3 text-sm text-muted">
+                The {UNPAID_SHOWN} oldest due of {unpaid.length}.{" "}
+                <Link href={`/c/${slug}/invoices?show=unpaid`} className="font-medium text-brand underline underline-offset-2">
+                  See all unpaid invoices
+                </Link>
+              </p>
             )}
           </div>
         </>

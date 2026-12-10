@@ -153,3 +153,21 @@ Screenshots: `docs/next/shots/phase-7/`.
 - `npm test`: 43 pass (new `src/lib/activity.test.ts`: record links, none for deleted records; day grouping in Beirut time across midnight). `tsc` and eslint clean.
 - Browser (Xpert Marine; shots in `docs/next/shots/phase-12`, 1440 light, 390 dark): audit log 51 entries (39 created, 12 changed), filtered to offers 8 with links to XM-OF-2026-0001…0005; customer page shows its History; compact rows set data-density and shrink list rows; start page Workshop saved as a cookie and the next sign-in opened /workshop; Deactivate asks "Deactivate Xpert Marine Accountant?" and Cancel left the account active.
 - No test data written; preferences reset afterwards.
+
+## Phase 13 (2026-12-11)
+
+- `npm test`: 45 pass (new `src/lib/actions/guards.test.ts`; checked that it fails on a probe action with no guard). `tsc` and eslint clean.
+- Accessibility: axe-core on 18 pages × light and dark at 1440: 0 violations after the fixes (D-076).
+- Role flows (`e2e/role-flows.js`, dev server): manager, accountant, stock, worker, marketing, cashier: 14/14 pages each as expected.
+- Speed (`e2e/perf-pages.js`, production build on port 3200, local copy `marineos_perf` seeded with 20,000 invoices, 60,000 lines, 3,000 customers, 2,000 products, 50,000 audit rows; median of 3 loads after a warm-up; "load" = load event):
+
+| Page | Before | After |
+|---|---|---|
+| Accounting overview | 7,768 ms (16,009 rows) | 187 ms (31 rows) |
+| Stock | 2,579 ms (2,022 rows) | 321 ms (100 rows) |
+| Ageing | 855–1,027 ms (2,403 rows) | unchanged, a full report |
+| Dashboard / Owner view | 394–767 ms | same |
+| Invoices, Customers, Audit, Reports, Statements, an invoice, a customer | 150–470 ms | same |
+
+  First byte stays under 25 ms on every page (streamed). The seed adds no journal entries, so money reports are not meaningful on that copy; it is only for timing. The dev database was not touched.
+- Shots in `docs/next/shots/phase-13`.

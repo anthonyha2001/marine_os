@@ -61,7 +61,7 @@ export function ReconcileForm({ companySlug, accountId, openingBalance, lines, d
         </div>
       </div>
       {suggestion && (
-        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-200">
+        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900">
           <span>
             {suggestion.length === 1 ? "One unticked line equals" : `${suggestion.length} unticked lines add up to`} the difference:{" "}
             {visible.filter((l) => suggestion.includes(l.id)).map((l) => `${l.number} (${formatMoney(l.debit - l.credit)})`).join(", ")}. Check they are on the statement.

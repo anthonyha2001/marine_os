@@ -10,6 +10,7 @@ import { DEAD_DAYS, isDead } from "@/lib/stock";
 import { COMPANIES } from "@/lib/permissions";
 import { Modal } from "@/components/modal";
 import { OpenRow } from "@/components/open-row";
+import { Pager, pageFrom } from "@/components/pager";
 import { withParams } from "@/lib/url";
 import { Badge, ButtonLink, EmptyState, PageHeader, SavedNotice, StockBadge, secondaryButton } from "@/components/ui";
 import { IndexFrame, MetricStrip, PeekButton, ViewTab, table } from "@/components/kit";
@@ -23,7 +24,9 @@ type View = keyof typeof VIEWS;
 const ago = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
 const qty = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
 
-type Search = { q?: string; v?: string; status?: string; saved?: string; new?: string };
+type Search = { q?: string; v?: string; status?: string; saved?: string; new?: string; page?: string };
+// Rows drawn per page (phase 13 timing: 2,000 products in one table took 3.6 s). Totals still use every product.
+const PAGE_SIZE = 100;
 
 async function InventoryContent({ params, searchParams }: { params: Promise<{ company: string }>; searchParams: Promise<Search> }) {
   const [{ company }, search] = await Promise.all([params, searchParams]);
@@ -51,6 +54,8 @@ async function InventoryContent({ params, searchParams }: { params: Promise<{ co
   if (view === "dead") shown.sort((a, b) => b.value - a.value);
   const base = `/c/${slug}/inventory`;
   const here = withParams(base, { q: q || null, v: view === "all" ? null : view });
+  const page = Math.min(pageFrom(search.page), Math.max(1, Math.ceil(shown.length / PAGE_SIZE)));
+  const pageRows = shown.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const total = round2(rows.reduce((s, r) => s + r.value, 0));
   const dead = rows.filter(test.dead);
   const unvalued = rows.filter((r) => r.stock > 0 && r.cost === 0).length;
@@ -96,10 +101,16 @@ async function InventoryContent({ params, searchParams }: { params: Promise<{ co
           }
           footer={
             shown.length > 0 && (
+              <>
+                {shown.length > PAGE_SIZE && (
+                  <div className="border-b border-border px-4 pb-3">
+                    <Pager href={here} page={page} pageSize={PAGE_SIZE} total={shown.length} />
+                  </div>
+                )}
               <form action={`${base}/labels`} target="_blank" className="flex flex-wrap items-center gap-2 px-4 py-3 text-sm">
                 <input type="hidden" name="ids" value={shown.map((r) => r.id).join(",")} />
                 <input type="hidden" name="print" value="1" />
-                <span className="text-muted">Shelf labels for the {shown.length} product{shown.length === 1 ? "" : "s"} shown:</span>
+                <span className="text-muted">Shelf labels for the {shown.length} product{shown.length === 1 ? "" : "s"} in this view:</span>
                 <select name="copies" aria-label="How many labels" className="h-8 rounded-md border border-border bg-surface px-2 text-sm">
                   <option value="1">One each</option>
                   <option value="stock">One per item in stock</option>
@@ -112,6 +123,7 @@ async function InventoryContent({ params, searchParams }: { params: Promise<{ co
                   <Printer className="size-4" aria-hidden /> Print labels
                 </button>
               </form>
+              </>
             )
           }
         >
@@ -134,7 +146,7 @@ async function InventoryContent({ params, searchParams }: { params: Promise<{ co
                   </tr>
                 </thead>
                 <tbody>
-                  {shown.map((r) => (
+                  {pageRows.map((r) => (
                     <OpenRow key={r.id} href={`${base}/${r.id}`} className={`${table.tr} group/row`}>
                       <td className={table.td}>
                         <Link href={`${base}/${r.id}`} className="flex items-center gap-3">

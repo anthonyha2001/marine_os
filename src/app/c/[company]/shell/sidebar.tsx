@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Check, ChevronDown, ChevronsUpDown, Keyboard, LogOut, Monitor, Moon, Search, SlidersHorizontal, Star, Sun } from "lucide-react";
+import { Check, ChevronDown, ChevronsUpDown, Keyboard, LogOut, Monitor, Moon, Search, SlidersHorizontal, Sparkles, Star, Sun } from "lucide-react";
 import { logout } from "@/lib/actions/auth";
 import { activePage, type NavGroup, type NavItem } from "@/lib/navigation";
 import { prefs, usePrefs, type Theme } from "@/lib/shell/prefs";
@@ -317,6 +317,13 @@ function UserMenu({ user, collapsed, base }: { user: { name: string; email: stri
                 className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-[13px] text-foreground hover:bg-surface-2"
               >
                 <SlidersHorizontal className="size-4 text-muted" aria-hidden /> My preferences
+              </Link>
+              <Link
+                href={`${base}/whats-new`}
+                onClick={close}
+                className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-[13px] text-foreground hover:bg-surface-2"
+              >
+                <Sparkles className="size-4 text-muted" aria-hidden /> What&apos;s new
               </Link>
               <form action={logout}>
                 <button type="submit" className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-[13px] text-danger hover:bg-red-50">

@@ -27,7 +27,7 @@ export function ChequeCalendar({ cheques, todayIso, weeks = 12 }: { cheques: Che
   return (
     <div className="divide-y divide-border">
       {overdue.length > 0 && (
-        <section className="bg-red-50/60 px-4 py-3 dark:bg-red-950/20">
+        <section className="bg-red-50/60 px-4 py-3">
           <h3 className="text-sm font-semibold text-danger">Past the cheque date, still open ({overdue.length})</h3>
           <p className="text-xs text-muted">Deposit them, or mark them cleared or bounced.</p>
           <ul className="mt-1 divide-y divide-border/60">{overdue.map((c) => <Line key={c.id} c={c} />)}</ul>

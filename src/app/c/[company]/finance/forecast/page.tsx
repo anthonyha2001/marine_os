@@ -58,7 +58,7 @@ async function ForecastContent({ params }: { params: Promise<{ company: string }
         />
 
         {(f.overdueIn > 0 || f.overdueOut > 0) && (
-          <p className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
+          <p className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
             <span>
               Already past due and not in the weeks below, because nobody knows when it will be paid: {formatMoney(f.overdueIn)} from customers ({f.overdueInCount}) and {formatMoney(f.overdueOut)} to suppliers ({f.overdueOutCount}).{" "}

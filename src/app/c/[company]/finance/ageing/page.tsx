@@ -68,7 +68,7 @@ async function AgeingContent({ params, searchParams }: { params: Promise<{ compa
           footer={
             <p className="px-4 py-3 text-xs text-muted">
               Days are counted from each document&apos;s due date to today. For one {side === "receivable" ? "customer" : "supplier"}&apos;s documents and payments, open their{" "}
-              <Link href={statement} className="text-brand hover:underline">statement</Link>.
+              <Link href={statement} className="text-brand underline underline-offset-2">statement</Link>.
             </p>
           }
         >
