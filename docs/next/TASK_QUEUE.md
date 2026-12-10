@@ -22,6 +22,14 @@ A task is done only when it works, meets the design system, has its states (load
 
 - **Offline mode**, phase 7 (see ROADMAP.md): Stage A read offline + banner, Stage B offline till with an outbox (owner design review first), Stage C offline drafts. Builds on the existing `public/sw.js`.
 
-## Phase 2: dashboard and owner view (next, on the owner's command)
+## Phase 2: dashboard and owner view (done 2026-12-10)
 
-See ROADMAP.md, phase 2.
+1. ✔ References: marine dealer and boatyard ERPs (Lightspeed DMS, DockMaster, Boatyard), NetSuite home dashboard, Carbon dashboard guidance; saved in the `erp-design-reference` skill (`marine-erp-references.md`, `carbon/data-visualization/`).
+2. ✔ Today page, per role: day summary line, pulse figures, next 7 days agenda, cash outlook, workshop floor, needs attention, ageing with days to get paid, due for service, running low.
+3. ✔ Owner view: group figures, side-by-side comparison of both companies, cash runway, 8-week net, days to get paid, charts and top lists per company.
+4. ✔ Charts follow light and dark, draw at their real width on phones, clean axis steps.
+5. ✔ Tests (21), typecheck, lint, screenshots, docs, commit.
+
+## Phase 3: sales (next, on the owner's command)
+
+See ROADMAP.md, phase 3.

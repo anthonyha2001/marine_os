@@ -10,6 +10,8 @@
   --background: #f3f1ec; /* canvas: chart paper */
   --foreground: #141c27; /* chart ink */
   --surface: #ffffff;
+  --series-1: #2a78d6; /* chart slots, validated (dataviz) */
+  --series-2: #eb6834;
   --surface-2: #f8f7f3; /* table headers, quiet fills */
   --surface-3: #efece5; /* pressed, selected-quiet */
   --muted: #5f6875;
@@ -49,6 +51,8 @@
   --background: #0b1016;
   --foreground: #e6ebf1;
   --surface: #121821;
+  --series-1: #338ced;
+  --series-2: #e76624;
   --surface-2: #161d27;
   --surface-3: #1c2531;
   --muted: #9aa5b5;
@@ -122,6 +126,8 @@
 }
 
 @theme inline {
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-surface: var(--surface);

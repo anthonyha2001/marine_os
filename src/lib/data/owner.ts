@@ -12,6 +12,7 @@ import { listJobCards } from "@/lib/data/workshop";
 import { businessToday } from "@/lib/dates";
 import { moneyBalances, profitAndLoss, type AccountTotal } from "@/lib/ledger/reports";
 import { round2 } from "@/lib/money";
+import { ageing, cashOutlook, daysToGetPaid } from "@/lib/dashboard/compute";
 import { hasPos } from "@/lib/pos";
 import type { CompanySlug } from "@/lib/permissions";
 
@@ -64,15 +65,34 @@ export async function ownerSummary(slug: CompanySlug) {
   for (const s of sales)
     if (s.saleDate >= yearStart && s.customerName !== "Walk-in customer") customers.set(s.customerName, round2((customers.get(s.customerName) ?? 0) + s.totalTTC));
 
+  // Cash runway: months the cash and bank balance would cover at the last three full months' expenses.
+  const lastThree = [1, 2, 3].map((k) => expensesIn(new Date(Date.UTC(year, month - k, 1))));
+  const burn = round2(lastThree.reduce((t, e) => t + e, 0) / 3);
+  const cashNow = round2(money.reduce((t, a) => t + a.balance, 0));
+  const openCheques = cheques.filter(isOpenCheque);
+
   return {
     slug,
+    dso: daysToGetPaid(invoices, today),
+    ageing: ageing(open, today),
+    outlook: cashOutlook(
+      {
+        invoices: open,
+        bills: openBills,
+        chequesIn: openCheques.filter((c) => c.direction === "RECEIVED"),
+        chequesOut: openCheques.filter((c) => c.direction === "ISSUED"),
+      },
+      today,
+    ),
+    burn,
+    runwayMonths: burn > 0 ? Math.round((cashNow / burn) * 10) / 10 : null,
     salesThisMonth: salesIn(monthStart),
     salesLastMonth: salesIn(lastMonthStart),
     salesYear: round2(pl.totalIncome),
     profitYear: pl.net,
     grossProfitYear: round2(profit.jobs.total.profit + profit.sales.total.profit + profit.offers.total.profit),
     series,
-    cash: round2(money.reduce((s, a) => s + a.balance, 0)),
+    cash: cashNow,
     moneyAccounts: money.map((a) => ({ name: `${a.code} ${a.name}`, balance: a.balance })),
     toCollect: round2(open.reduce((s, i) => s + i.balance, 0)),
     overdue: round2(overdue.reduce((s, i) => s + i.balance, 0)),

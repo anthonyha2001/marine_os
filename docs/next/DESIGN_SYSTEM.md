@@ -124,3 +124,11 @@ Every page is one of two layouts, both in `src/components/kit/`. New pages use t
 
 - Sidebar header shows the company as a badge (initials on the company accent) with the company switcher, not the logo: the logo is unreadable at 32px and both companies' logos are wide.
 - Sidebar counts and the "+ New" menu come from `src/lib/navigation.ts`; the shortcut sheet lists every key by section.
+
+### Dashboards (phase 2, after Carbon "presentation dashboards" and NetSuite)
+
+- Most important top left: the pulse strip, then what happens next (agenda), then money (outlook), then work (workshop). Exceptions and lists go in the side column.
+- Every figure links to the page that explains it. Comparisons name their period ("vs same days last month").
+- Charts: `MoneyChart` (two series, grouped columns, hover details, "View as table", empty state). Colours `series-1` / `series-2` only, validated per mode with the dataviz validator. Drawn at the real width of their frame.
+- Blocks a role cannot open are not shown at all (no locked cards).
+

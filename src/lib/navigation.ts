@@ -73,7 +73,7 @@ export const NAV: NavGroup[] = [
     icon: "dashboard",
     items: [
       { label: "Dashboard", tab: "Today", path: "dashboard", module: "dashboard", icon: "dashboard" },
-      { label: "Owner dashboard", tab: "Owner view", path: "owner", module: "owner", icon: "owner" },
+      { label: "Owner view", tab: "Owner view", path: "owner", module: "owner", icon: "owner" },
     ],
   },
   {

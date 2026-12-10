@@ -18,3 +18,7 @@
 | D-014 | 2026-12-10 | Amounts use Inter tabular figures, not a mono face | Mono amounts read as code in screenshots; tabular Inter keeps columns aligned | Yes |
 | D-015 | 2026-12-10 | Row selection with a bulk bar is built with the first page that has a real bulk action (phase 3, sending or exporting invoices), not as an empty frame now | The brief forbids buttons that pretend to work | Yes |
 | D-016 | 2026-12-10 | The invoice list query also reads `jobCardId` and `paidAt` (read only) | The customer page shows "finished but not invoiced" jobs and how long the customer takes to pay | Yes |
+| D-017 | 2026-12-10 | Dashboard figures are computed by pure functions in `src/lib/dashboard/compute.ts` over rows the app already loads; no new tables, no schema change | Testable (11 unit tests), and figures match the existing pages | Yes |
+| D-018 | 2026-12-10 | "Sales this month" on Today compares with the same days of last month (1–10 Dec vs 1–10 Nov) | Comparing a part month with a whole month always looks like a drop | Yes |
+| D-019 | 2026-12-10 | Chart colours are theme colours (`--color-series-1/2`) used as classes, with their own validated dark steps | The CSS build drops variables no class uses; the old chart was unreadable in dark mode | Yes |
+| D-020 | 2026-12-10 | "Days to get paid" is not added up across companies on the owner view | Days from two companies cannot be summed; a weighted figure would mislead | Yes |

@@ -8,8 +8,8 @@ Every phase keeps the business logic intact: new features call the existing serv
 |---|---|---|
 | 0 | Foundation: audit, vision, references, plan | Done |
 | 1 | Design system + new navigation | Done (2026-12-10) |
-| 2 | Dashboard and owner view | Next |
-| 3 | Sales: offers, invoices, credit notes, letters | Planned |
+| 2 | Dashboard and owner view | Done (2026-12-10) |
+| 3 | Sales: offers, invoices, credit notes, letters | Next |
 | 4 | Customers, vessels, statements, messages | Planned |
 | 5 | Workshop: appointments, job cards, warranties | Planned |
 | 6 | Point of sale | Planned |

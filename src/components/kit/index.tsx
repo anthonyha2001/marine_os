@@ -20,7 +20,7 @@ export function MetricStrip({ metrics }: { metrics: Metric[] }) {
           <>
             <dt className="text-[12px] text-muted">{m.label}</dt>
             <dd className={`sounding mt-1 text-[19px] font-semibold leading-6 ${m.tone === "danger" ? "text-danger" : m.tone === "success" ? "text-success" : "text-foreground"}`}>{m.value}</dd>
-            {m.hint && <dd className="mt-0.5 truncate text-[11.5px] text-subtle">{m.hint}</dd>}
+            {m.hint && <dd className="mt-0.5 text-[11.5px] text-subtle sm:truncate">{m.hint}</dd>}
           </>
         );
         const cls = `min-w-0 flex-1 px-4 py-3 ${i % 2 === 1 ? "border-l border-border sm:border-l-0" : ""} ${i > 1 ? "border-t border-border sm:border-t-0" : ""}`;

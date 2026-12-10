@@ -21,3 +21,17 @@ Local app on the demo data (Postgres in Docker, port 55432), signed in as the ad
 Screenshots in `docs/next/shots/phase-1/`: customer list and record at 1920, 1440, 1280, 1024 and 390, light and dark; invoices tab; command bar; peek panel; shortcut sheet. The "before" set is in `shots/before/`.
 
 Not covered yet: a screen reader pass (planned for phase 13), Safari.
+
+## Phase 2 (2026-12-10)
+
+| Check | Result |
+|---|---|
+| `npx tsc --noEmit` | Clean |
+| `npx eslint src/app/c/[company] src/components src/lib` | Clean |
+| `npm test` | 21 / 21 pass (11 new: month-to-date incl. short months, days to get paid, ageing, cash outlook weeks, workshop floor and cycle time, service due, win rate, agenda grouping) |
+| Browser console, Today and Owner view | 0 errors, 0 warnings |
+| Horizontal overflow | None at 1920, 1440, 1280, 1024, 390 (the comparison table scrolls inside its frame on phones) |
+
+Fixed during the checks: chart bars black (colour variables dropped by the CSS build), chart text ~5px on phones (chart now drawn at its real width), uneven axis steps, "-11.7 months" runway with negative cash (now "No cash left"), figure hints cut off on phones, workshop table scrolling on phones.
+
+Screenshots: `docs/next/shots/phase-2/` (today and owner, light at five widths, dark at 1440 and 390).

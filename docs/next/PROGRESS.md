@@ -28,3 +28,21 @@ Waiting for the owner's command to start phase 1.
 - **Customer record (pilot):** header with status, figures, tabs (Overview, Invoices, Offers, Job cards, Payments, Appointments). Overview shows **Needs attention** (late invoices with days late, offers with no answer for 14+ days, finished jobs not yet invoiced, booking requests) and **Latest activity**. Side column: contact with Call / WhatsApp / Email, balance with ageing (not due, 1–30 … 90+ days late) and how long they usually take to pay, boats, portal, notes.
 - **Tests:** 10 unit tests (`npm test`); typecheck and lint clean; screenshots at 1920 / 1440 / 1280 / 1024 / 390 in light and dark (TEST_REPORT.md).
 - **Offline mode** added to the roadmap as phase 7 (owner request; D-013).
+
+## Phase 2: dashboard and owner view (done 2026-12-10)
+
+References first: what Lightspeed DMS, DockMaster and Boatyard (marine dealer and boatyard systems) and NetSuite put on their home pages, saved with sources in the `erp-design-reference` skill. Ideas taken: the reminders inbox, receivables ageing and DSO (NetSuite), a cash forecast (NetSuite Cash 360), repair cycle time (Lightspeed RECT), automatic service reminders (DockMaster, Boatyard).
+
+**Today** (every role sees only the blocks for the modules it opens):
+- A one-line summary of the day under the greeting ("no visits booked today · $1,935.12 overdue · 4 jobs past due").
+- Pulse: sales this month against the same days of last month, collected this month, customers owe (overdue), offers waiting with the recent win rate, boats in the workshop (late, usual job length).
+- **Next 7 days:** visits, job card deadlines, offers expiring with no answer, cheques to deposit or being cashed, supplier bills due, grouped Today / Tomorrow / weekday.
+- **Cash outlook, next 8 weeks:** money due in (invoices, cheques received) against money due out (supplier bills, our cheques), late amounts in this week, with the net.
+- **In the workshop:** open job cards, longest first, days in, technician, late badge.
+- **Who owes, by lateness:** ageing bar and how many days customers take to pay.
+- **Due for service:** boats whose last job card is 11+ months old, with a ready WhatsApp message to the owner.
+- Needs attention and running low, restyled.
+
+**Owner view:** group figures (including what the cash covers), one comparison table of both companies and the total (sales, profit, cash, runway, 8-week net, who owes whom, days to get paid, stock, jobs, cheques), then per company: 12-month sales vs expenses, cash outlook, best customers, most profitable products.
+
+Demo data note: the demo invoices are dated August to November 2026, so "this month" figures and the 7-day agenda are empty today; the blocks show their empty states.
