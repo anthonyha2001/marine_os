@@ -41,6 +41,7 @@ import { JobCardDialog } from "@/components/job-dialogs";
 import { Badge, cardClass, primaryButton, secondaryButton, secondaryButtonSm, type Tone } from "@/components/ui";
 import { Card, CardLink, Facts, MetricStrip, RecordHeader, RecordLayout, RecordTabs, ViewTab, table, type Metric } from "@/components/kit";
 import { CustomerForm } from "../customer-form";
+import { RecordHistory } from "@/components/record-history";
 
 const OFFER_TONE: Record<string, Tone> = { DRAFT: "gray", SENT: "blue", ACCEPTED: "green", REJECTED: "red" };
 const JOB_TONE: Record<string, Tone> = { OPEN: "blue", IN_PROGRESS: "amber", DONE: "green", CANCELLED: "gray" };
@@ -382,6 +383,7 @@ async function CustomerContent({
                 <p className="whitespace-pre-line text-[13px] leading-5 text-foreground/90">{customer.notes}</p>
               </Card>
             )}
+            <RecordHistory slug={slug} entity="Customer" id={customerId} />
           </>
         }
       >

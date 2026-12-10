@@ -18,6 +18,7 @@ import { InvoiceStatusBadge } from "../status-badge";
 import { InvoiceActions } from "./invoice-actions";
 import { CancelButton, CancelledNote } from "@/components/cancel-button";
 import { cancelReceipt } from "@/lib/actions/cancel";
+import { RecordHistory } from "@/components/record-history";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" });
 const money = formatMoney;
@@ -157,6 +158,7 @@ async function InvoiceDetail({ params, searchParams }: { params: Promise<{ compa
                 ]}
               />
             </Card>
+            <RecordHistory slug={slug} entity="Invoice" id={invoiceId} />
           </>
         }
       >

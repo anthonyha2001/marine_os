@@ -1,12 +1,13 @@
 "use server";
 
 import bcrypt from "bcryptjs";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { createSession, destroySession } from "@/lib/auth";
-import { homePath, isCompanySlug, isRole } from "@/lib/permissions";
+import { homePath, isCompanySlug, isRole, parseAccess } from "@/lib/permissions";
+import { START_COOKIE, navFor, startPages } from "@/lib/navigation";
 
 export type LoginState = { error?: string; email?: string };
 
@@ -43,6 +44,12 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
   if (/^\/(?![/\\])/.test(next) && !next.startsWith("/login")) redirect(next);
 
   const slug = user.company?.slug ?? null;
+  // Their chosen start page (My preferences), if they may still open it.
+  const start = (await cookies()).get(START_COOKIE)?.value;
+  if (start && slug && isCompanySlug(slug) && user.role !== "ADMIN") {
+    const actor = { role: user.role, companySlug: slug, access: parseAccess(user.permissions) };
+    if (startPages(navFor(actor, slug)).some((p) => p.path === start)) redirect(`/c/${slug}/${start}`);
+  }
   redirect(homePath({ role: user.role, companySlug: slug && isCompanySlug(slug) ? slug : null }));
 }
 

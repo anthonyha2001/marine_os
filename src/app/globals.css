@@ -249,3 +249,10 @@ main table tbody tr:hover {
 @media (prefers-reduced-motion: reduce) {
   .er-site *, .er-site *::after { animation: none !important; transition-duration: 0.01ms !important; }
 }
+
+/* Compact rows (My preferences, D-072): denser tables in the staff workspace. Beats the kit's h-11 cells. */
+[data-density="compact"] td {
+  height: 2rem;
+  padding-top: 0.25rem;
+  padding-bottom: 0.25rem;
+}

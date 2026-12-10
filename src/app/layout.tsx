@@ -25,7 +25,7 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "Marine OS", statusBarStyle: "default" },
 };
 
-const THEME_SCRIPT = `try{var p=location.pathname;if(/^\\/(c\\/|select-company)/.test(p)){var t=localStorage.getItem("marine.theme")||"system";var d=t==="dark"||(t==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=d?"dark":"light"}}catch(e){}`;
+const THEME_SCRIPT = `try{var p=location.pathname;if(/^\\/(c\\/|select-company)/.test(p)){var t=localStorage.getItem("marine.theme")||"system";var d=t==="dark"||(t==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=d?"dark":"light";if(localStorage.getItem("marine.density")==="compact")document.documentElement.dataset.density="compact"}}catch(e){}`;
 
 export const viewport: Viewport = {
   themeColor: "#0b1f3a",

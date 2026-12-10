@@ -16,6 +16,7 @@ import { Badge, ButtonLink } from "@/components/ui";
 import { Card, CardLink, MetricStrip, RecordHeader, RecordLayout, table } from "@/components/kit";
 import { SupplierForm } from "../supplier-form";
 import { SupplierDocuments } from "../supplier-documents";
+import { RecordHistory } from "@/components/record-history";
 
 // Supplier record (Business Central vendor card: balance, balance due, open orders; Odoo vendor form with
 // its purchase history and vendor prices): this company's dealings with one supplier.
@@ -72,6 +73,7 @@ async function SupplierContent({ params }: { params: Promise<{ company: string; 
             <section className="rounded-lg border border-border bg-surface p-4 shadow-card">
               <SupplierDocuments companySlug={slug} supplierId={s.id} docs={documents.filter((d) => d.supplierId === s.id)} />
             </section>
+            <RecordHistory slug={slug} entity="Supplier" id={supplierId} />
           </>
         }
       >

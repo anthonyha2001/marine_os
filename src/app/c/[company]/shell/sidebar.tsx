@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Check, ChevronDown, ChevronsUpDown, Keyboard, LogOut, Monitor, Moon, Search, Star, Sun } from "lucide-react";
+import { Check, ChevronDown, ChevronsUpDown, Keyboard, LogOut, Monitor, Moon, Search, SlidersHorizontal, Star, Sun } from "lucide-react";
 import { logout } from "@/lib/actions/auth";
 import { activePage, type NavGroup, type NavItem } from "@/lib/navigation";
 import { prefs, usePrefs, type Theme } from "@/lib/shell/prefs";
@@ -185,7 +185,7 @@ export function Sidebar({
         </ul>
       </nav>
 
-      <UserMenu user={user} collapsed={collapsed} />
+      <UserMenu user={user} collapsed={collapsed} base={base} />
     </div>
   );
 }
@@ -249,7 +249,7 @@ const THEMES: { value: Theme; label: string; icon: typeof Sun }[] = [
   { value: "system", label: "System", icon: Monitor },
 ];
 
-function UserMenu({ user, collapsed }: { user: { name: string; email: string; roleLabel: string }; collapsed: boolean }) {
+function UserMenu({ user, collapsed, base }: { user: { name: string; email: string; roleLabel: string }; collapsed: boolean; base: string }) {
   const { theme } = usePrefs();
   const initials = user.name
     .split(/\s+/)
@@ -311,6 +311,13 @@ function UserMenu({ user, collapsed }: { user: { name: string; email: string; ro
                 <Keyboard className="size-4 text-muted" aria-hidden /> Keyboard shortcuts
                 <Kbd className="ml-auto">?</Kbd>
               </button>
+              <Link
+                href={`${base}/preferences`}
+                onClick={close}
+                className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-[13px] text-foreground hover:bg-surface-2"
+              >
+                <SlidersHorizontal className="size-4 text-muted" aria-hidden /> My preferences
+              </Link>
               <form action={logout}>
                 <button type="submit" className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-[13px] text-danger hover:bg-red-50">
                   <LogOut className="size-4" aria-hidden /> Sign out

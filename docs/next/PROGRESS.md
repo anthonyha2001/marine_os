@@ -123,3 +123,11 @@ References first (Shopify POS, Odoo, web.dev). Pages opened while online are **k
 - Staff list with Active / Left views; new employee page with pay history and this year's totals.
 - Payroll list with Draft / Approved / Paid views; new Payroll summary by month (People → Payroll summary).
 - Not built, needs new tables (waiting for approval): leave days, staff documents.
+
+## Phase 12: settings and the rest (done 2026-12-11)
+
+- Audit log as a day-by-day timeline with tabs and filters; entries open their record. Bug fixed: searching could show the other company's entries.
+- History card on customer, product, invoice, supplier, vessel and employee pages.
+- My preferences (user menu): light / dark / device, compact rows, start page after sign-in.
+- Team & roles: pop-up to add a person, Active / Deactivated tabs, confirmation before deactivating.
+- Kept as they were (already on the standard layout): Company details, Recycle bin, Sign-in, Select company. The customer portal was not redone in this phase.

@@ -14,6 +14,7 @@ import { Card, Facts, MetricStrip, RecordHeader, RecordLayout, table } from "@/c
 import { OpenRow } from "@/components/open-row";
 import { ActiveToggle } from "../active-toggle";
 import { EmployeeForm } from "../employee-form";
+import { RecordHistory } from "@/components/record-history";
 
 // Employee record (D-068), after Odoo Employees: who they are, how they are paid, and every payroll
 // they were on. Leave days and documents need new tables and wait for the owner's approval.
@@ -77,6 +78,7 @@ async function Employee({ params, searchParams }: { params: Promise<{ company: s
 
       <RecordLayout
         aside={
+          <>
           <Card title="Details" icon={IdCard}>
             <Facts
               items={[
@@ -90,6 +92,8 @@ async function Employee({ params, searchParams }: { params: Promise<{ company: s
               ]}
             />
           </Card>
+          <RecordHistory slug={slug} entity="Employee" id={employeeId} />
+          </>
         }
       >
         <Card title="Pay history" icon={Banknote} count={history.length} flush>

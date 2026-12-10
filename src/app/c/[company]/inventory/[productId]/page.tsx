@@ -17,6 +17,7 @@ import { Badge, StockBadge, secondaryButton } from "@/components/ui";
 import { Card, Facts, MetricStrip, RecordHeader, RecordLayout, table } from "@/components/kit";
 import { ProductForm } from "../product-form";
 import { StockChart } from "./stock-chart";
+import { RecordHistory } from "@/components/record-history";
 
 // Product record: what is on the shelf and what it is worth, its level over time, and every movement
 // with the document behind it and the quantity after it (Odoo product form with "On hand",
@@ -79,6 +80,7 @@ async function ProductContent({ params, searchParams }: { params: Promise<{ comp
       />
       <RecordLayout
         aside={
+          <>
           <Card title="Details">
             <Facts
               items={[
@@ -93,6 +95,8 @@ async function ProductContent({ params, searchParams }: { params: Promise<{ comp
               ]}
             />
           </Card>
+          <RecordHistory slug={slug} entity="Product" id={productId} />
+          </>
         }
       >
         <MetricStrip

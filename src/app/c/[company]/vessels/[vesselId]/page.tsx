@@ -26,6 +26,7 @@ import { engineService, lastServices, vesselService, SERVICE_HOURS, type Service
 import { serviceMessage, serviceSummary, whatsappLink } from "@/lib/service-message";
 import { HoursForm } from "./hours-form";
 import { VesselForm } from "../vessel-form";
+import { RecordHistory } from "@/components/record-history";
 
 type Event = { date: Date; kind: "job" | "offer" | "invoice" | "warranty"; label: string; detail: string; href: string; badge?: { tone: "blue" | "amber" | "green" | "gray" | "red"; text: string }; amount?: number };
 
@@ -192,6 +193,7 @@ async function VesselDetail({ params, searchParams }: { params: Promise<{ compan
                 <p className="whitespace-pre-line text-[13px] text-muted">{vessel.notes}</p>
               </Card>
             )}
+            <RecordHistory slug={slug} entity="Vessel" id={vesselId} />
           </>
         }
       >

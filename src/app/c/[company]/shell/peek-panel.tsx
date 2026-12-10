@@ -1,5 +1,6 @@
 "use client";
 
+import { ACTION_LABEL } from "@/lib/activity";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -16,7 +17,7 @@ export function openPeek(href: string) {
 type State = { status: "idle" } | { status: "loading"; href: string } | { status: "ready"; href: string; data: Inspection } | { status: "missing"; href: string } | { status: "error"; href: string };
 
 const TONE = { red: "red", amber: "amber", green: "green", blue: "blue", grey: "gray" } as const;
-const ACTION: Record<string, string> = { CREATE: "Created", UPDATE: "Changed", DELETE: "Deleted" };
+const ACTION: Record<string, string> = ACTION_LABEL;
 
 const when = (iso: string) => {
   const d = new Date(iso);

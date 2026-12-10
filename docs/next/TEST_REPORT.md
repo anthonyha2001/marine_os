@@ -147,3 +147,9 @@ Screenshots: `docs/next/shots/phase-7/`.
 - Browser (Xpert Marine; shots in `docs/next/shots/phase-11`, 1440 light and 390 dark): a contact message sent from the public contact page showed on the overview (To answer 1); "Offer" made customer Karim and opened a new offer with him filled in; "Customer" then opened the same customer (no duplicate); December payroll created and approved: summary gross $3,800.00, employee NSSF $114.00, net $3,686.00, employer NSSF $855.00 (22.5%), cost $4,655.00; employee page shows the payroll; Edit → Save returns to the employee.
 - Found: after adding a server action the running dev server answered "reading 'apply'" until restarted (stale module, dev only).
 - Test message, customer, payroll, counter and log rows removed.
+
+## Phase 12 (2026-12-11)
+
+- `npm test`: 43 pass (new `src/lib/activity.test.ts`: record links, none for deleted records; day grouping in Beirut time across midnight). `tsc` and eslint clean.
+- Browser (Xpert Marine; shots in `docs/next/shots/phase-12`, 1440 light, 390 dark): audit log 51 entries (39 created, 12 changed), filtered to offers 8 with links to XM-OF-2026-0001…0005; customer page shows its History; compact rows set data-density and shrink list rows; start page Workshop saved as a cookie and the next sign-in opened /workshop; Deactivate asks "Deactivate Xpert Marine Accountant?" and Cancel left the account active.
+- No test data written; preferences reset afterwards.

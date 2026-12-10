@@ -220,6 +220,14 @@ export function navFor(user: { role: Role; companySlug: CompanySlug | null; acce
   );
 }
 
+/** Cookie holding the page a person opens after signing in (D-072), relative to /c/<company>/. */
+export const START_COOKIE = "marine.start";
+
+/** Pages that can be a start page: the ones in the sidebar, without pop-up or query links. */
+export function startPages(groups: NavGroup[]) {
+  return visibleNav(groups).flatMap((g) => g.items.filter((i) => !i.pay && !i.path.includes("?")).map((i) => ({ group: g.title, label: i.label, path: i.path })));
+}
+
 /** What the sidebar shows: sections with at least one page (tab) this person may open. */
 export function visibleNav(groups: NavGroup[]): NavGroup[] {
   return groups.map((g) => ({ ...g, items: g.items.filter((i) => !i.hidden) })).filter((g) => g.items.length > 0);
