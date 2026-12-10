@@ -7,18 +7,19 @@ Every phase keeps the business logic intact: new features call the existing serv
 | Phase | Area | Status |
 |---|---|---|
 | 0 | Foundation: audit, vision, references, plan | Done |
-| 1 | Design system + new navigation | Next |
-| 2 | Dashboard and owner view | Planned |
+| 1 | Design system + new navigation | Done (2026-12-10) |
+| 2 | Dashboard and owner view | Next |
 | 3 | Sales: offers, invoices, credit notes, letters | Planned |
 | 4 | Customers, vessels, statements, messages | Planned |
 | 5 | Workshop: appointments, job cards, warranties | Planned |
 | 6 | Point of sale | Planned |
-| 7 | Purchasing and suppliers | Planned |
-| 8 | Stock and services | Planned |
-| 9 | Money and accounting | Planned |
-| 10 | Marketing and website, people and payroll | Planned |
-| 11 | Settings, team, audit, recycle bin, login, customer portal | Planned |
-| 12 | Hardening and rollout | Planned |
+| 7 | **Offline mode** (owner request, 2026-12-10) | Planned |
+| 8 | Purchasing and suppliers | Planned |
+| 9 | Stock and services | Planned |
+| 10 | Money and accounting | Planned |
+| 11 | Marketing and website, people and payroll | Planned |
+| 12 | Settings, team, audit, recycle bin, login, customer portal | Planned |
+| 13 | Hardening and rollout | Planned |
 
 ---
 
@@ -54,6 +55,8 @@ The base every later page is built on.
 - Redesign: Offers list and editor, Invoices list and editor, Credit notes, Letters.
 - **New:** offer follow-up dates and an "offers waiting for an answer" view; duplicate an offer or invoice; payment reminder from an overdue invoice; profit per offer from cost prices; an invoice preview that matches the PDF.
 
+Carried over from phase 1: row selection with a bulk bar (send, export, print several invoices), table density and column choice, combobox, date and money fields.
+
 ## Phase 4: Customers and vessels
 
 - Redesign: Customers, Customer record, Vessels, Vessel record, Statements, Portal messages.
@@ -69,32 +72,52 @@ The base every later page is built on.
 - Redesign: Till, Counter sales, Shifts, Prices, Settings.
 - **New:** faster product search and favourites grid, held sales, customer lookup at the till, a clearer end-of-day close with cash count.
 
-## Phase 7: Purchasing and suppliers
+## Phase 7: Offline mode
+
+Keep working through internet and power cuts. Today the app is installable but shows only "You're offline" without a connection.
+
+**Stage A: read offline**
+- Offline banner in the top bar ("Offline: showing what was saved at 10:42") and a status dot. Actions that need the server are disabled with a reason; nothing fails silently.
+- Pages and records opened recently stay readable offline (service worker cache per user, cleared on sign-out).
+- Price list, products with barcodes and stock, customers and boats kept on the device (IndexedDB) for lookups.
+
+**Stage B: the till offline**
+- Counter sales recorded on the device with a temporary number (for example `XM-OFF-0007`); the receipt prints at once.
+- An outbox sends them when the connection returns: the server gives the real number and posts stock and ledger with the existing rules. Problems (price changed, out of stock) go to a list for a person to settle.
+- Shift totals include offline sales. Nothing posts twice: each offline sale carries a unique id.
+
+**Stage C: drafts offline**
+- New job cards, job card notes and offer drafts created offline, sent when back online.
+- A "Waiting to send" list showing the outbox, with retry and discard.
+
+**Rules:** invoices, receipts, vouchers and anything that posts to the ledger are never finalised on the device; they are queued and the server posts them. Device data is removed on sign-out. **Design review with the owner before Stage B** (numbering and posting of offline sales).
+
+## Phase 8: Purchasing and suppliers
 
 - Redesign: Purchase orders, Purchases, Suppliers, Supplier statements.
 - **New:** **reorder suggestions** from minimum stock and sales speed, turned into a draft PO in one action; last prices per supplier; expected deliveries calendar.
 
-## Phase 8: Stock and services
+## Phase 9: Stock and services
 
 - Redesign: Products, Product record, Services, Serials, Counts, Transfers.
 - **New:** stock value by product and in total; movement history with a chart per product; dead stock (no movement in 90 days); barcode label printing.
 
-## Phase 9: Money and accounting
+## Phase 10: Money and accounting
 
 - Redesign: Receipts, Vouchers, Cheques, Cash & bank, Overview, Reports, Profit, Journal, Chart of accounts, Reconciliation.
 - **New:** **receivables and payables ageing** (0-30, 31-60, 61-90, 90+); a cash-flow view; a VAT summary per period for the declaration; cheque calendar; reconciliation with suggested matches.
 
-## Phase 10: Marketing and website, people and payroll
+## Phase 11: Marketing and website, people and payroll
 
 - Redesign: Marketing overview, Website builder, Staff, Payroll.
 - **New:** website enquiries turned into customers or offers in one action; staff documents and leave days; payroll summary per month.
 
-## Phase 11: Settings and the rest
+## Phase 12: Settings and the rest
 
 - Redesign: Company details, Team & roles, Audit log (as an activity timeline with filters), Recycle bin, Login, Select company, Customer portal.
 - **New:** an activity timeline per record and for the company; preferences per person (theme, density, start page).
 
-## Phase 12: Hardening and rollout
+## Phase 13: Hardening and rollout
 
 - Accessibility pass (web-design-guidelines) and contrast in both themes on every page.
 - Performance: page loads and table rendering with real-size data.

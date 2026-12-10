@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { activePage, matchesShortcut, visibleNav, type NavGroup } from "@/lib/navigation";
 import { useFeedback } from "@/components/feedback";
+import { X } from "lucide-react";
 import { Kbd } from "@/components/ui";
 
 /*
@@ -18,19 +19,45 @@ import { Kbd } from "@/components/ui";
  * A form marked data-dirty="true" asks before a shortcut navigates away from it.
  */
 
-const FORM_SHORTCUTS: [string, string][] = [
-  ["Ctrl + S", "Save the current form"],
-  ["Ctrl + Shift + S", "Save and start a new one (products, services)"],
-  ["Ctrl + P", "Open the PDF (on an offer or invoice)"],
-  ["Enter", "Add a scanned barcode / product (on the scan fields)"],
-  ["↑ ↓", "Choose a product in the purchase search list"],
-  ["Ctrl + K", "Search everything / go to a page"],
-  ["Ctrl + N  (or Alt + N)", "Create something new"],
-  ["Ctrl + ← / →", "Previous / next tab"],
-  ["↑ ↓ then Enter", "Pick a row in a list and open it"],
-  ["/", "Jump to the search box on the page"],
-  ["?", "Show this list"],
-  ["Esc", "Close this list / leave a field"],
+/** The sheet behind "?": every key the workspace answers to, grouped by where it works. */
+const SECTIONS: { title: string; keys: [string, string][] }[] = [
+  {
+    title: "Anywhere",
+    keys: [
+      ["Ctrl + K", "Command bar: search, go to a page, run a command, quick sums"],
+      ["Ctrl + N", "Create something new (Alt + N also works)"],
+      ["Ctrl + ← / →", "Previous / next tab of the section"],
+      ["/", "Jump to the search box on the page"],
+      ["?", "Show this list"],
+      ["Esc", "Close the pop-up, preview or menu"],
+    ],
+  },
+  {
+    title: "Lists",
+    keys: [
+      ["↑ ↓", "Pick a row"],
+      ["Enter", "Open the picked row"],
+      ["Space", "Preview it on the side without leaving the list"],
+      ["↑ ↓", "While previewing: the preview follows the picked row"],
+    ],
+  },
+  {
+    title: "Command bar",
+    keys: [
+      ["Enter", "Run or open the highlighted result"],
+      ["Shift + Enter", "Preview a record instead of opening it"],
+      ["Enter", "On a sum (vat 1200, 250 usd, today + 30 days): copy the answer"],
+    ],
+  },
+  {
+    title: "Forms",
+    keys: [
+      ["Ctrl + S", "Save the current form"],
+      ["Ctrl + Shift + S", "Save and start a new one (products, services)"],
+      ["Ctrl + P", "Open the PDF (on an offer or invoice)"],
+      ["Enter", "Add a scanned barcode or product (on the scan fields)"],
+    ],
+  },
 ];
 
 /**
@@ -151,47 +178,37 @@ export function KeyboardShortcuts({ base, groups }: { base: string; groups: NavG
   return (
     <>
       {helpOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-navy-deep/40 p-4"
-          onClick={() => setHelpOpen(false)}
-        >
+        <div className="mo-fade fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setHelpOpen(false)}>
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="Keyboard shortcuts"
-            className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-surface p-6 shadow-xl"
+            aria-labelledby="shortcuts-title"
+            className="mo-in max-h-[85vh] w-full max-w-3xl overflow-y-auto rounded-xl border border-border bg-surface shadow-pop"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-navy">Keyboard shortcuts</h2>
-              <button type="button" onClick={() => setHelpOpen(false)} className="text-muted hover:text-navy" aria-label="Close">
-                ×
+            <div className="sticky top-0 flex items-center justify-between border-b border-border bg-surface px-5 py-3.5">
+              <h2 id="shortcuts-title" className="text-[15px] font-semibold text-foreground">
+                Keyboard shortcuts
+              </h2>
+              <button type="button" onClick={() => setHelpOpen(false)} className="flex size-7 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-foreground" aria-label="Close">
+                <X className="size-4" aria-hidden />
               </button>
             </div>
-
-            {items.length > 0 && (
-              <>
-                <h3 className="mt-5 text-xs font-semibold uppercase tracking-wider text-muted">Go to</h3>
-                <ul className="mt-2 divide-y divide-border">
-                  {items.map((i) => (
-                    <li key={i.path} className="flex items-center justify-between py-2 text-sm">
-                      {i.label}
-                      <Kbd className="text-xs">{i.shortcut}</Kbd>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-
-            <h3 className="mt-5 text-xs font-semibold uppercase tracking-wider text-muted">On forms</h3>
-            <ul className="mt-2 divide-y divide-border">
-              {FORM_SHORTCUTS.map(([keys, label]) => (
-                <li key={keys} className="flex items-center justify-between gap-4 py-2 text-sm">
-                  {label}
-                  <Kbd className="whitespace-nowrap text-xs">{keys}</Kbd>
-                </li>
+            <div className="grid gap-x-8 gap-y-5 px-5 py-4 md:grid-cols-2">
+              {[...(items.length > 0 ? [{ title: "Go to", keys: items.map((i) => [i.shortcut!, i.label] as [string, string]) }] : []), ...SECTIONS].map((section) => (
+                <section key={section.title}>
+                  <h3 className="text-[12px] font-medium text-muted">{section.title}</h3>
+                  <ul className="mt-1.5 divide-y divide-border">
+                    {section.keys.map(([keys, label]) => (
+                      <li key={keys + label} className="flex items-center justify-between gap-4 py-2 text-[13px] text-foreground">
+                        {label}
+                        <Kbd className="shrink-0 whitespace-nowrap text-xs">{keys}</Kbd>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
               ))}
-            </ul>
+            </div>
           </div>
         </div>
       )}

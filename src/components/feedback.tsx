@@ -126,7 +126,7 @@ function ConfirmDialog({ options, onClose }: { options: ConfirmOptions; onClose:
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-navy-deep/40 p-4" onMouseDown={() => onClose(null)}>
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4" onMouseDown={() => onClose(null)}>
       <div
         role="alertdialog"
         aria-modal="true"

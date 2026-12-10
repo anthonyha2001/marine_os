@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "tsx --test src/**/*.test.ts",
     "db:setup": "prisma migrate deploy && prisma db seed",
     "db:studio": "prisma studio",
     "db:demo": "tsx --conditions=react-server prisma/seed-demo.ts",

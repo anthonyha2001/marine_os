@@ -25,13 +25,19 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "Marine OS", statusBarStyle: "default" },
 };
 
+const THEME_SCRIPT = `try{var p=location.pathname;if(/^\\/(c\\/|select-company)/.test(p)){var t=localStorage.getItem("marine.theme")||"system";var d=t==="dark"||(t==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=d?"dark":"light"}}catch(e){}`;
+
 export const viewport: Viewport = {
   themeColor: "#0b1f3a",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${inter.variable} ${geistMono.variable} h-full antialiased`}>
+    <html lang="en" className={`${inter.variable} ${geistMono.variable} h-full antialiased`} suppressHydrationWarning>
+      <head>
+        {/* Before paint: the staff workspace's appearance (light / dark / system). Public site and portal stay light. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="flex min-h-full flex-col font-sans text-[14px]">
         {children}
         <EnterKeys />

@@ -41,7 +41,7 @@ export function LiveSearch({ action, defaultValue, placeholder, keep = {} }: { a
       {pending ? (
         <LoaderCircle className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-brand" aria-hidden />
       ) : (
-        <svg className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+        <svg className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-subtle" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
           <circle cx="11" cy="11" r="7" />
           <path d="m20 20-3.5-3.5" strokeLinecap="round" />
         </svg>
@@ -59,9 +59,9 @@ export function LiveSearch({ action, defaultValue, placeholder, keep = {} }: { a
           if (timer.current) clearTimeout(timer.current);
           timer.current = setTimeout(() => go(value), 250);
         }}
-        className="block h-10 w-full rounded-lg border border-border bg-surface pl-9 pr-10 text-sm shadow-[0_1px_0_rgba(15,23,42,0.03)] outline-none transition placeholder:text-slate-400 focus:border-brand focus:ring-4 focus:ring-brand/10"
+        className="block h-8 w-full rounded-md border border-border-strong/70 bg-surface pl-9 pr-9 text-[13px] outline-none transition-[border-color,box-shadow] placeholder:text-subtle hover:border-border-strong focus:border-brand focus:ring-3 focus:ring-brand/15 focus-visible:outline-none"
       />
-      <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-border bg-surface-2 px-1.5 font-mono text-[10px] text-muted">/</kbd>
+      <kbd className="pointer-events-none absolute right-2 top-1/2 flex h-[18px] min-w-[18px] -translate-y-1/2 items-center justify-center rounded-[4px] border border-border-strong/80 bg-surface font-mono text-[10.5px] text-muted">/</kbd>
     </form>
   );
 }

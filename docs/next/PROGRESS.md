@@ -16,3 +16,15 @@ Waiting for the owner's command to start phase 1.
 - Owner clarified: a complete page-by-page redesign of the ERP with better navigation and more useful tools, not a windowed desktop (D-011). VISION, ROADMAP (12 phases by module), ARCHITECTURE and TASK_QUEUE rewritten.
 - ERP references downloaded and installed as the `erp-design-reference` skill: 123 Shopify Polaris guideline files and 57 IBM Carbon files (list and record layouts, data tables, filtering, forms, states, wording). A community "enterprise" skill was reviewed and not installed (generic, recommends glass panels).
 - The window-store draft was deleted.
+
+## Phase 1: design system and new navigation (done 2026-12-10)
+
+- **Look:** new tokens for light and dark (warm paper, navy ink, one blue accent; Eliche Radice keeps its bronze), restyled shared components (inputs, buttons, badges, cards, dialogs) so all 74 pages change at once. Dark mode with Light / Dark / System in the user menu.
+- **Navigation:** new sidebar (company badge and switcher, search, favourites, two-level groups that open on the current section, attention counts from the notices, collapse to icons, drawer on phones); new top bar (breadcrumbs, favourite star, "+ New" menu, notifications).
+- **Command bar (Ctrl + K):** pages, records (customers, boats, invoices, offers, job cards…), create actions, commands (theme, copy link, favourite, reload), recent and favourite pages, fuzzy ranking that learns what you use, quick answers (sums, VAT 11 %, USD↔LBP at the stored rate, date maths).
+- **Peek panel:** preview any invoice, offer, customer, boat, job card, product, service or purchase on the side (Space on a row, or Shift + Enter in the command bar), with linked records and history.
+- **Shortcut sheet (?):** every key, grouped by where it works.
+- **Customers list (pilot):** figures strip, views All / Owing / Overdue with counts, boats column, sortable amounts, preview button, phone layout.
+- **Customer record (pilot):** header with status, figures, tabs (Overview, Invoices, Offers, Job cards, Payments, Appointments). Overview shows **Needs attention** (late invoices with days late, offers with no answer for 14+ days, finished jobs not yet invoiced, booking requests) and **Latest activity**. Side column: contact with Call / WhatsApp / Email, balance with ageing (not due, 1–30 … 90+ days late) and how long they usually take to pay, boats, portal, notes.
+- **Tests:** 10 unit tests (`npm test`); typecheck and lint clean; screenshots at 1920 / 1440 / 1280 / 1024 / 390 in light and dark (TEST_REPORT.md).
+- **Offline mode** added to the roadmap as phase 7 (owner request; D-013).

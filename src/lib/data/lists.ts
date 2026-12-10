@@ -6,6 +6,7 @@ import { DATA_TAG } from "@/lib/cache-tag";
 import { companyIdFor } from "@/lib/data/inventory";
 import { ledgerTag } from "@/lib/data/ledger";
 import { salesTags } from "@/lib/data/sales";
+import { vesselsTag } from "@/lib/data/vessels";
 import { round2 } from "@/lib/money";
 import type { InvoiceStatus, OfferStatus } from "@/lib/offers";
 import type { CompanySlug } from "@/lib/permissions";
@@ -197,8 +198,9 @@ export async function receiptSummary(slug: CompanySlug, month: string) {
 // ── Customers (shared by both companies; balances are this company's invoices) ──
 
 export type CustomerSort = "name" | "due";
+export type CustomerView = "all" | "owing" | "overdue";
 
-type CustomerRow = { id: string; name: string; contactName: string | null; phone: string | null; email: string | null; due: Prisma.Decimal; overdue: Prisma.Decimal; unpaidCount: number };
+type CustomerRow = { id: string; name: string; contactName: string | null; phone: string | null; email: string | null; due: Prisma.Decimal; overdue: Prisma.Decimal; unpaidCount: number; vessels: number };
 
 /** Customers with what they owe this company (by customer, or by name for invoices without a saved customer). */
 export function customersWithDue(companyId: string, today: string, q: string) {
@@ -220,29 +222,35 @@ export function customersWithDue(companyId: string, today: string, q: string) {
     WHERE true ${search}`;
 }
 
-async function loadCustomerPage(companyId: string, today: string, q: string, sort: CustomerSort, page: number) {
+async function loadCustomerPage(companyId: string, today: string, q: string, sort: CustomerSort, page: number, view: CustomerView) {
   "use cache";
-  cacheTag(DATA_TAG, salesTags.customers, salesTags.invoices(companyId), ledgerTag(companyId));
+  cacheTag(DATA_TAG, salesTags.customers, salesTags.invoices(companyId), ledgerTag(companyId), vesselsTag);
   cacheLife("hours");
   const base = customersWithDue(companyId, today, q);
   const order = sort === "due" ? Prisma.sql`ORDER BY due DESC, name` : Prisma.sql`ORDER BY name`;
+  const where = view === "owing" ? Prisma.sql`WHERE due > 0.004` : view === "overdue" ? Prisma.sql`WHERE overdue > 0.004` : Prisma.empty;
   const [rows, [summary]] = await Promise.all([
-    prisma.$queryRaw<CustomerRow[]>`${base} ${order} LIMIT ${LIST_PAGE_SIZE} OFFSET ${(page - 1) * LIST_PAGE_SIZE}`,
-    prisma.$queryRaw<{ total: number; owing: number; due: Prisma.Decimal; overdue: Prisma.Decimal }[]>`
-      SELECT count(*)::int AS total, (count(*) FILTER (WHERE due > 0.004))::int AS owing,
+    prisma.$queryRaw<CustomerRow[]>`
+      SELECT x.*, (SELECT count(*)::int FROM "Vessel" v WHERE v."customerId" = x.id AND v.active) AS vessels
+      FROM (${base}) x ${where} ${order} LIMIT ${LIST_PAGE_SIZE} OFFSET ${(page - 1) * LIST_PAGE_SIZE}`,
+    prisma.$queryRaw<{ total: number; owing: number; late: number; due: Prisma.Decimal; overdue: Prisma.Decimal }[]>`
+      SELECT count(*)::int AS total, (count(*) FILTER (WHERE due > 0.004))::int AS owing, (count(*) FILTER (WHERE overdue > 0.004))::int AS late,
              COALESCE(SUM(due), 0) AS due, COALESCE(SUM(overdue), 0) AS overdue
       FROM (${base}) x`,
   ]);
   return {
     total: summary.total,
     owing: summary.owing,
+    late: summary.late,
+    shown: view === "owing" ? summary.owing : view === "overdue" ? summary.late : summary.total,
     totalDue: round2(Number(summary.due)),
     totalOverdue: round2(Number(summary.overdue)),
-    rows: rows.map((r) => ({ ...r, balance: { due: round2(Number(r.due)), overdue: round2(Number(r.overdue)), unpaidCount: r.unpaidCount } })),
+    // due / overdue come back from SQL as Decimal objects, which a cached result can't carry to the client: convert them.
+    rows: rows.map(({ due, overdue, unpaidCount, ...r }) => ({ ...r, balance: { due: round2(Number(due)), overdue: round2(Number(overdue)), unpaidCount } })),
   };
 }
 
-/** One page of customers, by name or by amount due, with the totals over every customer matching the search. */
-export async function customerPage(slug: CompanySlug, today: string, q: string, sort: CustomerSort, page: number) {
-  return loadCustomerPage(await companyIdFor(slug), today, q.trim(), sort, page);
+/** One page of customers (all, owing or overdue), by name or by amount due, with the totals over every customer matching the search. */
+export async function customerPage(slug: CompanySlug, today: string, q: string, sort: CustomerSort, page: number, view: CustomerView = "all") {
+  return loadCustomerPage(await companyIdFor(slug), today, q.trim(), sort, page, view);
 }

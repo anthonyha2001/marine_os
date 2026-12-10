@@ -17,7 +17,7 @@ References read from the installed `design-md-library` skill: `linear.app` (surf
 
 **Decision:** A and B together, as the light and dark appearances of one identity, **"Chart Room / Night Watch"**. C is rejected: the blur is decoration that hurts legibility and performance on the workshop's older PCs, and the brief rules out meaningless glass.
 
-The recognisable elements are **sounding figures** (numbers, amounts, shortcuts and counters set in a mono face like the depth soundings on a chart) and a quiet **contour motif** (depth lines, seeded per company) used only on the login page, empty states and the dashboard header, never behind data.
+The recognisable elements are **sounding figures** (numbers, amounts, shortcuts and counters set in tabular figures so columns of amounts line up like the depth soundings on a chart) and a quiet **contour motif** (depth lines, seeded per company) used only on the login page, empty states and the dashboard header, never behind data.
 
 ## Tokens (to be implemented in `src/app/globals.css` in phase 1)
 
@@ -58,7 +58,7 @@ No violet or lavender anywhere (taste-skill house rule; Linear's accent was deli
 ### Type
 
 - **Inter** (already loaded) for all UI, 13px base in the desk chrome, 14px inside apps (unchanged). Features `cv11`, `ss01`.
-- **Geist Mono** for sounding figures: shortcuts, counters, times, amounts in the command bar.
+- **Sounding figures** (`.sounding`): Inter with tabular figures (`tnum`) for amounts, counters and dates in tables. A mono face was tried and dropped in phase 1: amounts looked like code. Keycaps (`Kbd`) are the only mono text.
 - Scale: 11 / 12 / 13 / 14 / 16 / 20. Nothing larger in the chrome: the brief rules out oversized type, and window titles are 12.5px semibold.
 - Tracking: 0 for body, −0.01em at 16 and 20.
 
@@ -99,3 +99,28 @@ Every control has hover (surface-3), pressed (translateY 0.5px + surface-3), foc
 - All shortcuts are listed in the palette and the shortcut sheet; none relies on a single unmodified letter while a text field is focused.
 - Contrast: text ≥ 4.5:1, UI boundaries ≥ 3:1, in both appearances.
 - `touch-action: none` only on drag handles; tap targets ≥ 40px on touch.
+
+## Page layouts (built in phase 1)
+
+Every page is one of two layouts, both in `src/components/kit/`. New pages use the kit; they do not invent their own frames.
+
+### List page (`kit/index.tsx`, after Polaris "resource index" and Carbon data tables)
+
+1. `PageHeader`: title, one line of context (counts), the page's main action on the right.
+2. `MetricStrip`: 2 to 4 key figures in one frame divided by hairlines; each figure links to the view that explains it.
+3. `IndexFrame`: view tabs (`ViewTab`, saved filters with counts) and the toolbar (search, keeps sort and view) above the rows.
+4. Table: `table.*` classes, `SortHeader` with `aria-sort`, whole row is a link (stretched from the first cell), `PeekButton` on hover; figures right-aligned in `.sounding`.
+5. Below `md` the table becomes a list of two-line rows. Empty states say what is empty and why (filtered vs. none yet).
+
+### Record page (`kit/record.tsx`, after Polaris "details")
+
+1. `RecordHeader`: back link to the list, name, status badges, one line of facts, actions (primary last, on the right).
+2. `RecordLayout`: main column plus a 320px side column from `xl`; between `md` and `xl` the side cards sit two per row under the main column; on phones one column.
+3. Main column: `MetricStrip`, then one frame with `RecordTabs`. "Overview" holds **Needs attention** (what someone should do next, computed from the data) and **Latest activity** (everything about the record, newest first). The other tabs are full tables.
+4. Side column: `Card`s with `Facts` (label over value; empty facts are left out). Quick actions are real links (`tel:`, `mailto:`, WhatsApp), never decorative buttons.
+5. Pop-ups opened from a tab return to that tab (`?tab=` is kept in every link).
+
+### Shell
+
+- Sidebar header shows the company as a badge (initials on the company accent) with the company switcher, not the logo: the logo is unreadable at 32px and both companies' logos are wide.
+- Sidebar counts and the "+ New" menu come from `src/lib/navigation.ts`; the shortcut sheet lists every key by section.

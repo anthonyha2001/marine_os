@@ -215,6 +215,8 @@ async function loadInvoices(companyId: string) {
       customerName: true,
       invoiceDate: true,
       vesselId: true,
+      jobCardId: true,
+      paidAt: true,
       dueDate: true,
       status: true,
       totalTTC: true,

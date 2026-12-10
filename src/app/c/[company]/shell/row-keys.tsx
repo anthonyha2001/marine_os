@@ -2,10 +2,21 @@
 
 import { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { PEEKABLE, objectFromPath } from "@/lib/shell/registry";
+
+const rowHref = (row: HTMLElement) => row.dataset.openHref ?? (row.matches("a[href]") ? row : row.querySelector<HTMLAnchorElement>("a[href]"))?.getAttribute("href") ?? null;
+function peekRow(row: HTMLElement | null) {
+  const href = row && rowHref(row);
+  const obj = href ? objectFromPath(href.split("?")[0]) : null;
+  if (!href || !obj || !PEEKABLE.has(obj.type)) return false;
+  window.dispatchEvent(new CustomEvent("marine:peek", { detail: { href: href.split("?")[0] } }));
+  return true;
+}
 
 /*
  * ↑ / ↓ pick a row in the list on screen (table rows, or anything marked data-nav-row),
- * Enter opens it, Esc lets go. An open pop-up is used instead of the page behind it.
+ * Enter opens it, Space previews it in the peek panel (which then follows the picked row), Esc lets go.
+ * An open pop-up is used instead of the page behind it.
  */
 
 function isTyping(el: Element | null) {
@@ -49,6 +60,9 @@ export function RowKeys() {
         const at = active.current ? list.indexOf(active.current) : -1;
         const next = at < 0 ? (e.key === "ArrowDown" ? 0 : list.length - 1) : Math.min(list.length - 1, Math.max(0, at + (e.key === "ArrowDown" ? 1 : -1)));
         select(list[next]);
+        if (document.querySelector("[data-peek-open]")) peekRow(list[next]);
+      } else if (e.key === " " && active.current?.isConnected) {
+        if (peekRow(active.current)) e.preventDefault();
       } else if (e.key === "Enter" && active.current?.isConnected && active.current.checkVisibility()) {
         // Enter on a focused button or link keeps doing its own job.
         const focus = document.activeElement;

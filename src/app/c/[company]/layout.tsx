@@ -38,12 +38,12 @@ async function Shell({ params, children }: { params: Promise<{ company: string }
 
 function ShellSkeleton() {
   return (
-    <div className="min-h-screen bg-background lg:pl-60">
-      <div className="fixed inset-y-0 left-0 hidden w-60 bg-sidebar lg:block" />
-      <div className="h-14 border-b border-border bg-surface" />
-      <div className="mx-auto max-w-[1400px] space-y-4 px-8 py-6">
-        <div className="h-8 w-64 animate-pulse rounded-lg bg-slate-200" />
-        <div className="h-40 animate-pulse rounded-xl bg-slate-200/70" />
+    <div className="min-h-screen bg-background lg:pl-[244px]">
+      <div className="fixed inset-y-0 left-0 hidden w-[244px] border-r border-border bg-sidebar lg:block" />
+      <div className="h-12 border-b border-border" />
+      <div className="mx-auto max-w-[1440px] space-y-4 px-8 py-6">
+        <div className="h-7 w-56 animate-pulse rounded-md bg-surface-3" />
+        <div className="h-40 animate-pulse rounded-lg bg-surface-3/70" />
       </div>
     </div>
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useFeedback } from "@/components/feedback";
@@ -56,19 +57,19 @@ export function Modal({
   const width = { md: "max-w-xl", lg: "max-w-3xl", xl: "max-w-5xl", full: "max-w-[min(110rem,100%)]" }[size];
 
   return (
-    <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-navy-deep/40 p-4 sm:p-8" onMouseDown={close}>
+    <div className="mo-fade fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/40 p-3 sm:p-8" onMouseDown={close}>
       <div
         ref={panel}
         role="dialog"
         aria-modal="true"
         aria-label={title}
         onMouseDown={(e) => e.stopPropagation()}
-        className={`w-full ${width} rounded-2xl bg-background shadow-2xl`}
+        className={`mo-in w-full ${width} rounded-xl border border-border bg-background shadow-pop`}
       >
-        <div className="flex items-center justify-between border-b border-border bg-surface px-5 py-4 sm:rounded-t-2xl">
-          <h2 className="text-lg font-semibold text-navy">{title}</h2>
-          <button type="button" onClick={close} className="rounded-lg px-2 py-1 text-muted hover:bg-background hover:text-navy" aria-label="Close">
-            ✕ <span className="ml-1 text-xs">Esc</span>
+        <div className="flex items-center justify-between rounded-t-xl border-b border-border bg-surface px-5 py-3">
+          <h2 className="text-[15px] font-semibold text-foreground">{title}</h2>
+          <button type="button" onClick={close} className="flex h-7 items-center gap-1.5 rounded-md px-1.5 text-muted hover:bg-surface-3 hover:text-foreground" aria-label="Close" title="Close (Esc)">
+            <X className="size-4" aria-hidden />
           </button>
         </div>
         <div className="p-4 sm:p-5">{children}</div>

@@ -3,6 +3,8 @@
 import { requireCompany } from "@/lib/auth";
 import { getCatalogue, listSuppliers } from "@/lib/data/inventory";
 import { listPurchaseOrders } from "@/lib/data/purchase-orders";
+import { listVessels } from "@/lib/data/vessels";
+import { listJobCards } from "@/lib/data/workshop";
 import { listCustomers, listInvoices, listOffers } from "@/lib/data/sales";
 import { canAccessModule } from "@/lib/permissions";
 
@@ -22,13 +24,15 @@ export async function globalSearch(companySlug: string, query: string): Promise<
   const base = `/c/${slug}`;
   const has = (...values: (string | null | undefined)[]) => values.some((v) => v?.toLowerCase().includes(q));
 
-  const [catalogue, customers, suppliers, offers, invoices, orders] = await Promise.all([
+  const [catalogue, customers, suppliers, offers, invoices, orders, vessels, jobs] = await Promise.all([
     can("inventory") || can("services") ? getCatalogue() : [],
     can("customers") ? listCustomers() : [],
     can("suppliers") ? listSuppliers() : [],
     can("offers") ? listOffers(slug) : [],
     can("invoices") ? listInvoices(slug) : [],
     can("purchases") ? listPurchaseOrders(slug) : [],
+    can("customers") ? listVessels() : [],
+    can("workshop") ? listJobCards(slug) : [],
   ]);
 
   const results: SearchResult[] = [];
@@ -59,6 +63,16 @@ export async function globalSearch(companySlug: string, query: string): Promise<
     orders
       .filter((o) => has(o.number, o.supplierName, o.reference))
       .map((o) => ({ group: "Purchase orders", label: `${o.number} · ${o.supplierName}`, href: `${base}/purchase-orders/${o.id}` })),
+  );
+  push(
+    jobs
+      .filter((j) => has(j.number, j.customerName, j.vessel?.name, j.complaint))
+      .map((j) => ({ group: "Job cards", label: `${j.number} · ${j.customerName}`, detail: j.vessel?.name ?? undefined, href: `${base}/workshop/${j.id}` })),
+  );
+  push(
+    vessels
+      .filter((v) => has(v.name, v.registration, v.hullNumber, v.customer?.name))
+      .map((v) => ({ group: "Vessels", label: v.name, detail: v.customer?.name ?? undefined, href: `${base}/vessels/${v.id}` })),
   );
   push(
     customers

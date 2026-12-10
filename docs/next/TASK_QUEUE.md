@@ -2,23 +2,26 @@
 
 A task is done only when it works, meets the design system, has its states (loading, empty, error, long content), handles errors, passes tests and has been inspected in screenshots.
 
-## Phase 1: design system and new navigation (next, waiting for the owner's command)
+## Phase 1: design system and new navigation (done 2026-12-10, waiting for the owner's command for phase 2)
 
-1. Get the app running locally on the demo data; Playwright "before" screenshots of every sidebar page (baseline).
-2. Tokens in `globals.css` (light, dark, XM and ER accents); type, spacing, radius, elevation, motion.
-3. Component library `src/components/ui/`: button, icon button, input, textarea, select, combobox, checkbox, switch, date field, money field, badge/status, card, tabs, dialog, drawer, menu, tooltip, toast, empty state, skeleton, keycap.
-4. Data table: sticky header, sorting, aligned figures, selection + bulk bar, density, column visibility, keyboard rows, loading and empty states.
-5. List shell and record shell (title, actions, filters bar, saved views, tabs, related panel).
-6. Sidebar redesign: groups, favourites, collapse, attention counts, company switcher.
-7. Top bar: breadcrumbs, command bar trigger, quick create, notifications, theme switch, user menu.
-8. Command bar: pages, records, create actions, commands, fuzzy ranking, recent and favourites, quick answers (calc, VAT, USD↔LBP, dates).
-9. Record peek panel from any list.
-10. Shortcut sheet generated from the registry.
-11. Pilot pages: Customers list and Customer record, fully redesigned.
-12. Tests and "after" screenshots; docs updated; commit.
+1. ✔ Get the app running locally on the demo data; Playwright "before" screenshots of every sidebar page (baseline).
+2. ✔ Tokens in `globals.css` (light, dark, XM and ER accents); type, spacing, radius, elevation, motion.
+3. ✔ Components: the shared `src/components/ui.tsx` restyled in place (inputs, buttons, badges, cards, keycap, empty state, stat card; API unchanged for 144 files) plus `src/components/kit/` (metric strip, index frame, view tabs, sort header, peek button, record header and layout, cards, facts). **Moved to the phases that first need them:** combobox, date and money fields (phase 3 offer and invoice editors), switch, drawer, tooltip.
+4. ✔ Data table: sorting, aligned figures, whole-row links, keyboard rows, preview, empty and loading states. **Moved:** selection + bulk bar to phase 3 (D-015); density and column choice to phase 3 with the invoice list (the first wide table).
+5. ✔ List shell and record shell (title, actions, filters bar, saved views, tabs, related panel).
+6. ✔ Sidebar redesign: groups, favourites, collapse, attention counts, company switcher.
+7. ✔ Top bar: breadcrumbs, command bar trigger, quick create, notifications, theme switch, user menu.
+8. ✔ Command bar: pages, records, create actions, commands, fuzzy ranking, recent and favourites, quick answers (calc, VAT, USD↔LBP, dates).
+9. ✔ Record peek panel from any list.
+10. ✔ Shortcut sheet generated from the registry.
+11. ✔ Pilot pages: Customers list and Customer record, fully redesigned.
+12. ✔ Tests and "after" screenshots; docs updated; commit.
 
-## Drafted ahead (uncommitted)
 
-- `src/lib/desk/calc.ts`: quick answers for the command bar
-- `src/lib/desk/registry.ts`: pages and record types (its window presets will be removed)
-- `src/lib/actions/desk.ts`: record peek and activity
+## Added by the owner (2026-12-10)
+
+- **Offline mode**, phase 7 (see ROADMAP.md): Stage A read offline + banner, Stage B offline till with an outbox (owner design review first), Stage C offline drafts. Builds on the existing `public/sw.js`.
+
+## Phase 2: dashboard and owner view (next, on the owner's command)
+
+See ROADMAP.md, phase 2.

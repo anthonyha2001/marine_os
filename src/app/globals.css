@@ -1,39 +1,124 @@
 @import "tailwindcss";
 
 /*
- * Marine OS design tokens. Neutral canvas, navy ink, one accent per company
- * (set on the workspace with data-company, see src/app/c/[company]/layout.tsx).
+ * Marine OS design tokens: "Chart Room" by day, "Night Watch" by night (docs/next/DESIGN_SYSTEM.md).
+ * Warm paper canvas, chart-ink text, one accent per company (data-company on the workspace).
+ * Dark mode remaps the tokens AND Tailwind's white/slate/status scales, so every existing page
+ * follows without per-page work. Set on <html data-theme> by the script in app/layout.tsx.
  */
 :root {
-  --background: #f4f6f9;
-  --foreground: #0f172a;
+  --background: #f3f1ec; /* canvas: chart paper */
+  --foreground: #141c27; /* chart ink */
   --surface: #ffffff;
-  --surface-2: #f8fafc; /* table headers, subtle fills */
-  --muted: #64748b;
-  --border: #e3e8ef;
-  --navy: #0b1f3a; /* headings, primary buttons */
-  --navy-deep: #071429;
-  --brand: #1565c0; /* accent: links, focus, active states */
-  --brand-strong: #0d4f9e;
-  --brand-soft: #e8f0fb;
-  --danger: #c62828;
-  --success: #1f7a3a;
-  --warning: #b45309;
-  /* Sidebar */
-  --sidebar: #0a1a33;
-  --sidebar-hover: #12264a;
-  --sidebar-active: #1a3463;
-  --sidebar-text: #c3cee0;
-  --sidebar-muted: #7d8db0;
+  --surface-2: #f8f7f3; /* table headers, quiet fills */
+  --surface-3: #efece5; /* pressed, selected-quiet */
+  --muted: #5f6875;
+  --subtle: #8a909a;
+  --border: #e3dfd5;
+  --border-strong: #cdc7ba;
+  --navy: #141c27; /* headings, primary buttons */
+  --navy-deep: #0a1018;
+  --brand: #1560b8; /* XM signal blue: links, focus, active */
+  --brand-strong: #0f4c95;
+  --brand-soft: #e6eef8;
+  --danger: #b42318;
+  --success: #1d7a3e;
+  --warning: #a15c07;
+  --focus: color-mix(in srgb, var(--brand) 35%, transparent);
+  --shadow-card: 0 1px 0 rgba(20, 28, 39, 0.04), 0 1px 2px rgba(20, 28, 39, 0.04);
+  --shadow-pop: 0 1px 0 rgba(20, 28, 39, 0.05), 0 12px 32px -8px rgba(20, 28, 39, 0.22);
+  /* Sidebar: same paper as the canvas, so the page reads as one sheet */
+  --sidebar: #ece9e2;
+  --sidebar-hover: #e3dfd6;
+  --sidebar-active: #ffffff;
+  --sidebar-text: #3e4652;
+  --sidebar-muted: #7b8290;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  color-scheme: light;
 }
 
 [data-company="eliche-radice"] {
-  --brand: #a8692a;
-  --brand-strong: #8a5520;
-  --brand-soft: #f7efe6;
-  --sidebar: #141b2d;
-  --sidebar-hover: #1f2840;
-  --sidebar-active: #2c3754;
+  --brand: #94591d; /* bronze */
+  --brand-strong: #7a4815;
+  --brand-soft: #f5ebdf;
+}
+
+/* ---------- Night Watch ---------- */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #0b1016;
+  --foreground: #e6ebf1;
+  --surface: #121821;
+  --surface-2: #161d27;
+  --surface-3: #1c2531;
+  --muted: #9aa5b5;
+  --subtle: #758093;
+  --border: #232d3b;
+  --border-strong: #344155;
+  --navy: #e9eef4; /* primary buttons become light, like an instrument panel */
+  --navy-deep: #ffffff;
+  --brand: #6aa6ee;
+  --brand-strong: #8dbbf3;
+  --brand-soft: #142338;
+  --danger: #f17b70;
+  --success: #57c68a;
+  --warning: #f0b44c;
+  --shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.02);
+  --shadow-pop: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 16px 40px -8px rgba(0, 0, 0, 0.6);
+  --sidebar: #0e141b;
+  --sidebar-hover: #161e29;
+  --sidebar-active: #1a2330;
+  --sidebar-text: #b4bfcd;
+  --sidebar-muted: #6f7b8d;
+
+  /* Tailwind palette remap: pages written with bg-white / slate / status tints follow. */
+  --color-white: #121821;
+  --color-slate-50: #151c26;
+  --color-slate-100: #1b2430;
+  --color-slate-200: #263141;
+  --color-slate-300: #364457;
+  --color-slate-400: #5d6a80;
+  --color-slate-500: #7f8a9d;
+  --color-slate-600: #a2adbd;
+  --color-slate-700: #c2cad6;
+  --color-slate-800: #dce2ea;
+  --color-slate-900: #eef1f5;
+  --color-gray-100: #1b2430;
+  --color-gray-200: #263141;
+  --color-gray-500: #7f8a9d;
+  --color-gray-600: #a2adbd;
+  --color-green-50: #0f2419;
+  --color-green-100: #12301f;
+  --color-green-200: #1a4a2f;
+  --color-green-500: #3fb574;
+  --color-green-600: #57c68a;
+  --color-green-700: #79d6a3;
+  --color-green-800: #9be3bb;
+  --color-red-50: #2a1414;
+  --color-red-100: #381a19;
+  --color-red-200: #5a2522;
+  --color-red-500: #ec6a5f;
+  --color-red-600: #f17b70;
+  --color-red-700: #f59b92;
+  --color-red-800: #f8b7b0;
+  --color-amber-50: #2a1f0e;
+  --color-amber-100: #3a2b11;
+  --color-amber-200: #5a4317;
+  --color-amber-500: #e9a83a;
+  --color-amber-600: #f0b44c;
+  --color-amber-700: #f4c46e;
+  --color-amber-800: #f7d394;
+  --color-blue-50: #122034;
+  --color-blue-100: #172a44;
+  --color-blue-200: #21406a;
+  --color-blue-500: #5b9be8;
+  --color-blue-600: #6aa6ee;
+  --color-blue-700: #8dbbf3;
+}
+[data-theme="dark"] [data-company="eliche-radice"] {
+  --brand: #d9a36a;
+  --brand-strong: #e6b886;
+  --brand-soft: #2a1f14;
 }
 
 @theme inline {
@@ -41,8 +126,11 @@
   --color-foreground: var(--foreground);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
   --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
   --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
   --color-navy: var(--navy);
   --color-navy-deep: var(--navy-deep);
   --color-brand: var(--brand);
@@ -58,6 +146,17 @@
   --color-sidebar-muted: var(--sidebar-muted);
   --font-sans: var(--font-inter);
   --font-mono: var(--font-geist-mono);
+  --shadow-card: var(--shadow-card);
+  --shadow-pop: var(--shadow-pop);
+  --ease-out-soft: var(--ease);
+}
+
+/* Tighter, more precise corners than Tailwind's defaults (no pill-shaped chrome). */
+@theme {
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --radius-2xl: 12px;
 }
 
 body {
@@ -66,30 +165,39 @@ body {
   font-feature-settings: "cv11", "ss01"; /* Inter: open digits, single-storey a */
 }
 
-/* Figures line up in every table and amount. */
+/* Figures line up in every table and amount. "Sounding figures": tabular, slashed zero (0 vs O never confused). */
 table,
 .tabular {
   font-variant-numeric: tabular-nums;
 }
+.sounding {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+  letter-spacing: -0.005em;
+}
 
-/* Slim scrollbars (sidebar, tables). */
 * {
   scrollbar-width: thin;
-  scrollbar-color: #c7d0dd transparent;
+  scrollbar-color: var(--border-strong) transparent;
 }
 
 ::selection {
   background: var(--brand-soft);
 }
 
-/* Data tables inside the workspace: grey header row, quiet hover, aligned figures. */
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+/* Data tables inside the workspace: quiet header, hairline rows, aligned figures. */
 main table thead tr {
   background: var(--surface-2);
 }
 main table thead th {
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
   color: var(--muted);
   white-space: nowrap;
 }
@@ -97,14 +205,25 @@ main table tbody tr {
   transition: background-color 120ms;
 }
 main table tbody tr:hover {
-  background: #f8fafc;
+  background: var(--surface-2);
 }
 
 /* Row picked with ↑ / ↓ (see shell/row-keys.tsx). */
 [data-row-active] {
   background-color: var(--brand-soft) !important;
-  box-shadow: inset 3px 0 0 var(--brand);
+  box-shadow: inset 2px 0 0 var(--brand);
   scroll-margin: 7rem 0 1rem;
+}
+
+/* Overlays and menus: one motion vocabulary (fade + 4px), off under reduced motion. */
+@keyframes mo-in { from { opacity: 0; transform: translateY(4px) scale(0.99); } to { opacity: 1; transform: none; } }
+@keyframes mo-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes mo-slide-in { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+.mo-in { animation: mo-in 140ms var(--ease) both; }
+.mo-fade { animation: mo-fade 120ms linear both; }
+.mo-slide-in { animation: mo-slide-in 180ms var(--ease) both; }
+@media (prefers-reduced-motion: reduce) {
+  .mo-in, .mo-fade, .mo-slide-in { animation: mo-fade 1ms linear both; }
 }
 
 /* ---------- Eliche Radice website (app/site/[company]/_er): quiet, professional motion ---------- */
