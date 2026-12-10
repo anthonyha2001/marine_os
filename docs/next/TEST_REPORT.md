@@ -122,3 +122,9 @@ Screenshots: `docs/next/shots/phase-7/`.
   - Saved a 2-line test order, set it Sent with a past date: list shows "7 days late", Late view 1; the reorder page showed the 2 products on order and dropped them (bug found and fixed: a product covered exactly to its minimum was still suggested 1 piece).
   - Test order, its lines and audit row deleted afterwards; PO numbers come from the latest order, so nothing else to reset.
 - Second part: purchases list (5 invoices, 3 overdue, partly paid shows "$400.00 paid"), Pay opens the supplier payment pop-up on the right invoice (closed without paying); suppliers list figures match; Vetus BV record shows 3 prices paid, its open invoice, and Statement opens the statement with Vetus BV selected. 30 tests pass (price history test added; registry test covers `purchase-orders/reorder`, which was wrongly read as a purchase order id).
+
+## Phase 9 (2026-12-10)
+
+- `npm test`: 33 pass (new `src/lib/stock.test.ts`: running balance, daily levels, dead stock). `tsc` and eslint clean.
+- Browser (Xpert Marine, 1440 / 390, light and dark; shots in `docs/next/shots/phase-9`): stock value $28,235.20 over 14 products in stock; product 1003 shows 3 movements linked to YME-55120, JC-2026-0001 and JC-2026-0002 with balances 12 → 11 → 10; edit pop-up opens; A4 labels with "one per item in stock" printed 10 + 6 labels; services show 12-month billing (Labour $1,215); transfers and counts render their empty states.
+- Demo data note: every movement was recorded when the database was filled, so "last moved" is today and nothing is dead stock yet.

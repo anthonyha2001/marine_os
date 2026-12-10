@@ -94,12 +94,12 @@ Keep working through internet and power cuts. Today the app is installable but s
 
 **Rules:** invoices, receipts, vouchers and anything that posts to the ledger are never finalised on the device; they are queued and the server posts them. Device data is removed on sign-out. **Design review with the owner before Stage B** (numbering and posting of offline sales).
 
-## Phase 8: Purchasing and suppliers
+## Phase 8: Purchasing and suppliers (done 2026-12-10)
 
 - Redesign: Purchase orders, Purchases, Suppliers, Supplier statements.
 - **New:** **reorder suggestions** from minimum stock and sales speed, turned into a draft PO in one action; last prices per supplier; expected deliveries calendar.
 
-## Phase 9: Stock and services
+## Phase 9: Stock and services (done 2026-12-10)
 
 - Redesign: Products, Product record, Services, Serials, Counts, Transfers.
 - **New:** stock value by product and in total; movement history with a chart per product; dead stock (no movement in 90 days); barcode label printing.

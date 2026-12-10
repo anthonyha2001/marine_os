@@ -215,7 +215,7 @@ export function ProductForm({
               Save &amp; add another <Kbd>Ctrl Shift S</Kbd>
             </button>
           )}
-          <Link href={`/c/${companySlug}/inventory`} className={secondaryButton}>
+          <Link href={product ? `/c/${companySlug}/inventory/${product.id}` : `/c/${companySlug}/inventory`} className={secondaryButton}>
             Cancel
           </Link>
         </div>

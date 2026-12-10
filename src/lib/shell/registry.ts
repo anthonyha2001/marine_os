@@ -13,7 +13,7 @@ const PATTERNS: [RegExp, ObjectType][] = [
   [/^customers\/(?!messages\b)([^/?#]+)/, "Customer"],
   [/^vessels\/([^/?#]+)/, "Vessel"],
   [/^workshop\/(?!new\b)([^/?#]+)/, "JobCard"],
-  [/^inventory\/(?!counts\b|serials\b|transfers\b)([^/?#]+)/, "Product"],
+  [/^inventory\/(?!counts\b|serials\b|transfers\b|labels\b)([^/?#]+)/, "Product"],
   [/^services\/([^/?#]+)/, "Service"],
   [/^purchases\/(?!new\b)([^/?#]+)/, "Purchase"],
   [/^purchase-orders\/(?!new\b|reorder\b)([^/?#]+)/, "PurchaseOrder"],

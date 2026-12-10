@@ -92,3 +92,10 @@ References first (Shopify POS, Odoo, web.dev). Pages opened while online are **k
 - Purchase orders list rebuilt on the kit: metrics, views Open / Late / Due in 14 days / Drafts / Received / Cancelled / All, "N days late" badges.
 - Calculation in `src/lib/reorder.ts` with tests. No schema change, no posting change.
 - Later the same day: Purchases list with amounts left to pay (views To pay, Overdue, Due in 7 days, Paid; Pay link); Suppliers list on the kit with this company's figures; new supplier record page with prices paid, open orders and invoices.
+
+## Phase 9: stock and services (done 2026-12-10)
+
+- Inventory list on the kit: stock value at average cost, views In stock / Low / Out / Dead stock, last moved, preview, label printing for the products shown.
+- Product page: on hand, value, use in 90 days, last moved; stock level chart (180 days, minimum line, hover); every movement with its document and the quantity after it; edit in a pop-up; print label.
+- Services with what each earned in 12 months; stock counts valued at cost; transfers with To receive / On the way views.
+- Label page shared by the till and the stock pages.

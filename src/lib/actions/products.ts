@@ -133,7 +133,8 @@ export async function saveProduct(
   if (formData.get("intent") === "new") {
     redirect(`/c/${slug}/inventory?new=1&saved=${savedCode}`);
   }
-  redirect(`/c/${slug}/inventory?saved=${savedCode}`);
+  // An edit goes back to the product page it was opened from.
+  redirect(existing ? `/c/${slug}/inventory/${existing.id}` : `/c/${slug}/inventory?saved=${savedCode}`);
 }
 
 export type DeleteResult = { error?: string };
