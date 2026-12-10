@@ -69,3 +69,7 @@ The sales features were checked against Odoo 18, NetSuite, Business Central, Zoh
 - **See it as the customer:** read-only preview of the customer's offer page, from the More menu (Odoo Preview).
 - Fixed: duplicating an offer that had been shared failed (the copy took the same private link) and copied the customer's answer.
 
+## Phase 4: customers and vessels (done 2026-12-10)
+
+References first (DockMaster, Yamaha, Mercury, YachtWave, Business Central, Odoo, Boatyard). **Service due** now follows the engine makers' rule: 100 hours or 12 months since the last finished job card, whichever comes first, flagged 30 days or 10 hours before. The **Vessels** list shows each boat's engines and hours, last service and service state, with a Service due view and a WhatsApp message to the owner. The **vessel page** shows engines with hours since service, an "Update engine hours" card (dated and signed readings), and the full service history. The **customer page** shows each boat's service state and lists due services under Needs attention. **Customer statements** show what is owed by lateness. **Messages** moved onto the list layout. Fixed: hours edited on the boat form were not dated.
+

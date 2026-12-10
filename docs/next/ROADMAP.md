@@ -57,7 +57,7 @@ The base every later page is built on.
 
 Carried over from phase 1: row selection with a bulk bar (send, export, print several invoices), table density and column choice, combobox, date and money fields.
 
-## Phase 4: Customers and vessels
+## Phase 4: Customers and vessels (done 2026-12-10)
 
 - Redesign: Customers, Customer record, Vessels, Vessel record, Statements, Portal messages.
 - **New:** a customer overview page (boats, open jobs, offers, invoices, balance, messages); a vessel service timeline; **service due by engine hours or date**, with a reminder list; customer balance and ageing on the record.

@@ -18,6 +18,8 @@ import {
   ScrollText,
   type LucideIcon,
 } from "lucide-react";
+import { lastServices, vesselService } from "@/lib/dashboard/compute";
+import { serviceSummary } from "@/lib/service-message";
 import { payHref, withParams } from "@/lib/url";
 import { NewAppointmentDialog, NewJobCardDialog, NewOfferDialog, NewVesselDialog } from "@/components/create-dialogs";
 import { requireModule } from "@/lib/auth";
@@ -87,7 +89,7 @@ async function CustomerContent({
     may.offers ? listOffers(slug) : [],
     may.invoices ? invoicesWithBalance(slug) : [],
     may.invoices ? listReceipts(slug) : [],
-    may.workshop ? listJobCards(slug) : [],
+    listJobCards(slug), // also for each boat's service status
     may.workshop ? listAppointments(slug) : [],
   ]);
   const customer = customers.find((c) => c.id === customerId);
@@ -110,7 +112,9 @@ async function CustomerContent({
   const here = tab === "overview" ? base : `${base}?tab=${tab}`;
   const open = (key: string, id: string) => withParams(here, { [key]: id });
 
-  const boats = vessels.filter((v) => v.customer?.id === customer.id);
+  const lastService = lastServices(jobs);
+  // Each boat's service: 100 engine hours or 12 months since its last finished job card here.
+  const boats = vessels.filter((v) => v.customer?.id === customer.id).map((v) => ({ ...v, service: vesselService(v.engines, lastService.get(v.id) ?? null, today) }));
   const myOffers = offers.filter(mine);
   const myInvoices = invoices.filter(mine);
   const myReceipts = receipts.filter(mine).filter((r) => r.status !== "CANCELLED");
@@ -171,6 +175,9 @@ async function CustomerContent({
   }
   for (const j of myJobs.filter((j) => j.status === "DONE" && !invoicedJobs.has(j.id))) {
     attention.push({ key: `job${j.id}`, icon: Hammer, tone: "amber", title: `${j.number} is finished but not invoiced`, detail: [j.vessel?.name, j.completedAt ? `done ${day(j.completedAt)}` : null].filter(Boolean).join(" · "), href: open("job", j.id), scroll: false });
+  }
+  for (const b of boats.filter((b) => b.active && (b.service.state === "due" || b.service.state === "soon"))) {
+    attention.push({ key: `svc${b.id}`, icon: Sailboat, tone: b.service.state === "due" ? "red" : "amber", title: `${b.name}: service ${b.service.state === "due" ? "due" : "coming up"}`, detail: serviceSummary(b.service), href: `${c}/vessels/${b.id}` });
   }
   for (const a of upcoming.filter((a) => a.status === "REQUESTED")) {
     attention.push({ key: `ap${a.id}`, icon: CalendarDays, tone: "blue", title: `Booking request for ${day(a.date)}${a.time ? ` at ${a.time}` : ""}`, detail: [a.vessel?.name, a.reason].filter(Boolean).join(" · ") || "Waiting for you to confirm", href: `${c}/appointments?date=${iso(a.date)}` });
@@ -348,7 +355,13 @@ async function CustomerContent({
                           <span className="block truncate text-[13px] font-medium text-foreground">{v.name}</span>
                           <span className="block truncate text-xs text-muted">{[v.make, v.model, v.registration, v.homePort].filter(Boolean).join(" · ") || "No details"}</span>
                         </span>
-                        <span className="shrink-0 text-xs text-subtle">{plural(v.engines.length, "engine")}</span>
+                        <span className="shrink-0 text-right">
+                          {v.service.state === "due" || v.service.state === "soon" ? (
+                            <Badge tone={v.service.state === "due" ? "red" : "amber"}>{v.service.state === "due" ? "Service due" : "Service soon"}</Badge>
+                          ) : (
+                            <span className="text-xs text-subtle">{v.service.state === "ok" ? serviceSummary(v.service) : plural(v.engines.length, "engine")}</span>
+                          )}
+                        </span>
                       </Link>
                     </li>
                   ))}

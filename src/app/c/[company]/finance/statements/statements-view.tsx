@@ -7,6 +7,10 @@ import { loadStatements, type PartnerType } from "@/lib/data/statements";
 import { formatMoney, round2 } from "@/lib/money";
 import { COMPANIES } from "@/lib/permissions";
 import { EmptyState, PageHeader, cardClass, inputClass, primaryButton, secondaryButton, tdClass, thClass } from "@/components/ui";
+import { IndexFrame, MetricStrip, table } from "@/components/kit";
+import { invoicesWithBalance } from "@/lib/data/ledger";
+import { AGEING, ageing } from "@/lib/dashboard/compute";
+import { businessToday } from "@/lib/dates";
 import { Amount, PeriodFilter, SOURCE_LABELS, periodFrom, sourceHref, type PeriodParams } from "../finance-ui";
 
 export type Search = PeriodParams & { type?: string; party?: string };
@@ -33,6 +37,13 @@ export async function StatementsContent({
   const customer = type === "CUSTOMER";
   const open = balances.filter((b) => Math.abs(b.balance) >= 0.005);
   const total = round2(open.reduce((s, b) => s + b.balance, 0));
+  // Customers: what is owed split by lateness, from the open invoices (Odoo's aged receivable).
+  const today = businessToday();
+  const openInvoices = customer && !partner ? (await invoicesWithBalance(slug)).filter((i) => i.balance > 0.004) : [];
+  const ageOf = (b: { id: string | null; name: string }) =>
+    ageing(openInvoices.filter((i) => (b.id ? i.customerId === b.id : !i.customerId && i.customerName.trim().toLowerCase() === b.name.trim().toLowerCase())), today);
+  const allAges = ageing(openInvoices, today);
+  const overdue = round2(allAges.slice(1).reduce((t, a) => t + a.amount, 0));
   const qs = (party: string) => `type=${typeParam}&party=${encodeURIComponent(party)}&from=${fromStr}&to=${toStr}`;
 
   return (
@@ -154,52 +165,92 @@ export async function StatementsContent({
         </>
       ) : (
         <>
-          <div className="mt-6 flex items-end justify-between">
-            <h2 className="text-lg font-semibold text-navy">{customer ? "What customers owe" : "What we owe suppliers"}</h2>
-            <p className="text-sm text-muted">
-              Total <span className="tabular font-semibold text-navy">{formatMoney(total)}</span>
-            </p>
-          </div>
-          <div className={`${cardClass} mt-3 overflow-x-auto`}>
-            {open.length === 0 ? (
-              <EmptyState icon={ScrollText} title="All accounts are settled" description={`No ${customer ? "customer" : "supplier"} has an open balance.`} />
-            ) : (
-              <table className="w-full min-w-[40rem] text-sm">
-                <thead>
-                  <tr>
-                    <th className={thClass}>{customer ? "Customer" : "Supplier"}</th>
-                    <th className={`${thClass} text-right`}>{customer ? "Charged" : "Paid"}</th>
-                    <th className={`${thClass} text-right`}>{customer ? "Paid & credited" : "Billed"}</th>
-                    <th className={`${thClass} text-right`}>Balance</th>
-                    <th className={thClass} />
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {open.map((b) => (
-                    <tr key={b.key} className="hover:bg-surface-2/60">
-                      <td className={`${tdClass} font-medium text-navy`}>
-                        {b.name}
-                        {!b.id && customer && <span className="ml-1 text-xs font-normal text-muted">(not saved)</span>}
-                      </td>
-                      <td className={`${tdClass} text-right`}>
-                        <Amount value={b.debit} />
-                      </td>
-                      <td className={`${tdClass} text-right`}>
-                        <Amount value={b.credit} />
-                      </td>
-                      <td className={`${tdClass} text-right`}>
-                        <Amount value={b.balance} strong />
-                      </td>
-                      <td className={`${tdClass} text-right`}>
-                        <Link href={`${base}?${qs(b.key)}`} className="text-sm text-brand hover:underline">
-                          Statement →
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+          <div className="mt-6 flex flex-col gap-5">
+            {customer && (
+              <MetricStrip
+                metrics={[
+                  { label: "Customers owe", value: formatMoney(total), hint: `${open.length} customer${open.length === 1 ? "" : "s"} with a balance` },
+                  { label: "Overdue", value: formatMoney(overdue), hint: "past the due date", tone: overdue > 0 ? "danger" : "default" },
+                  { label: "Over 60 days late", value: formatMoney(round2(allAges[3].amount + allAges[4].amount)), hint: "the hardest to collect" },
+                ]}
+              />
             )}
+            <IndexFrame
+              views={<h2 className="flex h-11 items-center px-1 text-[13px] font-semibold text-foreground">{customer ? "What customers owe" : "What we owe suppliers"}</h2>}
+              toolbar={
+                <p className="text-[13px] text-muted">
+                  Total <span className="sounding font-semibold text-foreground">{formatMoney(total)}</span>
+                </p>
+              }
+            >
+              {open.length === 0 ? (
+                <EmptyState icon={ScrollText} title="All accounts are settled" description={`No ${customer ? "customer" : "supplier"} has an open balance.`} />
+              ) : (
+                <div className="relative overflow-x-auto">
+                  <table className={table.table}>
+                    <thead>
+                      <tr>
+                        <th scope="col" className={table.th}>{customer ? "Customer" : "Supplier"}</th>
+                        {customer ? (
+                          AGEING.map((l) => (
+                            <th key={l} scope="col" className={`${table.thNum} max-lg:hidden`}>
+                              {l === "Not due" ? "Not due" : `${l.replace(" days", "")} late`}
+                            </th>
+                          ))
+                        ) : (
+                          <>
+                            <th scope="col" className={table.thNum}>Paid</th>
+                            <th scope="col" className={table.thNum}>Billed</th>
+                          </>
+                        )}
+                        <th scope="col" className={table.thNum}>Balance</th>
+                        <th scope="col" className={`${table.th} w-28`}>
+                          <span className="sr-only">Statement</span>
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {open.map((b) => {
+                        const ages = customer ? ageOf(b) : [];
+                        return (
+                          <tr key={b.key} className="border-b border-border last:border-b-0 hover:bg-surface-2">
+                            <td className={table.td}>
+                              <span className="text-foreground">{b.name}</span>
+                              {!b.id && customer && <span className="ml-1 text-xs text-muted">(not saved)</span>}
+                            </td>
+                            {customer ? (
+                              ages.map((g, k) => (
+                                <td key={g.label} className={`${table.tdNum} max-lg:hidden ${g.amount > 0 && k >= 3 ? "text-danger" : g.amount > 0 ? "text-foreground" : "text-subtle"}`}>
+                                  {g.amount > 0 ? formatMoney(g.amount) : "—"}
+                                </td>
+                              ))
+                            ) : (
+                              <>
+                                <td className={table.tdNum}>
+                                  <Amount value={b.debit} />
+                                </td>
+                                <td className={table.tdNum}>
+                                  <Amount value={b.credit} />
+                                </td>
+                              </>
+                            )}
+                            <td className={`${table.tdNum} font-semibold text-foreground`}>
+                              <Amount value={b.balance} strong />
+                            </td>
+                            <td className={`${table.td} text-right`}>
+                              <Link href={`${base}?${qs(b.key)}`} className="text-[13px] text-brand hover:underline">
+                                Statement
+                              </Link>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </IndexFrame>
+            {customer && <p className="text-xs text-muted">Lateness comes from the open invoices; the balance comes from the books (it also counts opening balances and payments not matched to an invoice).</p>}
           </div>
         </>
       )}

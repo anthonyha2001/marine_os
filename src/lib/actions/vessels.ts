@@ -50,7 +50,7 @@ const vesselSchema = z.object({
 
 /** Create or update a vessel with its engines (sent as JSON in "payload"). */
 export async function saveVessel(companySlug: string, vesselId: string | null, _prev: VesselFormState, formData: FormData): Promise<VesselFormState> {
-  const { slug } = await requireModule(companySlug, "customers");
+  const { user, slug } = await requireModule(companySlug, "customers");
   let raw: unknown;
   try {
     raw = JSON.parse(String(formData.get("payload") ?? ""));
@@ -69,9 +69,12 @@ export async function saveVessel(companySlug: string, vesselId: string | null, _
       ? await tx.vessel.update({ where: { id: vesselId }, data, select: { id: true } })
       : await tx.vessel.create({ data, select: { id: true } });
     const keep = engines.filter((e) => e.id).map((e) => e.id!);
+    // Hours that change get a date and a name, so service-due counts from a known reading.
+    const before = new Map((await tx.vesselEngine.findMany({ where: { vesselId: vessel.id }, select: { id: true, hours: true } })).map((e) => [e.id, e.hours]));
     await tx.vesselEngine.deleteMany({ where: { vesselId: vessel.id, id: { notIn: keep } } });
     for (const e of engines) {
-      const fields = { position: e.position, make: e.make, model: e.model, serialNumber: e.serialNumber, year: e.year, hours: e.hours, notes: e.notes };
+      const changed = e.hours !== null && (!e.id || before.get(e.id) !== e.hours);
+      const fields = { position: e.position, make: e.make, model: e.model, serialNumber: e.serialNumber, year: e.year, hours: e.hours, notes: e.notes, ...(changed ? { hoursAt: new Date(), hoursBy: user.name } : {}) };
       if (e.id) await tx.vesselEngine.updateMany({ where: { id: e.id, vesselId: vessel.id }, data: fields });
       else await tx.vesselEngine.create({ data: { ...fields, vesselId: vessel.id } });
     }
@@ -88,3 +91,30 @@ export async function setVesselActive(companySlug: string, vesselId: string, act
   updateTag(vesselsTag);
   return {};
 }
+
+export type HoursState = { error?: string; done?: string };
+
+/**
+ * New engine-hour readings from the vessel page (the same rule as the portal: hours never go
+ * down). Each reading is dated and signed, so service-due counts from it.
+ */
+export async function recordEngineHours(companySlug: string, vesselId: string, _prev: HoursState, formData: FormData): Promise<HoursState> {
+  const { user } = await requireModule(companySlug, "customers");
+  const engines = await prisma.vesselEngine.findMany({ where: { vesselId }, select: { id: true, position: true, hours: true } });
+  const changes: { id: string; hours: number }[] = [];
+  for (const e of engines) {
+    const raw = String(formData.get(`hours-${e.id}`) ?? "").trim();
+    if (!raw) continue;
+    const hours = Math.round(Number(raw));
+    if (!Number.isFinite(hours) || hours < 0 || hours > 200000) return { error: `Check the hours for the ${e.position.toLowerCase()} engine.` };
+    if (e.hours !== null && hours < e.hours) return { error: `The ${e.position.toLowerCase()} engine had ${e.hours} h before: hours can't go down.` };
+    if (hours !== e.hours) changes.push({ id: e.id, hours });
+  }
+  if (!changes.length) return { error: "Enter at least one new reading." };
+  await prisma.$transaction(async (tx) => {
+    for (const c of changes) await tx.vesselEngine.update({ where: { id: c.id }, data: { hours: c.hours, hoursAt: new Date(), hoursBy: user.name } });
+  });
+  updateTag(vesselsTag);
+  return { done: `Saved ${changes.length} reading${changes.length === 1 ? "" : "s"}.` };
+}
+

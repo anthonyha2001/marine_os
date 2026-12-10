@@ -62,3 +62,16 @@ Screenshots: `docs/next/shots/phase-3/` (lists at 1920, 1440, 1280, 1024; record
 | Line margins | XM-OF-2026-0004: engine $14,065 − cost $10,900 = $3,165 (23%); total $3,525 (24%), same as the offer page |
 | Customer preview | Opens read-only, answer buttons disabled |
 
+## Phase 4 (2026-12-10)
+
+| Check | Result |
+|---|---|
+| Typecheck, lint | Clean |
+| `npm test` | 23 / 23 pass (new: engine service due by hours and date, worst engine, last finished job card, services due ordering) |
+| Console | 0 errors |
+| Overflow | None at 1920, 1280, 1024, 390 (fixed: vessels table 1px at 1280) |
+| Update engine hours | 1250 h saved and signed "Admin"; a lower reading is refused; the demo reading was then restored |
+
+Demo data note: no boat is due yet (the demo job cards are from Aug to Oct 2026 and note no engine hours); the due and soon cases are covered by the unit tests.
+Screenshots: `docs/next/shots/phase-4/` (before, light at 1920/1440/1280/1024, phones at 390, dark at 1440).
+

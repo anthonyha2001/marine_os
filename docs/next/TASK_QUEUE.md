@@ -43,6 +43,19 @@ A task is done only when it works, meets the design system, has its states (load
 
 **Not done, moved:** table density and column choice, combobox, date and money fields (phase 4 with the customer and vessel editors, which need them most); an invoice preview matching the PDF (the PDF already opens in one click and with Ctrl+P, so a second renderer was not worth the risk of the two drifting apart; revisit with the PDF redesign).
 
-## Phase 4: customers and vessels (next, on the owner's command)
+## Phase 4: customers and vessels (done 2026-12-10)
 
-See ROADMAP.md, phase 4.
+1. ✔ References: DockMaster, Yamaha, Mercury, YachtWave, Business Central, Odoo, Boatyard (sources in `marine-erp-references.md`).
+2. ✔ Service rule (100 h or 12 months) as tested pure functions; dashboard switched to it.
+3. ✔ Vessels list: figures, views (service due, no service here yet, inactive), engines with hours, last service, service state, WhatsApp to the owner.
+4. ✔ Vessel page: record header, service figures, engines table with hours since service, update engine hours, service history.
+5. ✔ Customer page: each boat's service state; due services under Needs attention.
+6. ✔ Customer statements: lateness columns and figures. Messages: list on the kit.
+7. ✔ Fixed: hour edits on the boat form were not dated.
+
+**Waiting for the owner (schema):** credit limit with a warning (Business Central); insurance and registration expiry on boats (DockMaster Web).
+**Still not done:** table density and column choice, combobox, date and money fields (carried since phase 1).
+
+## Phase 5: workshop (next, on the owner's command)
+
+See ROADMAP.md, phase 5.

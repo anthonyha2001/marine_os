@@ -19,7 +19,7 @@ import {
   groupAgenda,
   iso,
   monthToDate,
-  serviceDue,
+  servicesDue,
   winRate,
   workshopFloor,
   type AgendaItem,
@@ -129,7 +129,7 @@ export async function todayData(user: SessionUser, slug: CompanySlug) {
 
   // ---------------------------------------------------------------- service reminders
   const phones = new Map(customers.map((cu) => [cu.id, cu.phone]));
-  const due = serviceDue(vessels, jobs, today).map((s) => ({ ...s, phone: s.vessel.customer ? (phones.get(s.vessel.customer.id) ?? null) : null }));
+  const due = servicesDue(vessels, jobs, today).map((s) => ({ ...s, phone: s.vessel.customer ? (phones.get(s.vessel.customer.id) ?? null) : null }));
 
   return {
     today,

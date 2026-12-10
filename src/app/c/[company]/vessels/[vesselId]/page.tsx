@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { FileText, Hammer, Pencil, ShieldCheck } from "lucide-react";
+import { FileText, Gauge, Hammer, MessageCircle, Pencil, ShieldCheck } from "lucide-react";
 import { NewJobCardDialog } from "@/components/create-dialogs";
 import { requireModule } from "@/lib/auth";
 import { dayFormat, businessToday } from "@/lib/dates";
@@ -11,9 +11,20 @@ import { JOB_STATUS, JOB_TONE, listJobCards, listWarranties, warrantyState } fro
 import { formatMoney } from "@/lib/money";
 import { OFFER_STATUSES } from "@/lib/offers";
 import { COMPANIES, canAccessModule } from "@/lib/permissions";
+
+const STATE: Record<ServiceState, { tone: "red" | "amber" | "green" | "gray"; label: string }> = {
+  due: { tone: "red", label: "Service due" },
+  soon: { tone: "amber", label: "Service soon" },
+  ok: { tone: "green", label: "Serviced" },
+  unknown: { tone: "gray", label: "No service here yet" },
+};
 import { prisma } from "@/lib/prisma";
 import { Modal } from "@/components/modal";
-import { Badge, EmptyState, PageHeader, cardClass, primaryButton, secondaryButton } from "@/components/ui";
+import { Badge, EmptyState, primaryButton, secondaryButton } from "@/components/ui";
+import { Card, Facts, MetricStrip, RecordHeader, RecordLayout, table } from "@/components/kit";
+import { engineService, lastServices, vesselService, SERVICE_HOURS, type ServiceState } from "@/lib/dashboard/compute";
+import { serviceMessage, serviceSummary, whatsappLink } from "@/lib/service-message";
+import { HoursForm } from "./hours-form";
 import { VesselForm } from "../vessel-form";
 
 type Event = { date: Date; kind: "job" | "offer" | "invoice" | "warranty"; label: string; detail: string; href: string; badge?: { tone: "blue" | "amber" | "green" | "gray" | "red"; text: string }; amount?: number };
@@ -28,7 +39,7 @@ async function VesselDetail({ params, searchParams }: { params: Promise<{ compan
 
   // History in this company: job cards, offers, invoices and warranties for this boat.
   const [jobs, offers, invoices, warranties, linkIds, customers] = await Promise.all([
-    can("workshop") ? listJobCards(slug) : [],
+    listJobCards(slug), // also for the service status, which every user of this page sees
     can("offers") ? listOffers(slug) : [],
     can("invoices") ? listInvoices(slug) : [],
     can("workshop") ? listWarranties(slug) : [],
@@ -36,14 +47,14 @@ async function VesselDetail({ params, searchParams }: { params: Promise<{ compan
       prisma.offer.findMany({ where: { vesselId: vessel.id }, select: { id: true } }),
       prisma.invoice.findMany({ where: { vesselId: vessel.id }, select: { id: true } }),
     ]),
-    search.edit ? listCustomers() : [],
+    listCustomers(),
   ]);
   const offerIds = new Set(linkIds[0].map((o) => o.id));
   const invoiceIds = new Set(linkIds[1].map((i) => i.id));
   const todayIso = businessToday();
   const events: Event[] = [
     ...jobs
-      .filter((j) => j.vessel?.id === vessel.id)
+      .filter((j) => can("workshop") && j.vessel?.id === vessel.id)
       .map((j) => ({
         date: j.openedAt,
         kind: "job" as const,
@@ -75,76 +86,174 @@ async function VesselDetail({ params, searchParams }: { params: Promise<{ compan
   ].sort((a, b) => b.date.getTime() - a.date.getTime());
   const ICON = { job: Hammer, offer: FileText, invoice: FileText, warranty: ShieldCheck };
 
-  const facts: [string, string][] = [
-    ["Owner", vessel.customer?.name ?? "—"],
-    ["Type", vessel.type ?? "—"],
-    ["Make / model", [vessel.make, vessel.model].filter(Boolean).join(" ") || "—"],
-    ["Length", vessel.lengthM ? `${vessel.lengthM} m` : "—"],
-    ["Year built", vessel.year?.toString() ?? "—"],
-    ["Home port", vessel.homePort ?? "—"],
-    ["Registration", vessel.registration ?? "—"],
-    ["Hull ID", vessel.hullNumber ?? "—"],
-  ];
+  // Service: 100 engine hours or 12 months since the last finished job card, per engine.
+  const last = lastServices(jobs).get(vessel.id) ?? null;
+  const service = vesselService(vessel.engines, last, todayIso);
+  const owner = vessel.customer ? customers.find((c) => c.id === vessel.customer!.id) : undefined;
+  const wa = (service.state === "due" || service.state === "soon") && owner ? whatsappLink(owner.phone, serviceMessage(owner.contactName ?? owner.name, vessel.name, service, COMPANIES[slug].name)) : null;
+  const readings = vessel.engines.filter((e) => e.hoursAt).sort((a, b) => b.hoursAt!.getTime() - a.hoursAt!.getTime());
+  const spent = invoices.filter((i) => invoiceIds.has(i.id) && i.status !== "CANCELLED").reduce((t, i) => t + i.totalTTC, 0);
 
   return (
     <>
-      <PageHeader
-        eyebrow={`${COMPANIES[slug].name} · Vessel`}
+      <RecordHeader
+        back={{ href: `/c/${slug}/vessels`, label: "Vessels" }}
         title={vessel.name}
-        description={vessel.customer?.name}
-        action={
+        badges={
           <>
+            <Badge tone={STATE[service.state].tone}>{STATE[service.state].label}</Badge>
+            {!vessel.active && <Badge tone="gray">Inactive</Badge>}
+          </>
+        }
+        meta={
+          <>
+            {vessel.customer ? (
+              <Link href={`/c/${slug}/customers/${vessel.customer.id}`} className="text-brand hover:underline">
+                {vessel.customer.name}
+              </Link>
+            ) : (
+              <span>No owner</span>
+            )}
+            {[vessel.type, [vessel.make, vessel.model].filter(Boolean).join(" "), vessel.homePort].filter(Boolean).map((t) => (
+              <span key={t} className="contents">
+                <span aria-hidden>·</span>
+                <span>{t}</span>
+              </span>
+            ))}
+          </>
+        }
+        actions={
+          <>
+            {wa && (
+              <a href={wa} target="_blank" rel="noreferrer" className={secondaryButton}>
+                <MessageCircle className="size-4" aria-hidden /> Remind the owner
+              </a>
+            )}
+            <Link href={`${base}?edit=1`} scroll={false} className={secondaryButton}>
+              <Pencil className="size-4" aria-hidden /> Edit
+            </Link>
             {can("workshop") && (
               <Link href={`${base}?create=job`} scroll={false} className={primaryButton}>
                 <Hammer className="size-4" aria-hidden /> New job card
               </Link>
             )}
-            <Link href={`${base}?edit=1`} scroll={false} className={secondaryButton}>
-              <Pencil className="size-4" aria-hidden /> Edit
-            </Link>
           </>
         }
       />
       {search.saved && (
-        <p role="status" className="mt-4 rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-success">
+        <p role="status" className="mb-5 rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-success">
           Vessel saved.
         </p>
       )}
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-[22rem_1fr]">
-        <aside className="space-y-6">
-          <dl className={`${cardClass} grid grid-cols-2 gap-4 p-5`}>
-            {facts.map(([label, value]) => (
-              <div key={label}>
-                <dt className="text-xs uppercase tracking-wider text-muted">{label}</dt>
-                <dd className="mt-0.5 text-sm font-medium text-navy">{value}</dd>
-              </div>
-            ))}
-          </dl>
-          <section className={`${cardClass} overflow-hidden`}>
-            <h2 className="border-b border-border px-4 py-3 text-sm font-semibold uppercase tracking-wider text-muted">Engines</h2>
-            {vessel.engines.length === 0 ? (
-              <p className="p-4 text-sm text-muted">No engines recorded.</p>
-            ) : (
-              <ul className="divide-y divide-border text-sm">
-                {vessel.engines.map((e) => (
-                  <li key={e.id} className="px-4 py-3">
-                    <p className="font-medium text-navy">
-                      {e.position} · {[e.make, e.model].filter(Boolean).join(" ") || "—"}
-                    </p>
-                    <p className="text-xs text-muted">
-                      {[e.serialNumber && `S/N ${e.serialNumber}`, e.year && `${e.year}`, e.hours !== null && `${e.hours} h`].filter(Boolean).join(" · ") || "—"}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-          {vessel.notes && <p className={`${cardClass} whitespace-pre-line p-4 text-sm text-muted`}>{vessel.notes}</p>}
-        </aside>
+      <div className="mb-5">
+        <MetricStrip
+          metrics={[
+            { label: "Service", value: STATE[service.state].label, hint: serviceSummary(service), tone: service.state === "due" ? "danger" : "default" },
+            {
+              label: "Last service",
+              value: last ? dayFormat.format(new Date(`${last.date}T00:00:00Z`)) : "—",
+              hint: last ? `${last.number}${last.hours !== null ? ` · ${last.hours} h on the job card` : " · no hours noted"}` : "no finished job card here",
+            },
+            {
+              label: "Latest hour reading",
+              value: readings[0] ? dayFormat.format(readings[0].hoursAt!) : "—",
+              hint: readings[0] ? `by ${readings[0].hoursBy ?? "unknown"}` : vessel.engines.length ? "update the hours below" : "no engines recorded",
+            },
+            { label: "Invoiced for this boat", value: formatMoney(spent), hint: `in ${COMPANIES[slug].name}` },
+          ]}
+        />
+      </div>
 
-        <section className={`${cardClass} overflow-hidden`}>
-          <h2 className="border-b border-border px-4 py-3 font-semibold text-navy">History</h2>
+      <RecordLayout
+        aside={
+          <>
+            <Card title="Details">
+              <Facts
+                items={[
+                  { label: "Owner", value: vessel.customer?.name },
+                  { label: "Type", value: vessel.type },
+                  { label: "Make and model", value: [vessel.make, vessel.model].filter(Boolean).join(" ") },
+                  { label: "Length", value: vessel.lengthM ? `${vessel.lengthM} m` : null },
+                  { label: "Year built", value: vessel.year?.toString() },
+                  { label: "Home port", value: vessel.homePort },
+                  { label: "Registration", value: vessel.registration },
+                  { label: "Hull ID (HIN)", value: vessel.hullNumber },
+                ]}
+              />
+            </Card>
+            {vessel.engines.length > 0 && (
+              <Card title="Update engine hours" icon={Gauge}>
+                <HoursForm companySlug={slug} vesselId={vessel.id} engines={vessel.engines.map((e) => ({ id: e.id, position: e.position, hours: e.hours }))} />
+              </Card>
+            )}
+            {vessel.notes && (
+              <Card title="Notes">
+                <p className="whitespace-pre-line text-[13px] text-muted">{vessel.notes}</p>
+              </Card>
+            )}
+          </>
+        }
+      >
+        <Card title="Engines" icon={Gauge} count={vessel.engines.length} flush>
+          {vessel.engines.length === 0 ? (
+            <p className="px-4 py-6 text-center text-[13px] text-muted">No engines recorded. Add them with Edit to follow their service.</p>
+          ) : (
+            <div className="relative overflow-x-auto">
+              <table className={table.table}>
+                <thead>
+                  <tr>
+                    <th scope="col" className={table.th}>Engine</th>
+                    <th scope="col" className={table.thNum}>Hours</th>
+                    <th scope="col" className={table.thNum}>Since service</th>
+                    <th scope="col" className={table.th}>Service</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {vessel.engines.map((e) => {
+                    const es = engineService(e.hours, last, todayIso);
+                    return (
+                      <tr key={e.id} className="border-b border-border last:border-b-0">
+                        <td className={table.td}>
+                          <span className="block text-foreground">
+                            {e.position} · {[e.make, e.model].filter(Boolean).join(" ") || "—"}
+                          </span>
+                          <span className="block text-xs text-muted">{[e.serialNumber && `S/N ${e.serialNumber}`, e.year].filter(Boolean).join(" · ") || "No serial number"}</span>
+                        </td>
+                        <td className={table.tdNum}>
+                          {e.hours !== null ? `${e.hours} h` : <span className="text-subtle">—</span>}
+                          <span className="block text-xs font-normal text-muted">{e.hoursAt ? `read ${dayFormat.format(e.hoursAt)}` : "date unknown"}</span>
+                        </td>
+                        <td className={table.tdNum}>
+                          {es.hoursSince !== null ? (
+                            <span className={es.hoursSince >= SERVICE_HOURS ? "font-medium text-danger" : ""}>{es.hoursSince} h</span>
+                          ) : (
+                            <span className="text-subtle">—</span>
+                          )}
+                        </td>
+                        <td className={`${table.td} whitespace-nowrap`}>
+                          {es.state === "unknown" ? (
+                            <span className="text-[12.5px] text-subtle">No service here yet</span>
+                          ) : (
+                            <>
+                              <Badge tone={STATE[es.state].tone}>{es.state === "ok" ? "OK" : es.state === "soon" ? "Soon" : "Due"}</Badge>
+                              <span className="block text-xs text-muted">{serviceSummary(es)}</span>
+                            </>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p className="border-t border-border px-4 py-2.5 text-xs text-muted">
+            Service falls due at {SERVICE_HOURS} hours or 12 months after the last finished job card, whichever comes first (Yamaha and Mercury guidance). Hours since service compare each engine with the hours noted on that job card.
+          </p>
+        </Card>
+
+        <Card title="Service history" icon={Hammer} count={events.length} flush>
           {events.length === 0 ? (
             <EmptyState icon={Hammer} title="No history yet" description="Job cards, offers, invoices and warranties for this boat appear here." />
           ) : (
@@ -152,28 +261,28 @@ async function VesselDetail({ params, searchParams }: { params: Promise<{ compan
               {events.map((e) => {
                 const Icon = ICON[e.kind];
                 return (
-                  <li key={`${e.kind}-${e.label}`} className="flex gap-3 px-4 py-3 hover:bg-surface-2/60">
-                    <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand">
-                      <Icon className="size-4" aria-hidden />
+                  <li key={`${e.kind}-${e.label}`} className="flex gap-3 px-4 py-3 hover:bg-surface-2">
+                    <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-surface-2 text-muted">
+                      <Icon className="size-3.5" aria-hidden />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="flex flex-wrap items-center gap-2 text-sm">
-                        <Link href={e.href} className="font-mono text-xs font-medium text-brand hover:underline">
+                      <p className="flex flex-wrap items-center gap-2 text-[13px]">
+                        <Link href={e.href} className="font-medium text-foreground hover:underline">
                           {e.label}
                         </Link>
                         <span className="text-xs text-muted">{dayFormat.format(e.date)}</span>
                         {e.badge && <Badge tone={e.badge.tone}>{e.badge.text}</Badge>}
                       </p>
-                      <p className="mt-0.5 truncate text-sm text-navy">{e.detail}</p>
+                      <p className="mt-0.5 truncate text-[13px] text-muted">{e.detail}</p>
                     </div>
-                    {e.amount !== undefined && <span className="tabular shrink-0 text-sm font-medium text-navy">{formatMoney(e.amount)}</span>}
+                    {e.amount !== undefined && <span className="sounding shrink-0 text-[13px] font-medium text-foreground">{formatMoney(e.amount)}</span>}
                   </li>
                 );
               })}
             </ol>
           )}
-        </section>
-      </div>
+        </Card>
+      </RecordLayout>
 
       {search.edit && (
         <Modal title={`Edit ${vessel.name}`} closeHref={base} size="xl">

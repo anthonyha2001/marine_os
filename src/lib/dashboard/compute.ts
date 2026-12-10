@@ -111,25 +111,6 @@ export function workshopFloor<T extends JobLike>(jobs: T[], today: string) {
 
 // ---------------------------------------------------------------- service reminders
 
-/**
- * Boats whose last job card was opened `months` or more ago: worth a call to book the yearly
- * service. Boats never serviced here are left out (nothing to base the date on).
- */
-export function serviceDue<V extends { id: string; active?: boolean }>(vessels: V[], jobs: { vessel: { id: string } | null; openedAt: Date; status: string }[], today: string, months = 11) {
-  const last = new Map<string, string>();
-  for (const j of jobs) {
-    if (!j.vessel || j.status === "CANCELLED") continue;
-    const d = iso(j.openedAt);
-    if ((last.get(j.vessel.id) ?? "") < d) last.set(j.vessel.id, d);
-  }
-  const [y, m, d] = today.split("-").map(Number);
-  const cutoff = iso(new Date(Date.UTC(y, m - 1 - months, d)));
-  return vessels
-    .filter((v) => v.active !== false && last.has(v.id) && last.get(v.id)! <= cutoff)
-    .map((v) => ({ vessel: v, lastService: last.get(v.id)!, months: Math.floor(daysBetween(last.get(v.id)!, today) / 30.44) }))
-    .sort((a, b) => a.lastService.localeCompare(b.lastService));
-}
-
 // ---------------------------------------------------------------- offers
 
 /** Share of offers decided in the last `days` (by offer date) that were accepted. */
@@ -173,3 +154,82 @@ export function reminderStage(daysLate: number): ReminderStage {
   if (daysLate < 30) return "second";
   return "final";
 }
+
+// ---------------------------------------------------------------- engine service
+
+/**
+ * Service interval for marine engines: 100 running hours or 12 months since the last service,
+ * whichever comes first (Yamaha and Mercury owner guidance). The next interval counts from the
+ * date and hours of the last service (YachtWave). "Soon" = within 30 days or 10 hours.
+ */
+export const SERVICE_HOURS = 100;
+export const SERVICE_MONTHS = 12;
+export type ServiceState = "unknown" | "ok" | "soon" | "due";
+
+export type EngineService = {
+  state: ServiceState;
+  /** Last completed job card on the boat: its date and the engine hours written on it. */
+  last: { date: string; hours: number | null; jobId?: string; number?: string } | null;
+  nextDate: string | null;
+  daysLeft: number | null;
+  hoursSince: number | null;
+  /** What makes it due or soon: the calendar, the hours, or both. */
+  by: ("date" | "hours")[];
+};
+
+export function engineService(hours: number | null, last: EngineService["last"], today: string): EngineService {
+  if (!last) return { state: "unknown", last: null, nextDate: null, daysLeft: null, hoursSince: null, by: [] };
+  const [y, m, d] = last.date.split("-").map(Number);
+  const nextDate = iso(new Date(Date.UTC(y, m - 1 + SERVICE_MONTHS, d)));
+  const daysLeft = daysBetween(today, nextDate);
+  const hoursSince = hours !== null && last.hours !== null && hours >= last.hours ? hours - last.hours : null;
+  const by: ("date" | "hours")[] = [];
+  let state: ServiceState = "ok";
+  if (daysLeft <= 0 || (hoursSince !== null && hoursSince >= SERVICE_HOURS)) {
+    state = "due";
+    if (daysLeft <= 0) by.push("date");
+    if (hoursSince !== null && hoursSince >= SERVICE_HOURS) by.push("hours");
+  } else if (daysLeft <= 30 || (hoursSince !== null && hoursSince >= SERVICE_HOURS - 10)) {
+    state = "soon";
+    if (daysLeft <= 30) by.push("date");
+    if (hoursSince !== null && hoursSince >= SERVICE_HOURS - 10) by.push("hours");
+  }
+  return { state, last, nextDate, daysLeft, hoursSince, by };
+}
+
+/** The last completed (DONE) job card per boat: when, and the engine hours noted on it. */
+export function lastServices(jobs: { id: string; number: string; vessel: { id: string } | null; status: string; openedAt: Date; completedAt: Date | null; engineHours: number | null }[]) {
+  const map = new Map<string, NonNullable<EngineService["last"]>>();
+  for (const j of jobs) {
+    if (!j.vessel || j.status !== "DONE") continue;
+    const date = iso(j.completedAt ?? j.openedAt);
+    const prev = map.get(j.vessel.id);
+    if (!prev || prev.date < date) map.set(j.vessel.id, { date, hours: j.engineHours, jobId: j.id, number: j.number });
+  }
+  return map;
+}
+
+const RANK: Record<ServiceState, number> = { due: 3, soon: 2, ok: 1, unknown: 0 };
+/** A boat's state is its worst engine (a boat without engines uses the calendar alone). */
+export function vesselService(engines: { hours: number | null }[], last: EngineService["last"], today: string) {
+  const list = (engines.length ? engines : [{ hours: null }]).map((e) => engineService(e.hours, last, today));
+  return list.reduce((worst, e) => (RANK[e.state] > RANK[worst.state] ? e : worst), list[0]);
+}
+
+/**
+ * Active boats whose service is due or coming up (100 hours or 12 months, see engineService),
+ * due first, then the soonest. Boats never serviced here are left out (nothing to count from).
+ */
+export function servicesDue<V extends { id: string; active?: boolean; engines: { hours: number | null }[] }>(
+  vessels: V[],
+  jobs: Parameters<typeof lastServices>[0],
+  today: string,
+) {
+  const last = lastServices(jobs);
+  return vessels
+    .filter((v) => v.active !== false && last.has(v.id))
+    .map((v) => ({ vessel: v, service: vesselService(v.engines, last.get(v.id)!, today) }))
+    .filter((s) => s.service.state === "due" || s.service.state === "soon")
+    .sort((x, y) => (x.service.state === y.service.state ? (x.service.daysLeft ?? 0) - (y.service.daysLeft ?? 0) : x.service.state === "due" ? -1 : 1));
+}
+

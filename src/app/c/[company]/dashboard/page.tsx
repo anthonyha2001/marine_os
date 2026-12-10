@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { serviceMessage, serviceSummary, whatsappLink } from "@/lib/service-message";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -45,13 +46,6 @@ function change(c: number | null) {
   return `${c >= 0 ? "▲" : "▼"} ${Math.abs(c)}%`;
 }
 
-/** Lebanese numbers as WhatsApp wants them: digits only, country code first. */
-function whatsapp(phone: string | null, text: string) {
-  if (!phone) return null;
-  const digits = phone.replace(/[^\d]/g, "").replace(/^0+/, "");
-  if (digits.length < 7) return null;
-  return `https://wa.me/${digits.startsWith("961") || digits.length > 10 ? digits : `961${digits}`}?text=${encodeURIComponent(text)}`;
-}
 
 /** One sentence under the greeting: the day in a line, only the parts that apply. */
 function daySummary(d: TodayData) {
@@ -302,18 +296,18 @@ async function Today({ params }: { params: Promise<{ company: string }> }) {
           {may.workshop && (
             <Card title="Due for service" icon={MessageCircle} count={d.serviceDueTotal || undefined} flush>
               {d.serviceDue.length === 0 ? (
-                <p className="px-4 py-4 text-[13px] text-muted">No boat is past its yearly service. Boats show here 11 months after their last job card.</p>
+                <p className="px-4 py-4 text-[13px] text-muted">No boat is due for service. Boats show here at 100 engine hours or 12 months after their last job card, from 30 days or 10 hours before.</p>
               ) : (
                 <ul className="py-1">
                   {d.serviceDue.map((s) => {
                     const owner = s.vessel.customer?.name ?? "the owner";
-                    const wa = whatsapp(s.phone, `Hello ${owner}, it has been ${s.months} months since ${s.vessel.name}'s last service with ${COMPANIES[slug].name}. Shall we book the next one?`);
+                    const wa = whatsappLink(s.phone, serviceMessage(s.vessel.customer?.name ?? null, s.vessel.name, s.service, COMPANIES[slug].name));
                     return (
                       <li key={s.vessel.id} className="flex items-center gap-3 px-4 py-2">
                         <Link href={`${c}/vessels/${s.vessel.id}`} className="min-w-0 flex-1 hover:underline">
                           <span className="block truncate text-[13px] font-medium text-foreground">{s.vessel.name}</span>
                           <span className="block truncate text-xs text-muted">
-                            {owner} · last service {s.months} months ago
+                            {owner} · {serviceSummary(s.service)}
                           </span>
                         </Link>
                         {wa && (

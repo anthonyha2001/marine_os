@@ -36,6 +36,8 @@ async function loadVessels() {
       serialNumber: e.serialNumber,
       year: e.year,
       hours: e.hours,
+      hoursAt: e.hoursAt,
+      hoursBy: e.hoursBy,
       notes: e.notes,
     })),
   }));

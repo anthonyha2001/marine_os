@@ -1,7 +1,7 @@
 // Unit tests for the dashboard figures. Run: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addDays, ageing, cashOutlook, daysBetween, daysToGetPaid, groupAgenda, monthToDate, serviceDue, winRate, workshopFloor } from "./compute";
+import { addDays, ageing, cashOutlook, daysBetween, daysToGetPaid, groupAgenda, monthToDate, winRate, workshopFloor } from "./compute";
 
 const D = (s: string) => new Date(`${s}T00:00:00Z`);
 const today = "2026-12-10";
@@ -105,21 +105,6 @@ test("workshopFloor: longest-open first, late flag, cycle time from jobs done in
   assert.equal(f.cycleDays, 7); // (4 + 10) / 2
 });
 
-test("serviceDue: boats whose last job is 11+ months old, oldest first; never-serviced boats left out", () => {
-  const vessels = [{ id: "v1" }, { id: "v2" }, { id: "v3" }, { id: "v4", active: false }];
-  const jobs = [
-    { vessel: { id: "v1" }, openedAt: D("2025-11-01"), status: "DONE" },
-    { vessel: { id: "v1" }, openedAt: D("2025-12-01"), status: "DONE" }, // last for v1: 12 months ago
-    { vessel: { id: "v2" }, openedAt: D("2026-06-01"), status: "DONE" }, // recent
-    { vessel: { id: "v4" }, openedAt: D("2024-01-01"), status: "DONE" }, // inactive boat
-  ];
-  const due = serviceDue(vessels, jobs, today);
-  assert.deepEqual(
-    due.map((d) => [d.vessel.id, d.lastService]),
-    [["v1", "2025-12-01"]],
-  );
-});
-
 test("winRate: accepted share of offers decided in the last 90 days", () => {
   const offers = [
     { status: "ACCEPTED", offerDate: D("2026-11-01") },
@@ -164,3 +149,49 @@ test("reminder stage: courtesy before due, then first, second (14 days) and fina
   assert.equal(reminderStage(30), "final");
   assert.equal(reminderStage(61), "final");
 });
+
+test("engine service: 100 hours or 12 months, whichever first", async () => {
+  const { engineService, vesselService, lastServices } = await import("./compute");
+  const last = { date: "2026-01-15", hours: 1000 };
+  assert.equal(engineService(1050, last, "2026-06-01").state, "ok");
+  assert.deepEqual(engineService(1095, last, "2026-06-01").by, ["hours"]); // 95 h: soon by hours
+  assert.equal(engineService(1095, last, "2026-06-01").state, "soon");
+  assert.deepEqual(engineService(1100, last, "2026-06-01").by, ["hours"]); // 100 h: due
+  assert.equal(engineService(1020, last, "2026-12-20").state, "soon"); // 26 days before the year
+  const year = engineService(1020, last, "2027-01-15");
+  assert.equal(year.state, "due");
+  assert.deepEqual(year.by, ["date"]);
+  assert.equal(year.nextDate, "2027-01-15");
+  assert.equal(engineService(null, { date: "2026-03-01", hours: null }, "2026-06-01").hoursSince, null); // no hours: calendar only
+  assert.equal(engineService(900, last, "2026-06-01").hoursSince, null); // hour meter replaced (lower): ignored
+  assert.equal(engineService(1200, null, "2026-06-01").state, "unknown");
+  // A boat takes its worst engine.
+  assert.equal(vesselService([{ hours: 1010 }, { hours: 1120 }], last, "2026-06-01").state, "due");
+  assert.equal(vesselService([], { date: "2025-01-01", hours: null }, "2026-06-01").state, "due");
+  // Last DONE job card per boat.
+  const D = (s: string) => new Date(`${s}T00:00:00Z`);
+  const m = lastServices([
+    { id: "a", number: "JC-1", vessel: { id: "v" }, status: "DONE", openedAt: D("2026-01-01"), completedAt: D("2026-01-05"), engineHours: 900 },
+    { id: "b", number: "JC-2", vessel: { id: "v" }, status: "OPEN", openedAt: D("2026-05-01"), completedAt: null, engineHours: 980 },
+    { id: "c", number: "JC-3", vessel: { id: "v" }, status: "DONE", openedAt: D("2026-03-01"), completedAt: null, engineHours: 950 },
+  ]);
+  assert.deepEqual(m.get("v"), { date: "2026-03-01", hours: 950, jobId: "c", number: "JC-3" });
+});
+
+test("servicesDue: due boats first, then soon; inactive and never-serviced boats left out", async () => {
+  const { servicesDue } = await import("./compute");
+  const D = (s: string) => new Date(`${s}T00:00:00Z`);
+  const vessels = [
+    { id: "late", engines: [{ hours: 500 }] },
+    { id: "hours", engines: [{ hours: 1150 }] },
+    { id: "soon", engines: [{ hours: 10 }] },
+    { id: "fine", engines: [{ hours: 10 }] },
+    { id: "old", active: false, engines: [] },
+    { id: "never", engines: [] },
+  ];
+  const job = (id: string, v: string, done: string, h: number | null) => ({ id, number: id, vessel: { id: v }, status: "DONE", openedAt: D(done), completedAt: D(done), engineHours: h });
+  const jobs = [job("1", "late", "2025-10-01", 480), job("2", "hours", "2026-09-01", 1040), job("3", "soon", "2025-12-25", 5), job("4", "fine", "2026-08-01", 5), job("5", "old", "2024-01-01", null)];
+  const r = servicesDue(vessels, jobs, "2026-12-10");
+  assert.deepEqual(r.map((s) => [s.vessel.id, s.service.state]), [["late", "due"], ["hours", "due"], ["soon", "soon"]]);
+});
+
