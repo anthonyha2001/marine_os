@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { CalendarClock, Coins, LockKeyhole, ReceiptText } from "lucide-react";
 import { requireModule } from "@/lib/auth";
 import { expectedCash, getPosRules, getRate, listSales, openShiftFor, posCatalogue } from "@/lib/data/pos";
-import { listCustomers } from "@/lib/data/sales";
+import { getCompanyProfile, listCustomers } from "@/lib/data/sales";
 import { formatMoney, round2 } from "@/lib/money";
 import { canSetRate, formatRate, hasPos, rulesFor, topSellers } from "@/lib/pos";
 import { businessToday } from "@/lib/dates";
@@ -90,7 +90,7 @@ async function PosContent({ params, searchParams }: { params: Promise<{ company:
     );
   }
 
-  const [products, customers, sales, allRules] = await Promise.all([posCatalogue(slug), listCustomers(), listSales(slug), getPosRules(slug)]);
+  const [products, customers, sales, allRules, profile] = await Promise.all([posCatalogue(slug), listCustomers(), listSales(slug), getPosRules(slug), getCompanyProfile(slug)]);
   const rules = rulesFor(allRules, user.role);
   const shiftSales = sales.filter((s) => s.shiftId === shift.id);
   const takings = round2(shiftSales.reduce((s, x) => s + x.totalTTC, 0));
@@ -140,6 +140,10 @@ async function PosContent({ params, searchParams }: { params: Promise<{ company:
           quick={topSellers(sales, addDays(businessToday(), -90))}
           rate={rate.lbpPerUsd}
           rules={rules}
+          userId={user.id}
+          userName={user.name}
+          shiftId={shift.id}
+          shop={{ name: profile.legalName || profile.name, address: profile.address, phone: profile.phone, taxNumber: profile.taxNumber, note: allRules.receiptNote }}
         />
       </div>
 

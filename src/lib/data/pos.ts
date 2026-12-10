@@ -108,6 +108,8 @@ async function loadSales(companyId: string) {
     changeUsd: Number(s.changeUsd),
     changeLbp: Number(s.changeLbp),
     status: s.status as "COMPLETED" | "PARTLY_REFUNDED" | "REFUNDED",
+    offlineNumber: s.offlineNumber,
+    offlineAt: s.offlineAt,
     lines: s.lines.map((l) => ({
       id: l.id,
       productId: l.productId,
@@ -139,6 +141,29 @@ async function loadSales(companyId: string) {
 
 export async function listSales(slug: CompanySlug) {
   return loadSales(await companyIdFor(slug));
+}
+
+/** Offline sales a manager should look at (price changed, stock went below zero…), not yet marked checked. */
+async function loadOfflineChecks(companyId: string) {
+  "use cache";
+  cacheTag(DATA_TAG, posTag(companyId));
+  cacheLife("hours");
+  const rows = await prisma.auditLog.findMany({
+    where: { companyId, entity: "PosSale", action: { in: ["CHECK", "CHECKED"] } },
+    select: { action: true, entityId: true, details: true, createdAt: true },
+    orderBy: { createdAt: "asc" },
+  });
+  const open = new Map<string, string>();
+  for (const r of rows) {
+    if (!r.entityId) continue;
+    if (r.action === "CHECK") open.set(r.entityId, r.details ?? "");
+    else open.delete(r.entityId);
+  }
+  return Object.fromEntries(open) as Record<string, string>;
+}
+
+export async function offlineChecks(slug: CompanySlug) {
+  return loadOfflineChecks(await companyIdFor(slug));
 }
 
 export async function getSale(slug: CompanySlug, id: string) {

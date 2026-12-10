@@ -58,6 +58,12 @@ async function SaleDetail({ params, searchParams }: { params: Promise<{ company:
           Refund recorded. The goods are back in stock.
         </p>
       )}
+      {sale.offlineNumber && sale.offlineAt && (
+        <p className="mt-4 rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm text-muted">
+          Made offline as <span className="font-mono font-medium text-navy">{sale.offlineNumber}</span> (the number on the customer&apos;s receipt) on{" "}
+          {new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Beirut" }).format(sale.offlineAt)}, sent to the system later.
+        </p>
+      )}
       {sale.status !== "COMPLETED" && (
         <div className="mt-3">
           <Badge tone={sale.status === "REFUNDED" ? "red" : "amber"}>{SALE_STATUS[sale.status]}</Badge>

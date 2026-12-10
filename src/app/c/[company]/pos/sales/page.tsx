@@ -4,16 +4,18 @@ import { notFound } from "next/navigation";
 import { Printer, ReceiptText, ScanBarcode } from "lucide-react";
 import { requireModule } from "@/lib/auth";
 import { businessToday, dayFormat, parseDay, parseDayEnd } from "@/lib/dates";
-import { listSales, salesSummary } from "@/lib/data/pos";
+import { listSales, offlineChecks, salesSummary } from "@/lib/data/pos";
+import { markOfflineChecked } from "@/lib/actions/pos";
+import { withParams } from "@/lib/url";
 import { formatMoney } from "@/lib/money";
-import { SALE_STATUS, formatLbp, hasPos } from "@/lib/pos";
+import { SALE_STATUS, canManagePos, formatLbp, hasPos } from "@/lib/pos";
 import { COMPANIES } from "@/lib/permissions";
 import { Badge, ButtonLink, EmptyState, PageHeader, SearchBar } from "@/components/ui";
-import { Card, IndexFrame, MetricStrip, table } from "@/components/kit";
+import { Card, IndexFrame, MetricStrip, ViewTab, table } from "@/components/kit";
 import { OpenRow } from "@/components/open-row";
 import { PeriodFilter } from "../../finance/finance-ui";
 
-type Search = { q?: string; from?: string; to?: string; cashier?: string };
+type Search = { q?: string; from?: string; to?: string; cashier?: string; v?: string };
 const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Beirut" });
 
 async function SalesContent({ params, searchParams }: { params: Promise<{ company: string }>; searchParams: Promise<Search> }) {
@@ -33,8 +35,13 @@ async function SalesContent({ params, searchParams }: { params: Promise<{ compan
   const sales = mine.filter((s) => inPeriod(s.saleDate));
   const refunds = mine.flatMap((s) => s.refunds.filter((r) => inPeriod(r.date)).map((r) => ({ ...r, sale: s })));
   const sum = salesSummary(sales, refunds);
+  // Sales made offline (D-066), and those a manager should look at: price changed since, stock below zero.
+  const checks = canManagePos(user.role) ? await offlineChecks(slug) : {};
+  const toCheck = mine.filter((s) => checks[s.id]);
+  const view = search.v === "offline" ? "offline" : search.v === "check" && canManagePos(user.role) ? "check" : "all";
+  const inView = view === "check" ? toCheck : view === "offline" ? sales.filter((s) => s.offlineNumber) : sales;
   const needle = (search.q ?? "").trim().toLowerCase();
-  const shown = sales.filter((s) => !needle || s.number.toLowerCase().includes(needle) || s.customerName.toLowerCase().includes(needle) || s.lines.some((l) => l.name.toLowerCase().includes(needle) || l.code.includes(needle)));
+  const shown = inView.filter((s) => !needle || s.number.toLowerCase().includes(needle) || !!s.offlineNumber?.toLowerCase().includes(needle) || s.customerName.toLowerCase().includes(needle) || s.lines.some((l) => l.name.toLowerCase().includes(needle) || l.code.includes(needle)));
   const period = fromStr === toStr ? dayFormat.format(from ?? new Date()) : `${dayFormat.format(from ?? new Date())} – ${dayFormat.format(to ?? new Date())}`;
 
   return (
@@ -46,7 +53,7 @@ async function SalesContent({ params, searchParams }: { params: Promise<{ compan
         action={<ButtonLink icon={ScanBarcode} href={`/c/${slug}/pos`}>Open the till</ButtonLink>}
       />
       <div className="mt-6">
-        <PeriodFilter action={base} from={fromStr} to={toStr} keep={{ q: search.q }} />
+        <PeriodFilter action={base} from={fromStr} to={toStr} keep={{ q: search.q, v: search.v }} />
       </div>
 
       <div className="mt-4">
@@ -63,15 +70,26 @@ async function SalesContent({ params, searchParams }: { params: Promise<{ compan
 
       <div className="mt-5 grid items-start gap-5 2xl:grid-cols-[minmax(0,1fr)_20rem]">
         <IndexFrame
+          views={
+            <>
+              <ViewTab href={withParams(base, { from: fromStr, to: toStr, q: search.q, v: null })} active={view === "all"} label="All" count={sales.length} />
+              <ViewTab href={withParams(base, { from: fromStr, to: toStr, q: search.q, v: "offline" })} active={view === "offline"} label="Made offline" count={sales.filter((s) => s.offlineNumber).length} />
+              {canManagePos(user.role) && <ViewTab href={withParams(base, { from: fromStr, to: toStr, q: search.q, v: "check" })} active={view === "check"} label="To check" count={toCheck.length} tone="amber" />}
+            </>
+          }
           toolbar={
             <div className="w-full sm:w-80">
-              <SearchBar action={base} defaultValue={search.q} placeholder="Sale number, customer or product" keep={{ from: fromStr, to: toStr }} />
+              <SearchBar action={base} defaultValue={search.q} placeholder="Sale number, customer or product" keep={{ from: fromStr, to: toStr, v: search.v }} />
             </div>
           }
         >
           <div className="relative overflow-x-auto">
             {shown.length === 0 ? (
-              <EmptyState icon={ReceiptText} title={needle ? "No sale matches" : "No sales in this period"} />
+              <EmptyState
+                icon={ReceiptText}
+                title={needle ? "No sale matches" : view === "check" ? "Nothing to check" : view === "offline" ? "No sale was made offline in this period" : "No sales in this period"}
+                description={view === "check" ? "Sales made offline are listed here when a price changed before they were sent or the stock went below zero." : undefined}
+              />
             ) : (
               <table className={`${table.table} min-w-[46rem]`}>
                 <thead>
@@ -92,6 +110,19 @@ async function SalesContent({ params, searchParams }: { params: Promise<{ compan
                         <Link href={`${base}/${s.id}`} className="font-mono text-xs font-medium text-brand hover:underline">
                           {s.number}
                         </Link>
+                        {s.offlineNumber && <span className="block text-xs text-muted">Offline {s.offlineNumber}</span>}
+                        {checks[s.id] && (
+                          <span className="mt-1 block max-w-xs text-xs text-amber-800">
+                            {checks[s.id]}
+                            {view === "check" && (
+                              <form action={markOfflineChecked.bind(null, slug, s.id)} className="mt-1">
+                                <button type="submit" className="font-medium text-brand underline">
+                                  Mark checked
+                                </button>
+                              </form>
+                            )}
+                          </span>
+                        )}
                         {s.status !== "COMPLETED" && (
                           <span className="ml-2">
                             <Badge tone={s.status === "REFUNDED" ? "red" : "amber"}>{SALE_STATUS[s.status]}</Badge>

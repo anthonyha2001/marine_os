@@ -158,6 +158,8 @@ const saleSchema = z.object({
   paidCard: z.number().min(0),
   changeCurrency: z.enum(["USD", "LBP"]),
   rate: z.number().positive(),
+  /** Made by the till for each sale: if the answer is lost and the till queues the sale, it isn't recorded twice. */
+  clientId: z.string().trim().min(8).max(80).optional(),
 });
 
 export type CompleteSaleResult = { error?: string; saleId?: string; number?: string; changeUsd?: number; changeLbp?: number };
@@ -167,6 +169,10 @@ export async function completeSale(companySlug: string, payload: unknown): Promi
   const parsed = saleSchema.safeParse(payload);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const data = parsed.data;
+  if (data.clientId) {
+    const already = await prisma.posSale.findUnique({ where: { companyId_offlineId: { companyId, offlineId: data.clientId } }, select: { id: true, number: true, changeUsd: true, changeLbp: true } });
+    if (already) return { saleId: already.id, number: already.number, changeUsd: Number(already.changeUsd), changeLbp: Number(already.changeLbp) };
+  }
   const rules = rulesFor(await getPosRules(slug), user.role);
   if (data.discountPct > rules.maxDiscountPct)
     return { error: rules.maxDiscountPct > 0 ? `A cashier can give at most ${rules.maxDiscountPct}% discount. Ask a manager.` : "Cashiers can't give discounts. Ask a manager." };
@@ -224,6 +230,7 @@ export async function completeSale(companySlug: string, payload: unknown): Promi
           shiftId: shift.id,
           cashierId: user.id,
           saleDate: date,
+          offlineId: data.clientId ?? null,
           customerId: customer?.id ?? null,
           customerName: name,
           customerAddress: customer?.address ?? null,
@@ -267,6 +274,155 @@ export async function completeSale(companySlug: string, payload: unknown): Promi
 
   refresh(companyId, { stock: true, ledger: true });
   return { saleId: sale.id, number: sale.number, changeUsd: pay.changeUsd, changeLbp: pay.changeLbp };
+}
+
+// ── Sales rung up while the till was offline (D-066) ──
+// The till keeps the sale on the device and sends it here when the connection is back.
+// The customer has already paid, so this records what happened rather than re-deciding it:
+// it keeps the prices and rate used at the till, sells beyond stock if it must, and lists
+// anything unusual for a manager instead of refusing. Sending twice records the sale once.
+
+const offlineSaleSchema = saleSchema.extend({
+  offlineId: z.string().trim().min(8).max(80),
+  offlineNumber: z.string().trim().min(3).max(40),
+  offlineAt: z.iso.datetime(),
+  shiftId: z.string().nullable().optional(),
+  lines: z
+    .array(z.object({ productId: z.string().min(1), quantity: z.number().int().positive().max(100000), unitPriceHT: z.number().min(0) }))
+    .min(1, "Scan at least one product"),
+});
+
+export type SyncOfflineResult = { error?: string; saleId?: string; number?: string };
+
+export async function syncOfflineSale(companySlug: string, payload: unknown): Promise<SyncOfflineResult> {
+  const { user, slug, companyId } = await requirePos(companySlug);
+  const parsed = offlineSaleSchema.safeParse(payload);
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const data = parsed.data;
+
+  const already = await prisma.posSale.findUnique({ where: { companyId_offlineId: { companyId, offlineId: data.offlineId } }, select: { id: true, number: true } });
+  if (already) return { saleId: already.id, number: already.number };
+
+  // The shift it was rung up in, if still open; otherwise this cashier's open shift.
+  const shift =
+    (data.shiftId ? await prisma.posShift.findFirst({ where: { id: data.shiftId, companyId, cashierId: user.id, status: "OPEN" }, select: { id: true } }) : null) ??
+    (await prisma.posShift.findFirst({ where: { companyId, cashierId: user.id, status: "OPEN" }, select: { id: true } }));
+  if (!shift) return { error: "Open a shift to send the sales made offline." };
+
+  const rules = rulesFor(await getPosRules(slug), user.role);
+  const [products, picked] = await Promise.all([
+    prisma.product.findMany({ where: { id: { in: data.lines.map((l) => l.productId) }, type: "PRODUCT" }, select: { id: true, code: true, name: true, priceHT: true, posPriceHT: true } }),
+    data.customerId ? prisma.customer.findUnique({ where: { id: data.customerId }, select: { id: true, name: true, address: true, taxNumber: true } }) : null,
+  ]);
+  const byId = new Map(products.map((p) => [p.id, p]));
+  if (data.lines.some((l) => !byId.has(l.productId))) return { error: "A product in this sale was deleted. A manager has to restore it before the sale can be sent." };
+  const costs = await averageCosts(companyId);
+
+  const notes: string[] = [];
+  const lines = data.lines.map((l, position) => {
+    const p = byId.get(l.productId)!;
+    const unitPriceHT = round2(l.unitPriceHT);
+    const now = Number(p.posPriceHT ?? p.priceHT);
+    if (Math.abs(now - unitPriceHT) > 0.005) notes.push(`${p.name}: sold at ${shelfPrice(unitPriceHT).toFixed(2)}, price now ${shelfPrice(now).toFixed(2)}`);
+    const lineTotalHT = round2(round2(shelfPrice(unitPriceHT) * l.quantity) / (1 + VAT_RATE));
+    return { position, productId: p.id, code: p.code, name: p.name, quantity: l.quantity, unitPriceHT, lineTotalHT, unitCost: costs.get(p.id) ?? 0 };
+  });
+  const totals = saleTotals(lines, data.discountPct);
+  const rate = data.rate;
+  const pay = settle({ totalTTC: totals.totalTTC, rate, paidUsd: data.paidUsd, paidLbp: data.paidLbp, paidCard: data.paidCard, changeCurrency: data.changeCurrency, cardOverpay: rules.cardOverpay });
+  if (!pay.ok) notes.push("The payment recorded at the till doesn't cover the total");
+  if (data.discountPct > rules.maxDiscountPct) notes.push(`Discount ${data.discountPct}% is above this cashier's limit`);
+
+  const customer = picked ?? (data.customerName?.trim() ? await customerNamed(data.customerName, { taxNumber: data.customerTaxNumber }) : null);
+  const name = customer?.name ?? "Walk-in customer";
+  const rungUp = new Date(data.offlineAt);
+  const date = new Date(`${businessToday(rungUp)}T00:00:00Z`);
+  let sale: { id: string; number: string };
+  try {
+    sale = await prisma.$transaction(async (tx) => {
+      const ids = [...new Set(lines.map((l) => l.productId))].sort();
+      await tx.$queryRaw`SELECT id FROM "Product" WHERE id IN (${Prisma.join(ids)}) ORDER BY id FOR UPDATE`;
+      const stock = await tx.stockMovement.groupBy({ by: ["productId"], where: { companyId, productId: { in: ids } }, _sum: { quantity: true } });
+      const onHand = new Map(stock.map((r) => [r.productId, Number(r._sum.quantity ?? 0)]));
+      for (const l of lines) {
+        const left = (onHand.get(l.productId) ?? 0) - l.quantity;
+        if (left < 0) notes.push(`${l.name}: stock went to ${left}`);
+      }
+      const number = await nextNumber(tx, companyId, "POS", date.getUTCFullYear(), 5);
+      const created = await tx.posSale.create({
+        select: { id: true },
+        data: {
+          companyId,
+          number,
+          shiftId: shift.id,
+          cashierId: user.id,
+          saleDate: date,
+          createdAt: rungUp,
+          offlineId: data.offlineId,
+          offlineNumber: data.offlineNumber,
+          offlineAt: rungUp,
+          customerId: customer?.id ?? null,
+          customerName: name,
+          customerAddress: customer?.address ?? null,
+          customerTaxNumber: customer?.taxNumber ?? (data.customerTaxNumber || null),
+          subtotalHT: totals.subtotalHT,
+          discountPct: data.discountPct,
+          discountHT: totals.discountHT,
+          totalHT: totals.totalHT,
+          vatAmount: totals.vatAmount,
+          totalTTC: totals.totalTTC,
+          rate,
+          paidUsd: pay.paidUsd,
+          paidLbp: pay.paidLbp,
+          paidCard: pay.paidCard,
+          changeUsd: pay.changeUsd,
+          changeLbp: pay.changeLbp,
+          lines: { create: lines },
+          stockMovements: { create: lines.map((l) => ({ companyId, productId: l.productId, quantity: -l.quantity, type: "POS_SALE" })) },
+        },
+      });
+      await postPosSale(tx, {
+        id: created.id,
+        companyId,
+        number,
+        date,
+        customerId: customer?.id ?? null,
+        customerName: name,
+        totalHT: totals.totalHT,
+        vatAmount: totals.vatAmount,
+        totalTTC: totals.totalTTC,
+        usdKept: round2(pay.paidUsd - pay.changeUsd),
+        lbpValue: lbpUsdValue(totals.totalTTC, pay.paidUsd, pay.changeUsd, pay.paidCard),
+        card: pay.paidCard,
+        createdById: user.id,
+      });
+      if (notes.length)
+        await tx.auditLog.create({
+          data: { companyId, userId: user.id, userName: user.name, action: "CHECK", entity: "PosSale", entityId: created.id, label: number, details: notes.join("; ") },
+        });
+      return { id: created.id, number };
+    }, TRANSACTION_OPTIONS);
+  } catch (e) {
+    // Sent twice at the same moment: the other request recorded it.
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+      const again = await prisma.posSale.findUnique({ where: { companyId_offlineId: { companyId, offlineId: data.offlineId } }, select: { id: true, number: true } });
+      if (again) return { saleId: again.id, number: again.number };
+    }
+    return { error: userErrorMessage(e) };
+  }
+
+  refresh(companyId, { stock: true, ledger: true });
+  return { saleId: sale.id, number: sale.number };
+}
+
+/** A manager has looked at an offline sale on the "to check" list. */
+export async function markOfflineChecked(companySlug: string, saleId: string): Promise<void> {
+  const { user, companyId } = await requirePos(companySlug);
+  if (!canManagePos(user.role)) return;
+  const sale = await prisma.posSale.findFirst({ where: { id: saleId, companyId }, select: { id: true, number: true } });
+  if (!sale) return;
+  await prisma.auditLog.create({ data: { companyId, userId: user.id, userName: user.name, action: "CHECKED", entity: "PosSale", entityId: sale.id, label: sale.number, details: "Offline sale checked" } });
+  refresh(companyId);
 }
 
 const customerSchema = z.object({

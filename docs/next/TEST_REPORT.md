@@ -133,3 +133,10 @@ Screenshots: `docs/next/shots/phase-7/`.
 
 - `npm test`: 38 pass (new `src/lib/finance.test.ts`: bucket edges at 30/31/90/91 days, ageing rows and totals, weekly forecast with overdue apart, reconciliation match of 1/2/3 lines, quarter presets across the year end). `tsc` and eslint clean.
 - Browser (Xpert Marine; shots in `docs/next/shots/phase-10`): ageing receivable $1,935.12 (Rami Saade $771.73 in 61–90), payable $3,827.99 all 31–60 (matches the purchases list); cash forecast starts at −$31,948.58, the same as Cash & bank (demo books have no opening capital), with everything past due shown apart; reconciliation: statement −$27,774.42 → suggested JV-2026-00002 + JV-2026-00004, "Tick them" balanced it (not saved); quick periods highlight the active one. The demo has no cheques, so the calendar showed its empty state.
+
+## Phase 7 stage B (2026-12-10)
+
+- `npm test`: 38 pass. `tsc` and eslint clean. Migration applied to the local database only.
+- Browser (Eliche Radice, manager; shots in `docs/next/shots/phase-7b`): browser set offline, 2 oil filters sold for cash → "Sale OFF-F6H-0001 kept on this till", 1 waiting; back online → sent as POS-2026-00001 with its journal entry, flagged "stock went to −2"; the same sale replayed from the device → no second sale; Mark checked cleared the list; a planted unsent sale of the shift disabled Close shift with the reason; production build: reload while offline → till starts, card sale OFF-ZDV-0001 kept, sent on reconnect; online sale still saved normally.
+- Found: on the dev server only, a page reloaded while offline shows but its scripts don't start (the dev server's live-reload); in the production build they do. Test offline reloads on a build.
+- Test sales, shift, rate, journal entries, log rows removed and counters put back.

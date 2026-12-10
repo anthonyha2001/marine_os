@@ -2,12 +2,14 @@
 
 import { useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import Link from "next/link";
-import { CheckCircle2, FileText, ImageOff, Minus, PauseCircle, Plus, Printer, ScanBarcode, Search, Trash2, UserRound, X } from "lucide-react";
+import { CheckCircle2, CloudUpload, FileText, ImageOff, Minus, PauseCircle, Plus, Printer, ScanBarcode, Search, Trash2, TriangleAlert, UserRound, WifiOff, X } from "lucide-react";
 import { completeSale, type CompleteSaleResult } from "@/lib/actions/pos";
 import type { PosProduct } from "@/lib/data/pos";
-import { formatMoney, round2, withVat } from "@/lib/money";
+import { VAT_RATE, formatMoney, round2, withVat } from "@/lib/money";
 import { ceilLbp, formatLbp, saleTotals, settle, type ChangeCurrency, type PosRules } from "@/lib/pos";
 import { useFeedback } from "@/components/feedback";
+import { receiptHeader, receiptPage, saleReceiptBody, type ReceiptShop } from "@/lib/receipt-html";
+import { OFFLINE_WARN_HOURS, isNetworkError, newOfflineId, nextOfflineNumber, queueSale, useOfflineSync, type QueuedSale } from "./offline-queue";
 import { Modal } from "@/components/modal";
 import { useFocusOnShow } from "@/components/use-focus-on-show";
 import { FormMessage, Kbd, cardClass, inputClass, labelClass, primaryButton, secondaryButton, secondaryButtonSm } from "@/components/ui";
@@ -93,6 +95,22 @@ function printInFrame(url: string) {
   setTimeout(() => frame.remove(), 60_000);
 }
 
+/** Print a receipt made on this device (a sale made offline). */
+function printHtml(html: string) {
+  const frame = document.createElement("iframe");
+  frame.style.position = "fixed";
+  frame.style.width = "0";
+  frame.style.height = "0";
+  frame.style.border = "0";
+  frame.srcdoc = html;
+  document.body.appendChild(frame);
+  setTimeout(() => frame.remove(), 60_000);
+}
+
+const offlineReceipt = (shop: ReceiptShop, sale: QueuedSale, print: boolean) =>
+  receiptPage(sale.offlineNumber, receiptHeader(shop) + saleReceiptBody({ ...sale.receipt, createdAt: new Date(sale.receipt.createdAt) }, shop.note), print);
+const queuedAt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
 export function PosTerminal({
   companySlug,
   products,
@@ -100,8 +118,18 @@ export function PosTerminal({
   quick = [],
   rate,
   rules,
+  userId,
+  userName,
+  shiftId,
+  shop,
 }: {
   companySlug: string;
+  /** The cashier and open shift: sales made offline are sent later in their name. */
+  userId: string;
+  userName: string;
+  shiftId: string;
+  /** Receipt heading, for receipts printed while offline. */
+  shop: ReceiptShop;
   products: PosProduct[];
   customers: Customer[];
   /** Product ids for the quick-add tiles (best sellers). */
@@ -125,7 +153,8 @@ export function PosTerminal({
   const [customerName, setCustomerName] = useState("");
   const [customerTax, setCustomerTax] = useState("");
   const [error, setError] = useState<string>();
-  const [done, setDone] = useState<CompleteSaleResult & { totalTTC: number }>();
+  const [done, setDone] = useState<CompleteSaleResult & { totalTTC: number; offline?: QueuedSale }>();
+  const [queueOpen, setQueueOpen] = useState(false);
   const [customerQuery, setCustomerQuery] = useState("");
   const [heldOpen, setHeldOpen] = useState(false);
   const heldRaw = useSyncExternalStore(subscribeHeld, () => readHeld(companySlug), () => "[]");
@@ -140,6 +169,12 @@ export function PosTerminal({
   const autoPrint = useSyncExternalStore(subscribeAutoPrint, readAutoPrint, () => true);
   const [pending, startTransition] = useTransition();
   const { toast } = useFeedback();
+  const { mine: waiting, others: othersWaiting } = useOfflineSync(companySlug, userId, (sale, number) =>
+    toast.success(`Offline sale ${sale.offlineNumber} sent: it is now ${number}.`),
+  );
+  const oldestWaiting = waiting.reduce<string | null>((o, s) => (!o || s.offlineAt < o ? s.offlineAt : o), null);
+  const [mountedAt] = useState(() => Date.now());
+  const waitingTooLong = !!oldestWaiting && mountedAt - new Date(oldestWaiting).getTime() > OFFLINE_WARN_HOURS * 3600_000;
   const scanRef = useFocusOnShow<HTMLInputElement>();
   const usdRef = useRef<HTMLInputElement>(null);
 
@@ -249,28 +284,77 @@ export function PosTerminal({
     }
     if (!canComplete) return;
     setError(undefined);
-    startTransition(async () => {
-      try {
-        const res = await completeSale(companySlug, {
-          lines: cart.map((c) => ({ productId: c.productId, quantity: c.quantity })),
+    const clientId = newOfflineId();
+    const sale = {
+      discountPct,
+      customerId: customerId || null,
+      customerName: customerId ? undefined : customerName,
+      customerTaxNumber: customerId ? undefined : customerTax,
+      paidUsd: pay.paidUsd,
+      paidLbp: pay.paidLbp,
+      paidCard: pay.paidCard,
+      changeCurrency,
+      rate,
+    };
+    // No connection: keep the sale on this till and send it later (D-066).
+    const keepOffline = () => {
+      const at = new Date().toISOString();
+      const offlineNumber = nextOfflineNumber(companySlug);
+      const picked = customers.find((c) => c.id === customerId);
+      const queued: QueuedSale = {
+        offlineId: clientId,
+        offlineNumber,
+        offlineAt: at,
+        userId,
+        userName,
+        shiftId,
+        totalTTC: totals.totalTTC,
+        payload: { ...sale, lines: cart.map((c) => ({ productId: c.productId, quantity: c.quantity, unitPriceHT: c.priceHT })) },
+        receipt: {
+          number: offlineNumber,
+          subNumber: "Made offline: the till number follows",
+          createdAt: at,
+          cashierName: userName,
+          customerName: picked?.name ?? (customerName.trim() || "Walk-in customer"),
+          customerTaxNumber: picked?.taxNumber ?? (customerTax.trim() || null),
+          lines: cart.map((c) => ({ name: c.name, quantity: c.quantity, unitPriceHT: c.priceHT, lineTotalHT: round2(round2(withVat(c.priceHT) * c.quantity) / (1 + VAT_RATE)) })),
+          ...totals,
           discountPct,
-          customerId: customerId || null,
-          customerName: customerId ? undefined : customerName,
-          customerTaxNumber: customerId ? undefined : customerTax,
+          rate,
           paidUsd: pay.paidUsd,
           paidLbp: pay.paidLbp,
           paidCard: pay.paidCard,
-          changeCurrency,
-          rate,
-        });
+          changeUsd: pay.changeUsd,
+          changeLbp: pay.changeLbp,
+        },
+      };
+      try {
+        queueSale(companySlug, queued);
+      } catch {
+        setError("The sale couldn't be kept on this till (its storage is full). Don't take the money: try again when the connection is back.");
+        return;
+      }
+      setDone({ number: offlineNumber, changeUsd: pay.changeUsd, changeLbp: pay.changeLbp, totalTTC: totals.totalTTC, offline: queued });
+      if (autoPrint) printHtml(offlineReceipt(shop, queued, true));
+    };
+    if (!navigator.onLine) {
+      keepOffline();
+      return;
+    }
+    startTransition(async () => {
+      try {
+        const res = await completeSale(companySlug, { ...sale, clientId, lines: cart.map((c) => ({ productId: c.productId, quantity: c.quantity })) });
         if (res.error || !res.saleId) {
           setError(res.error ?? "The sale couldn't be saved.");
           return;
         }
         setDone({ ...res, totalTTC: totals.totalTTC });
         if (autoPrint) printInFrame(`${base}/sales/${res.saleId}/receipt?print=1`);
-      } catch {
-        setError("The sale couldn't be saved. Check your connection and try again.");
+      } catch (e) {
+        // The connection dropped: the same id goes with the queued sale, so if the first try
+        // did reach the server, sending it again doesn't record it twice.
+        if (isNetworkError(e)) keepOffline();
+        else setError("The sale couldn't be saved. Try again.");
       }
     });
   };
@@ -288,11 +372,33 @@ export function PosTerminal({
         submit();
       }}
       data-save-shortcut
+      data-offline-ok
       data-dirty={cart.length > 0 && !done ? "true" : undefined}
       className="grid gap-5 xl:grid-cols-[1fr_26rem]"
     >
       {/* Left: scan + cart */}
       <section className="min-w-0 space-y-4">
+        {(waiting.length > 0 || othersWaiting.length > 0) && (
+          <div role="status" className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-3 py-2 text-sm ${waitingTooLong || waiting.some((w) => w.error) ? "border-amber-300 bg-amber-50 text-amber-900" : "border-blue-200 bg-blue-50 text-blue-900"}`}>
+            <CloudUpload className="size-4 shrink-0" aria-hidden />
+            <span>
+              {waiting.length > 0 && (
+                <>
+                  <span className="font-medium">
+                    {waiting.length} sale{waiting.length === 1 ? "" : "s"} made offline waiting to be sent
+                  </span>
+                  {waiting.some((w) => w.error) ? ": one could not be sent." : waitingTooLong ? `: the oldest is more than ${OFFLINE_WARN_HOURS} hours old. Reconnect this till.` : ". They go out by themselves when the connection is back."}
+                </>
+              )}
+              {othersWaiting.length > 0 && (
+                <> {othersWaiting.length} more from another cashier wait for them to sign in on this till.</>
+              )}
+            </span>
+            <button type="button" onClick={() => setQueueOpen(true)} className="font-medium underline">
+              See them
+            </button>
+          </div>
+        )}
         <div className="relative">
           <ScanBarcode className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-brand" aria-hidden />
           <input
@@ -646,7 +752,22 @@ export function PosTerminal({
 
           <FormMessage error={error} />
 
-          {done ? (
+          {done?.offline ? (
+            <div className="space-y-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-900" role="status">
+              <p className="flex items-center gap-2 font-semibold">
+                <WifiOff className="size-5" aria-hidden /> Sale {done.number} kept on this till
+              </p>
+              <p className="text-sm">No connection. The sale is saved here and gets its till number when it is sent.</p>
+              {(done.changeUsd ?? 0) > 0 && <p className="text-sm">Give back {formatMoney(done.changeUsd ?? 0)}</p>}
+              {(done.changeLbp ?? 0) > 0 && <p className="text-sm">Give back {formatLbp(done.changeLbp ?? 0)}</p>}
+              <button type="button" onClick={() => printHtml(offlineReceipt(shop, done.offline!, true))} className={secondaryButtonSm}>
+                <Printer className="size-3.5" aria-hidden /> Print receipt
+              </button>
+              <button type="submit" autoFocus className={`${primaryButton} w-full gap-2`}>
+                New sale <Kbd className="border-white/30 bg-white/10 text-white">Ctrl S</Kbd>
+              </button>
+            </div>
+          ) : done ? (
             <div className="space-y-3 rounded-lg border border-green-200 bg-green-50 p-4" role="status">
               <p className="flex items-center gap-2 font-semibold text-success">
                 <CheckCircle2 className="size-5" aria-hidden /> Sale {done.number} saved
@@ -691,6 +812,35 @@ export function PosTerminal({
           </label>
         </div>
       </aside>
+
+      {queueOpen && (
+        <Modal title="Sales made offline" onClose={() => setQueueOpen(false)} size="md">
+          <p className="text-sm text-muted">Kept on this till until they are sent. Each one gets its till number when it arrives.</p>
+          <ul className="mt-3 divide-y divide-border rounded-lg border border-border">
+            {[...waiting, ...othersWaiting].map((w) => (
+              <li key={w.offlineId} className="flex flex-wrap items-start justify-between gap-2 px-3 py-2 text-sm">
+                <div className="min-w-0">
+                  <p className="font-medium text-navy">{w.offlineNumber}</p>
+                  <p className="text-xs text-muted">
+                    {queuedAt.format(new Date(w.offlineAt))} · {w.userName} · {w.payload.lines.length} item{w.payload.lines.length === 1 ? "" : "s"}
+                  </p>
+                  {w.error && (
+                    <p className="mt-1 flex items-start gap-1 text-xs text-danger">
+                      <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden /> {w.error}
+                    </p>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="tabular font-medium">{formatMoney(w.totalTTC)}</span>
+                  <button type="button" onClick={() => printHtml(offlineReceipt(shop, w, true))} className={secondaryButtonSm} aria-label={`Print ${w.offlineNumber}`}>
+                    <Printer className="size-3.5" aria-hidden />
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Modal>
+      )}
 
       {detailId && (
         <ItemDetails

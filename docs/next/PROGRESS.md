@@ -108,3 +108,10 @@ References first (Shopify POS, Odoo, web.dev). Pages opened while online are **k
 - Bank reconciliation: suggests the 1–3 unticked lines that explain the difference.
 - Quick periods (month, quarter, last quarter, year) on all finance reports, for the quarterly VAT return.
 - Still to do in this area: receipts, vouchers, journal and chart of accounts lists on the kit (they work as before).
+
+## Phase 7, stage B: selling offline at the till (done 2026-12-10)
+
+- No connection: the till keeps selling. Each sale is kept on that computer with a temporary number (OFF-<till>-0001), the receipt prints from the till itself, and a strip shows how many sales wait to be sent.
+- Connection back: waiting sales go out by themselves (at once, then every 30 s), get their POS number and are posted exactly like other counter sales. Sending twice records once.
+- Close shift is blocked on that till until its offline sales of the shift are sent; the strip turns amber after 24 hours.
+- Counter sales: new views "Made offline" and, for managers, "To check" (price changed, stock below zero) with "Mark checked". The sale page and the receipt show the offline number.

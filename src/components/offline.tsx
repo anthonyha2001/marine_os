@@ -56,6 +56,8 @@ export function OfflineStatus({ companySlug }: { companySlug: string }) {
   useEffect(() => {
     const onSubmit = (e: Event) => {
       if (navigator.onLine) return;
+      // The till keeps its sales on the device while offline (stage B).
+      if (e.target instanceof HTMLElement && e.target.closest("[data-offline-ok]")) return;
       e.preventDefault();
       e.stopPropagation();
       toast.error("You're offline. Nothing was sent: try again when the connection is back.");
@@ -85,6 +87,7 @@ export function OfflineStatus({ companySlug }: { companySlug: string }) {
   }, [online, companySlug]);
 
   if (online && !savedAt) return null;
+  const atTill = /\/pos$/.test(pathname);
   const when = savedAt ? clock.format(new Date(savedAt)) : clock.format(loadedAt);
   return (
     <div role="status" className={`sticky top-12 z-20 flex items-center gap-2 border-b px-4 py-1.5 text-[12.5px] ${online ? "border-blue-200 bg-blue-50 text-blue-900" : "border-amber-200 bg-amber-50 text-amber-900"}`}>
@@ -98,14 +101,17 @@ export function OfflineStatus({ companySlug }: { companySlug: string }) {
         </span>
       ) : (
         <span>
-          <span className="font-medium">Offline.</span> {savedAt ? `Showing the copy saved on this device at ${when}.` : `Showing this page as it was at ${when}.`} Changes can&apos;t be sent until the connection is back.
+          <span className="font-medium">Offline.</span> {atTill
+            ? "Keep selling: sales are kept on this till and sent when the connection is back."
+            : <>{savedAt ? `Showing the copy saved on this device at ${when}.` : `Showing this page as it was at ${when}.`} Changes can&apos;t be sent until the connection is back.</>}
         </span>
       )}
     </div>
   );
 }
 
-/** On the sign-in page: remove pages and till data kept on this device (sign-out or session ended). */
+/** On the sign-in page: remove pages and till data kept on this device (sign-out or session ended).
+ *  Sales made offline (pos:queue:*) stay: they are money already taken and go out at the next sign-in. */
 export function ClearOfflineData() {
   useEffect(() => {
     navigator.serviceWorker?.controller?.postMessage("clear-offline-data");

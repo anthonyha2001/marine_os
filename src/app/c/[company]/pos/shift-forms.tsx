@@ -6,6 +6,7 @@ import { formatMoney, round2 } from "@/lib/money";
 import { LBP_NOTES, USD_NOTES, countTotal, formatLbp, formatRate } from "@/lib/pos";
 import { useFocusOnShow } from "@/components/use-focus-on-show";
 import { FormMessage, Kbd, inputClass, labelClass, primaryButton } from "@/components/ui";
+import { useQueue } from "./offline-queue";
 
 const num = (v: string) => Number(v.replace(/,/g, "")) || 0;
 
@@ -81,6 +82,8 @@ export function CloseShiftForm({
   const total = round2(diffUsd + diffLbp / rate);
   const counted = usd !== "" && lbp !== "";
   const [byNote, setByNote] = useState(false);
+  // Sales made offline in this shift and not sent yet aren't in the drawer total: close after they are sent.
+  const unsent = useQueue(companySlug).filter((q) => q.shiftId === shiftId).length;
 
   return (
     <form action={formAction} data-save-shortcut className="space-y-4">
@@ -131,7 +134,12 @@ export function CloseShiftForm({
         <textarea name="notes" rows={2} maxLength={1000} className={inputClass} />
       </label>
       <FormMessage error={state.error} />
-      <button type="submit" disabled={pending || !counted} className={`${primaryButton} w-full gap-2`}>
+      {unsent > 0 && (
+        <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          {unsent} sale{unsent === 1 ? "" : "s"} made offline in this shift {unsent === 1 ? "hasn't" : "haven't"} been sent yet, so the drawer total above is missing {unsent === 1 ? "it" : "them"}. Connect this till and wait until {unsent === 1 ? "it is" : "they are"} sent, then close the shift.
+        </p>
+      )}
+      <button type="submit" disabled={pending || !counted || unsent > 0} className={`${primaryButton} w-full gap-2`}>
         {pending ? "Closing…" : "Close the shift"}
         <Kbd className="border-white/30 bg-white/10 text-white">Ctrl S</Kbd>
       </button>

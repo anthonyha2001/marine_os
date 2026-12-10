@@ -91,7 +91,7 @@ A task is done only when it works, meets the design system, has its states (load
 5. ✔ Saved pages, held sales and save times deleted when the sign-in page is reached (sign-out or session ended).
 6. ✔ Stage B design written for review: `docs/next/OFFLINE_TILL_DESIGN.md`.
 
-**Waiting for the owner:** the decisions in OFFLINE_TILL_DESIGN.md (receipt number, cards, prices, stock, shift close, limits) and the schema change before stage B. Stage C (drafts offline) after B.
+Stage B approved and built 2026-12-10 (D-066). Stage C (drafts offline) still to do, on command.
 **Still not done:** table density and column choice, combobox, date and money fields (carried since phase 1).
 
 ## Phase 8: purchasing and suppliers (done 2026-12-10: reorder suggestions, purchase orders list, purchases and suppliers lists, supplier record with price history)

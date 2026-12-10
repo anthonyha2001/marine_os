@@ -848,12 +848,18 @@ model PosSale {
   changeUsd         Decimal   @default(0) @db.Decimal(12, 2)
   changeLbp         Decimal   @default(0) @db.Decimal(16, 0)
   status            String    @default("COMPLETED") // COMPLETED | PARTLY_REFUNDED | REFUNDED
+  // Sales rung up while the till was offline (D-066): the device id that makes sending
+  // safe to retry, the temporary receipt number the customer holds, and when it was rung up.
+  offlineId         String?
+  offlineNumber     String?
+  offlineAt         DateTime?
 
   lines          PosSaleLine[]
   refunds        PosRefund[]
   stockMovements StockMovement[]
 
   @@unique([companyId, number])
+  @@unique([companyId, offlineId])
   @@index([companyId, saleDate])
   @@index([shiftId])
 }

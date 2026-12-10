@@ -13,7 +13,7 @@ Every phase keeps the business logic intact: new features call the existing serv
 | 4 | Customers, vessels, statements, messages | Planned |
 | 5 | Workshop: appointments, job cards, warranties | Planned |
 | 6 | Point of sale | Planned |
-| 7 | **Offline mode** (owner request, 2026-12-10) | Planned |
+| 7 | **Offline mode** (owner request, 2026-12-10) | Stages A and B done; C (drafts offline) open |
 | 8 | Purchasing and suppliers | Planned |
 | 9 | Stock and services | Planned |
 | 10 | Money and accounting | Planned |

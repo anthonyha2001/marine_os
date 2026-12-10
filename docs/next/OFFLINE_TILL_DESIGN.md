@@ -1,6 +1,6 @@
 # Selling at the till without internet: design for review
 
-**Status:** proposal, waiting for the owner's decisions. Nothing here is built yet.
+**Status:** approved by the owner on 2026-12-10 (all 7 proposals and the three new fields) and built: see D-066 in DECISIONS.md.
 **Applies to:** the Eliche Radice till (the only company with a point of sale).
 
 ## What it would do
