@@ -1,5 +1,6 @@
 "use client";
 
+import { REMINDER_LABEL, reminderStage } from "@/lib/dashboard/compute";
 import { useState } from "react";
 import { BellRing, FileDown, FileSpreadsheet, Printer, Send, X } from "lucide-react";
 import { formatMoney, round2 } from "@/lib/money";
@@ -79,7 +80,7 @@ export function InvoiceBulkBar({ companySlug, invoices }: { companySlug: string;
         >
           <p className="mb-3 text-[13px] text-muted">
             {sending === "remind"
-              ? "Each customer gets a polite reminder with what is still due, how late it is and a private link to the invoice. Most late first."
+              ? "Each customer gets a reminder with what is still due and a private link to the invoice. The tone steps up with lateness: first reminder, second at 14 days, final notice at 30. Most late first."
               : "Each customer gets their own message with a private link to the invoice."}
           </p>
           <ul className="divide-y divide-border rounded-lg border border-border bg-surface">
@@ -89,7 +90,12 @@ export function InvoiceBulkBar({ companySlug, invoices }: { companySlug: string;
                   <span className="font-medium text-foreground">{i.number}</span>
                   <span className="ml-2 text-foreground">{i.customerName}</span>
                   <span className="sounding ml-2 text-muted">{formatMoney(sending === "remind" ? i.balance : i.totalTTC)}</span>
-                  {sending === "remind" && i.daysLate > 0 && <span className="ml-2 text-xs font-medium text-danger">{i.daysLate} days late</span>}
+                  {sending === "remind" && (
+                    <span className={`ml-2 text-xs font-medium ${i.daysLate > 0 ? "text-danger" : "text-muted"}`}>
+                      {REMINDER_LABEL[reminderStage(i.daysLate)]}
+                      {i.daysLate > 0 ? ` · ${i.daysLate} days late` : ""}
+                    </span>
+                  )}
                 </span>
                 <SendButton companySlug={companySlug} kind={sending === "remind" ? "reminder" : "invoice"} id={i.id} label={sending === "remind" ? "Remind" : "Send"} small />
               </li>

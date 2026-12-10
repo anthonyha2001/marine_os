@@ -8,6 +8,7 @@ import { requireModule } from "@/lib/auth";
 import { companyIdFor } from "@/lib/data/inventory";
 import { salesTags } from "@/lib/data/sales";
 import { COMPANIES } from "@/lib/permissions";
+import { reminderStage } from "@/lib/dashboard/compute";
 
 // Prepares a message with a private link to a document, for the "Send" button (WhatsApp or email).
 
@@ -70,12 +71,24 @@ export async function prepareSend(companySlug: string, kind: SendKind, id: strin
     const due = Math.max(0, Number(inv.totalTTC) - Number(paid._sum.amount ?? 0) - Number(credited._sum.totalTTC ?? 0));
     const late = Math.floor((Date.now() - inv.dueDate.getTime()) / 86_400_000);
     const url = `${base}/p/${await portalTokenFor(inv.customer.id)}/invoices/${inv.id}/pdf`;
-    const when = late > 0 ? `was due on ${day.format(inv.dueDate)} (${late} day${late === 1 ? "" : "s"} ago)` : `is due on ${day.format(inv.dueDate)}`;
+    const due_ = day.format(inv.dueDate);
+    const ago = `${late} day${late === 1 ? "" : "s"} ago`;
+    const amount = money.format(due);
+    const dear = `Dear ${inv.customer.contactName ?? inv.customerName},\n\n`;
+    const link = `You can see the invoice here:\n${url}`;
+    // The tone steps up with lateness (see reminderStage for the sources).
+    const stage = reminderStage(late);
+    const text = {
+      upcoming: [`Invoice ${inv.number} from ${company} falls due soon`, `${dear}A courtesy note that our invoice ${inv.number} is due on ${due_}. The amount due is ${amount}.\n${link}\n\nThank you.`],
+      first: [`Reminder: invoice ${inv.number} from ${company}`, `${dear}A friendly reminder that our invoice ${inv.number} was due on ${due_} (${ago}). The amount still due is ${amount}.\n${link}\n\nIf you have already paid, please ignore this message, and thank you.`],
+      second: [`Second reminder: invoice ${inv.number} from ${company}`, `${dear}Our invoice ${inv.number} was due on ${due_} (${ago}) and we have not received the payment yet. The amount still due is ${amount}.\n${link}\n\nCould you let us know when we can expect it? If you have already paid, please send us the payment details.`],
+      final: [`Final notice: invoice ${inv.number} from ${company}`, `${dear}This is a final notice for our invoice ${inv.number}, due on ${due_} (${ago}). The amount still due is ${amount}.\n${link}\n\nPlease settle it, or call us this week to agree a payment date. If you have already paid, please send us the payment details.`],
+    }[stage];
     return {
       phone: inv.customer.phone ?? inv.customerPhone,
       email: inv.customer.email ?? inv.customerEmail,
-      subject: `Reminder: invoice ${inv.number} from ${company}`,
-      message: `Dear ${inv.customer.contactName ?? inv.customerName},\n\nA friendly reminder that our invoice ${inv.number} ${when}. The amount still due is ${money.format(due)}.\nYou can see the invoice here:\n${url}\n\nIf you have already paid, please ignore this message, and thank you.${sign}`,
+      subject: text[0],
+      message: `${text[1]}${sign}`,
       url,
     };
   }

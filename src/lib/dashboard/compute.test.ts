@@ -152,3 +152,15 @@ test("groupAgenda: today and tomorrow named, timed items first, past and far ite
     ],
   );
 });
+
+test("reminder stage: courtesy before due, then first, second (14 days) and final (30 days)", async () => {
+  const { reminderStage } = await import("./compute");
+  assert.equal(reminderStage(-3), "upcoming");
+  assert.equal(reminderStage(0), "upcoming");
+  assert.equal(reminderStage(1), "first");
+  assert.equal(reminderStage(13), "first");
+  assert.equal(reminderStage(14), "second");
+  assert.equal(reminderStage(29), "second");
+  assert.equal(reminderStage(30), "final");
+  assert.equal(reminderStage(61), "final");
+});

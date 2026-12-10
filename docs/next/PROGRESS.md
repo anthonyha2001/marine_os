@@ -57,3 +57,7 @@ Demo data note: the demo invoices are dated August to November 2026, so "this mo
 
 Fixed on the way: the dashboard pipeline counted expired offers; a phone-width overflow on the invoice page.
 
+### Phase 3 reference check (2026-12-10)
+
+The sales features were checked against Odoo 18, NetSuite, Business Central, Zoho Invoice, Xero and DockMaster documentation (sources in `marine-erp-references.md`). Changed after the check: payment reminders now step up by stage (courtesy, first, second at 14 days, final notice at 30). Fixed: cards cut off the send menu. Proposed, waiting for the owner: lost reasons on declined offers, a reminder history on the invoice, margin per offer line, a read-only customer preview.
+

@@ -69,8 +69,8 @@ export function Card({
   children: React.ReactNode;
 }) {
   return (
-    <section className="overflow-hidden rounded-lg border border-border bg-surface shadow-card">
-      <header className="flex h-11 items-center justify-between gap-2 border-b border-border px-4">
+    <section className="rounded-lg border border-border bg-surface shadow-card">
+      <header className="flex h-11 items-center justify-between gap-2 rounded-t-lg border-b border-border px-4">
         <h2 className="flex min-w-0 items-center gap-2 text-[13px] font-semibold text-foreground">
           {Icon && <Icon className="size-4 shrink-0 text-subtle" aria-hidden />}
           <span className="truncate">{title}</span>

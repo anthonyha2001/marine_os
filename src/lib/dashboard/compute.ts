@@ -159,3 +159,17 @@ export function groupAgenda(items: AgendaItem[], today: string, days = 7) {
     items: list,
   }));
 }
+
+/**
+ * Payment reminder stage by days past the due date, after Xero's guide (first reminder a few
+ * days after the due date, a firmer one at about 14 days, a final notice at 30) and the
+ * reminder levels of Business Central and Odoo. Before the due date: a courtesy notice (Zoho).
+ */
+export type ReminderStage = "upcoming" | "first" | "second" | "final";
+export const REMINDER_LABEL: Record<ReminderStage, string> = { upcoming: "Before it falls due", first: "First reminder", second: "Second reminder", final: "Final notice" };
+export function reminderStage(daysLate: number): ReminderStage {
+  if (daysLate <= 0) return "upcoming";
+  if (daysLate < 14) return "first";
+  if (daysLate < 30) return "second";
+  return "final";
+}

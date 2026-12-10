@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { REMINDER_LABEL, reminderStage } from "@/lib/dashboard/compute";
 import { SendButton } from "@/components/send-button";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -106,11 +107,16 @@ async function InvoiceDetail({ params, searchParams }: { params: Promise<{ compa
             )}
 
             {balance > 0 && invoice.customerId && (
-              <Card title={late > 0 ? "Payment reminder" : "Before it falls due"} icon={BellRing}>
+              <Card title={REMINDER_LABEL[reminderStage(late)]} icon={BellRing}>
                 <p className="mb-3 text-[12.5px] leading-5 text-muted">
-                  {late > 0
-                    ? `${late} days past the due date. Send a polite reminder with what is still due and a private link to the invoice.`
-                    : `Due ${dateFormat.format(invoice.dueDate)}. A friendly note a few days before often gets it paid on time.`}
+                  {
+                    {
+                      upcoming: `Due ${dateFormat.format(invoice.dueDate)}. A courtesy note before the due date, with a private link to the invoice.`,
+                      first: `${late} days past the due date. A friendly reminder with what is still due and a private link to the invoice.`,
+                      second: `${late} days past the due date. A firmer second reminder that asks when the payment will come.`,
+                      final: `${late} days past the due date. A final notice that asks for payment or a call to agree a date.`,
+                    }[reminderStage(late)]
+                  }
                 </p>
                 <SendButton companySlug={slug} kind="reminder" id={invoice.id} label="Send a reminder" />
               </Card>
