@@ -127,6 +127,24 @@ Keep working through internet and power cuts. Today the app is installable but s
 - User guide and a short "what's new" page.
 - Rollout plan: switch over with the owner's approval.
 
+## Phase 14: Website motion foundation (done 2026-12-11)
+
+- GSAP scroll and text effects, page morph, reduced-motion fallbacks, motion lab.
+
+## Phase 15: Xpert Marine website rebuilt with the motion kit
+
+## Phase 16: Eliche Radice website rebuilt with the motion kit
+
+## Phase 17: Boat rental in the app (needs the owner to approve 3 new tables)
+
+- Rental fleet, bookings calendar without double booking, pick-up and return check, deposit, invoice from the booking.
+
+## Phase 18: Boat rental on the website
+
+- Fleet page with filters, boat page with live availability and full price, request to book, status in the customer account. No online payment until a provider is connected.
+
+## Phase 19: Testing and rollout of the website and rental
+
 ---
 
 ## Not planned

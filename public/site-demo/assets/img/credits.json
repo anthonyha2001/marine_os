@@ -1,0 +1,75 @@
+{
+ "note": "Credits for the photographs in this folder: photos.mjs credits prints the footer block for the ones the pages use.",
+ "photos": [
+  {
+   "file": "photo-f97267440-960.jpg",
+   "files": [
+    "photo-f97267440-500.jpg",
+    "photo-f97267440-960.jpg"
+   ],
+   "id": "f97267440",
+   "alt": "Paradiso Yacht Near Newport Beach",
+   "by": "Noah Wulf",
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Paradiso_Yacht_Near_Newport_Beach.jpg",
+   "source": "Wikimedia Commons"
+  },
+  {
+   "file": "photo-f95899070-500.jpg",
+   "files": [
+    "photo-f95899070-500.jpg"
+   ],
+   "id": "f95899070",
+   "alt": "Marina del Rey",
+   "by": "P. Hughes",
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Marina_del_Rey.jpg",
+   "source": "Wikimedia Commons"
+  },
+  {
+   "file": "photo-f97247801.jpg",
+   "files": [
+    "photo-f97247801-500.jpg",
+    "photo-f97247801-960.jpg",
+    "photo-f97247801.jpg"
+   ],
+   "id": "f97247801",
+   "alt": "Speedboat Near Newport Beach",
+   "by": "Noah Wulf",
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Speedboat_Near_Newport_Beach.jpg",
+   "source": "Wikimedia Commons"
+  },
+  {
+   "file": "photo-f135266408-960.jpg",
+   "files": [
+    "photo-f135266408-500.jpg",
+    "photo-f135266408-960.jpg"
+   ],
+   "id": "f135266408",
+   "alt": "Sailing boat at sunset, Ionian Sea, Albania",
+   "by": "Liridon",
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Sailing_boat_at_sunset,_Ionian_Sea,_Albania.jpg",
+   "source": "Wikimedia Commons"
+  },
+  {
+   "file": "photo-f158469097-960.jpg",
+   "files": [
+    "photo-f158469097-500.jpg",
+    "photo-f158469097-960.jpg"
+   ],
+   "id": "f158469097",
+   "alt": "Speedboat & Cruise Ship",
+   "by": "Charles Ian Norman Venn",
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Speedboat_%26_Cruise_Ship.jpg",
+   "source": "Wikimedia Commons"
+  }
+ ]
+}

@@ -171,3 +171,9 @@ Screenshots: `docs/next/shots/phase-7/`.
 
   First byte stays under 25 ms on every page (streamed). The seed adds no journal entries, so money reports are not meaningful on that copy; it is only for timing. The dev database was not touched.
 - Shots in `docs/next/shots/phase-13`.
+
+## Phase 14 (2026-12-11)
+
+- `tsc` and eslint clean. No database change.
+- Browser (dev server, shots in `docs/next/shots/phase-14`): at 1440 the hero builds, the chapters section pins and turns 4 chapters, the fleet row pins and travels sideways (2 pinned sections); at 390 nothing pins, chapters are a list, the fleet row swipes, no sideways overflow; with reduced motion nothing pins and no text is left hidden; no page errors. The card-to-page morph needs a browser with View Transitions; a still shot cannot show it, check it by hand.
+- Found and fixed: the user lookup ran before the page became dynamic ("new Date() while prerendering"); the fleet card had lost its link role.

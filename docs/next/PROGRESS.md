@@ -139,3 +139,9 @@ References first (Shopify POS, Odoo, web.dev). Pages opened while online are **k
 - Role flows: the six Xpert Marine roles each open the 14 pages they should and are refused the others.
 - Speed with 20,000 invoices, 60,000 invoice lines, 3,000 customers, 2,000 products and 50,000 log rows: the Accounting overview went from 7.8 s to 0.19 s and Stock from 2.6 s to 0.32 s; every timed page now loads in under 1 s.
 - What's new page (user menu), user guide (`USER_GUIDE.md`) and rollout plan (`ROLLOUT_PLAN.md`). Nothing has been switched over: that waits for the owner.
+
+## Phase 14: website motion foundation (done 2026-12-11)
+
+- Motion kit for the public websites: headline reveal, developing photographs, pinned story chapters, sideways fleet row, magnetic buttons, card-to-page photo morph.
+- Motion lab page for staff to try every effect (`/site/xpert-marine/motion-lab`), with stand-in boats and credited stand-in photographs.
+- The real website pages are not changed yet: that is phases 15 (Xpert Marine) and 16 (Eliche Radice).
