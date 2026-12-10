@@ -1,87 +1,35 @@
-# Architecture: the desk
+# Architecture: the redesign
 
-## Shape
+## Approach
 
-```
-/desk/[company]                 the desk (new): status bar, windows, dock, palette, inspector, centres
-   └─ window ── iframe ──▶ /c/[company]/<any page>     the existing pages, unchanged, drawn "framed"
-/c/[company]/…                  the classic shell (kept): phones, deep links, fallback
-```
-
-The desk is a client application in one route. It hosts the existing pages in **same-origin iframes**, one per window. This choice is the central decision (DECISIONS.md D-002):
-
-- All 74 business pages, their server actions, permission checks, PDFs and keyboard habits work inside windows on day one, with no change to business code.
-- Each window keeps its own state (a half-filled invoice survives switching workspaces), as on a real desktop.
-- A failing page can't take the desk down; the iframe is the error boundary.
-- Cost: every window loads the app's client bundle once. This is acceptable on a desk that typically holds 2 to 6 windows; minimised windows stay alive and inactive workspaces are hidden, not unmounted.
-
-## Framed mode
-
-`src/app/layout.tsx` runs a 1-line inline script before paint: inside an iframe it sets `<html data-framed>`. `globals.css` then hides the classic sidebar, top bar and section tabs and removes their padding, so a page fills its window. Nothing on the server changes, and the same URL still works full-page in a browser tab.
-
-`FrameBridge` (client, mounted by the classic `AppShell` only when framed) is the page's side of the bridge:
-
-| Frame → desk message | When |
-|---|---|
-| `{t:"nav", path, title}` | Every client navigation (window title and inspector follow the page) |
-| `{t:"key", combo}` | Desk shortcuts pressed inside the page (Ctrl+K, Ctrl+Alt+arrows, Ctrl+Shift+W …) are forwarded instead of handled twice |
-| `{t:"open", href}` | Shift+click on an internal link: open it in a new window |
-| `{t:"focus"}` | Pointer down inside the page: bring its window to the front |
-
-Messages are checked by origin and shape (`zod`) on the desk side; anything else is ignored.
-
-## Registries (the extension system)
-
-All in `src/lib/desk/`. A new module plugs in by adding entries, never by editing the shell.
-
-| Registry | File | Entries come from |
-|---|---|---|
-| Apps | `apps.ts` | `NAV` in `lib/navigation.ts` (each nav item is an app: title, icon, family, default size, shortcut, permission already applied server-side) |
-| Commands | `commands.ts` | Apps (open), "+ New" items (create), window, workspace and appearance commands, utilities, and record search (`globalSearch`) |
-| Object types | `objects.ts` | Path patterns → `{type, id}` (Invoice, Offer, Customer, Vessel, JobCard, Product …), each with its inspector loader |
-| Presets | `presets.ts` | Workspace layouts per role (workshop, till, accounts, overview) |
-
-`Command = { id, title, group, keywords?, icon?, shortcut?, when?(ctx), run(ctx, arg?) }`. `ctx` exposes the window manager, the current company, the focused window's object and the notifier, so a command never imports the shell.
-
-## State
-
-`src/lib/desk/store.ts`: one external store (`useSyncExternalStore`), no new dependency.
+The redesign happens **inside the existing app**, page by page, on branch `next`. Routes, server actions, data functions, permissions, the ledger and PDFs keep working throughout; each page is rebuilt on new shared components and gains its new features beside the existing logic.
 
 ```
-DeskState v1 {
-  version: 1
-  workspaces: { id, name, windows: Win[] }[]   // 4 virtual desktops
-  active: number
-  focus: string | null                            // window id
-  prefs: { appearance: "light"|"dark"|"system", wallpaper, reduceMotion, dockSize, focusMode }
-  commands: { history: string[], favourites: string[], bindings: Record<combo, commandId> }
-}
-Win { id, app, href, title, x, y, w, h, z, state: "normal"|"min"|"max", snap?: "left"|"right"|"tl"|"tr"|"bl"|"br", group?: string }
+src/app/globals.css           new tokens (light + dark, company accents), replaces hard-coded colours
+src/components/ui/            new component library (buttons, fields, table, badges, dialogs, …)
+src/components/layout/        list-page and record-page shells, filters bar, peek panel
+src/app/c/[company]/shell/    new sidebar, top bar, command bar, shortcut sheet
+src/lib/desk/calc.ts          command-bar answers: arithmetic, VAT, USD↔LBP, dates (pure, tested)
+src/lib/desk/registry.ts      pages from the navigation registry; record types from paths
+src/lib/actions/desk.ts       record peek (properties, links, history) and activity, permission-checked
 ```
 
-Saved to `localStorage["marine.desk.<userId>.<company>"]` (debounced 300ms) and migrated by version on load, so a layout survives reloads and later releases. Server-side sync across devices is a later step (ROADMAP phase 2); it needs a migration and is held for review.
+## Rules
 
-## Server surface added
+1. **One registry.** `lib/navigation.ts` stays the single source for the sidebar, tabs, "+ New", shortcuts and the command bar. New pages are added there.
+2. **Shared layouts.** Every list page uses the list shell and the data table; every record page uses the record shell. No one-off page structures.
+3. **Tokens only.** Components use design tokens, never raw colours, so light, dark and both company accents work everywhere.
+4. **Business logic untouched.** A redesign changes how a page looks and behaves, not how it posts, numbers or moves stock. New features add new server actions with the same guards (`requireCompany` / `requireModule`, zod input).
+5. **Schema changes are reviewed.** A feature that needs a new table or column (e.g. service reminders, time logging) is described in the phase report first; its migration runs only on the local database until the owner approves.
+6. **No fake capabilities.** No AI unless a provider is configured; no fake numbers; capabilities the browser can't provide aren't offered.
 
-| Server action | File | Guard |
-|---|---|---|
-| `inspectObject(company, type, id)` | `lib/actions/desk.ts` | `requireCompany` + `canAccessModule` for the type's module; returns properties, linked records, last 20 audit entries |
-| `deskActivity(company, filter)` | same | `requireCompany` + `audit` module (managers/admin) or own entries only |
-| `deskRates(company)` | same | `requireCompany`; reads the stored USD/LBP rate |
+## Data and environments
 
-No endpoint runs shell commands, reads the filesystem or proxies the network. Capabilities a browser can't honestly provide (files on disk, hardware stats, terminal) are not offered.
+- Development: local Docker Postgres `marineos_next_pg` (port 55432) seeded with the demo script. Never the production Supabase.
+- Picture uploads need Supabase Storage keys; without them the upload buttons say so (existing behaviour).
 
-## Capability boundaries
+## Testing
 
-| Capability | Where it runs | Status |
-|---|---|---|
-| Windows, workspaces, palette, calculator, date maths | Browser | Built |
-| Records, inspector, activity, currency rate | Server actions (Prisma) | Built |
-| Clipboard copy | Browser (`navigator.clipboard`, secure context) | Built; paste is the browser's own |
-| Notifications | Server notices + in-desk centre | Built; OS push notifications are not used |
-| Files on disk, terminal, system monitor | Native runtime | Not offered |
-| AI | Provider not configured | Not offered; nothing pretends |
-
-## Phones
-
-Under 768px the desk does not draw windows. It shows a launcher (search, pinned apps, recent records, notices) and opens pages full-screen in the classic shell, which is already responsive. Windows on a 390px screen would be an imitation of a desktop, not a design.
+- Unit: Node's test runner for pure modules (calculator, registry, money formatting).
+- Server: permission tests for new server actions.
+- UI: Playwright CLI at 1440, 1280, 1024 and 390 px, light and dark, before and after each page; console errors recorded in TEST_REPORT.md.

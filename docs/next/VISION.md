@@ -1,45 +1,38 @@
-# Vision: Marine OS, next generation
+# Vision: Marine OS, next version
 
-## One sentence
+## In one sentence
 
-Marine OS becomes the desk where Xpert Marine and Eliche Radice run the day. Every customer, boat, job, invoice and payment is one keystroke away, and the screens a person needs stay open side by side the way they left them.
+The same Marine OS, rebuilt page by page: a complete new design, faster navigation, and on every page the extra tools that turn it from a record-keeping system into the place where Xpert Marine and Eliche Radice actually run the business.
+
+## What we are doing
+
+1. **Redesign completely.** A new design system (colours, type, spacing, components, light and dark) applied to every page, one page at a time. No page keeps the old look.
+2. **Better navigation.** Finding any page, record or action takes seconds: a redesigned sidebar, a command bar that also acts and calculates, record previews without leaving a list, recent items and favourites, and consistent list and detail layouts everywhere.
+3. **More useful features and tools.** Each module gets the tools a marine workshop and chandlery need but don't have yet: ageing of what customers owe, service reminders by engine hours, a workshop planning board, reorder suggestions, cash-flow views, and more (listed per phase in ROADMAP.md).
+4. **Keep what works.** The business logic (numbering, ledger posting, stock movements, period locks, permissions, PDFs, the portal) stays as it is and is only extended. A redesign never puts the books at risk.
 
 ## Who it is for
 
-| Person | Their day | What "extraordinary" means to them |
-|---|---|---|
-| Workshop lead | Job cards, boats, engine hours, parts | The board, the boat's history and the parts list open together; a finished job becomes an invoice in one command |
-| Cashier | Till, sales, prices, shifts | The till opens full-size every morning; price checks never leave the sale |
-| Accountant | Receipts, vouchers, journal, statements, cheques | Statement, ledger and receipt side by side; USD/LBP and VAT sums in the command bar |
-| Manager / owner | Everything, both companies | Today across the company in one feed; any record inspected without losing their place |
+| Person | What the new version gives them |
+|---|---|
+| Workshop lead | A planning board of jobs by technician and day, each boat's full service history, service due by engine hours |
+| Cashier | A faster till, price checks without leaving the sale, a clean end-of-day close |
+| Accountant | What's owed and to whom (ageing), cash flow, VAT ready for the declaration, statements in one click |
+| Stock worker | What to reorder and from whom, stock value, movement history per product |
+| Manager / owner | Today's priorities on one screen, both companies at a glance, every record one search away |
 
-## Product principles
+## Design principles
 
-1. **The business logic is the product.** The shell adds speed and context. It never re-implements posting, numbering or stock.
-2. **Keyboard first, pointer friendly.** Every action has a command; every command can have a shortcut.
-3. **Several things at once.** Windows, snapping and workspaces exist so related records can be seen together, not for show.
-4. **Nothing pretends.** No fake statistics, no buttons that do nothing, no AI that isn't connected. Empty states say what to do next.
-5. **Quiet by default.** Motion explains where things came from and went to. Colour is reserved for state and for the company's own accent.
-6. **Phones get their own design.** A phone is a launcher, a search field and one record at a time, not a shrunken desktop.
+- **Dense but calm.** An ERP shows a lot of data; the design makes it readable through hierarchy, alignment and restraint, not by hiding it.
+- **The same patterns everywhere.** Every list page and every record page follows one layout (from the Polaris and Carbon ERP references), so learning one page teaches all of them.
+- **Keyboard first.** The existing F-keys, Enter-to-next-field and row keys stay and grow; every action has a command.
+- **Nothing pretends.** Real numbers only; empty states say what to do next; no buttons that don't work; no AI unless a provider is connected.
+- **Phones get their own layout** for the pages people use on the move (job cards, stock lookup, customer, approvals).
 
-## What is in scope (mapped from the brief)
+## References in use
 
-| Brief item | Decision | Why |
-|---|---|---|
-| Desktop environment (windows, dock, launcher, workspaces, snapping, notifications, control centre, themes) | **Build** | It's the core of the new experience |
-| Universal command engine | **Build**, on top of `navigation.ts` | Already half-present; becomes the centre |
-| Cross-app actions, object inspector, activity timeline, workspace presets | **Build** | They join the 70+ pages into one system |
-| Extension system | **Build** as typed registries (apps, commands, inspectors, actions) | So new modules plug in without touching the shell |
-| Utilities | **Build into the command engine**: calculator, USD↔LBP at the stored rate, VAT, date maths | These are the sums staff do on a phone calculator today |
-| Project Studio | **Map to the Workshop**: job cards already are the company's projects | Avoid a second task system |
-| Automation Studio | **Later (phase 3)**, as business rules on audit events ("job card closed → draft invoice") | Valuable, but it touches posting rules; designed carefully, not rushed |
-| Knowledge / Data / Research / Media studios | **Not now** | No business need found in the audit; would compete with the ERP for quality |
-| Developer Studio, Network diagnostics, terminal | **No** | Not this business's work; a shell endpoint would be a security risk |
-| AI Workspace | **No until a provider is configured** | The repo has none; the UI will not pretend |
-
-## Success looks like
-
-- A user opens the desk and their workspace is exactly as they left it, within a second.
-- The ten most common tasks of each role take fewer clicks than in the classic shell.
-- Every page of the classic system works inside a window, with no change to business code.
-- Lighthouse accessibility ≥ 95 on the desk; keyboard can do everything a mouse can.
+- **Taste skill**: anti-generic rules (no violet, no fake numbers, real icons, purposeful motion, plain wording).
+- **Web design guidelines**: accessibility and interaction checks on every redesigned page.
+- **design-md-library** (awesome-design-md): visual direction from Linear, Stripe, Ramp, Mercury, Square and Shopify.
+- **erp-design-reference**: Shopify Polaris and IBM Carbon guidelines for list pages, record pages, tables, filters, forms and states.
+- **Playwright CLI**: every page screenshotted before and after, at 1440, 1280, 1024 and 390 px, in light and dark.

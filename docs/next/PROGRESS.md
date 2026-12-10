@@ -10,3 +10,9 @@
 - `npm install` was still running at the end of the phase (very slow registry downloads today); nothing has been run against the app yet.
 
 Waiting for the owner's command to start phase 1.
+
+## Direction corrected (2026-12-10)
+
+- Owner clarified: a complete page-by-page redesign of the ERP with better navigation and more useful tools, not a windowed desktop (D-011). VISION, ROADMAP (12 phases by module), ARCHITECTURE and TASK_QUEUE rewritten.
+- ERP references downloaded and installed as the `erp-design-reference` skill: 123 Shopify Polaris guideline files and 57 IBM Carbon files (list and record layouts, data tables, filtering, forms, states, wording). A community "enterprise" skill was reviewed and not installed (generic, recommends glass panels).
+- The window-store draft was deleted.

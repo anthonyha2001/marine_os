@@ -1,4 +1,6 @@
-# Design system: Marine OS desk
+# Design system: Marine OS, next version
+
+> Applies to every page of the redesign (D-011). Window-specific motion below is kept only for dialogs, drawers and the command bar.
 
 ## Three directions considered
 
@@ -15,9 +17,9 @@ References read from the installed `design-md-library` skill: `linear.app` (surf
 
 **Decision:** A and B together, as the light and dark appearances of one identity, **"Chart Room / Night Watch"**. C is rejected: the blur is decoration that hurts legibility and performance on the workshop's older PCs, and the brief rules out meaningless glass.
 
-The recognisable element is the **contour wallpaper**: depth lines generated in SVG (seeded per company, so XM and ER get different seabeds), and **sounding figures**, where numbers, shortcuts and counters are set in a mono face like the depth soundings on a chart.
+The recognisable elements are **sounding figures** (numbers, amounts, shortcuts and counters set in a mono face like the depth soundings on a chart) and a quiet **contour motif** (depth lines, seeded per company) used only on the login page, empty states and the dashboard header, never behind data.
 
-## Tokens (implemented in `src/app/desk/desk.css`, scoped to `.desk`)
+## Tokens (to be implemented in `src/app/globals.css` in phase 1)
 
 ### Colour, light (Chart Room)
 
