@@ -69,7 +69,7 @@ async function loadJobs(where: { customerId: string; vesselId?: string; id?: str
 export function jobStage(j: Pick<JobRow, "status" | "invoices">) {
   if (j.invoices.length) return 3;
   if (j.status === "DONE") return 2;
-  if (j.status === "IN_PROGRESS") return 1;
+  if (j.status === "IN_PROGRESS" || j.status === "ON_HOLD") return 1;
   return 0;
 }
 export const JOB_STAGES = ["Received", "In progress", "Ready", "Invoiced"] as const;

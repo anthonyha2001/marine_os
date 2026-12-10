@@ -28,7 +28,7 @@ import { APPOINTMENT_STATUS } from "@/lib/data/portal";
 import { invoicesWithBalance, listReceipts } from "@/lib/data/ledger";
 import { listCustomers, listOffers } from "@/lib/data/sales";
 import { listVessels } from "@/lib/data/vessels";
-import { JOB_STATUS, listJobCards } from "@/lib/data/workshop";
+import { JOB_STATUS, isActiveJob, listJobCards } from "@/lib/data/workshop";
 import { dayFormat } from "@/lib/dates";
 import { formatMoney, round2 } from "@/lib/money";
 import { OFFER_STATUSES } from "@/lib/offers";
@@ -149,7 +149,7 @@ async function CustomerContent({
 
   // ------------------------------------------------------------------ work
   const openOffers = myOffers.filter((o) => o.status === "DRAFT" || o.status === "SENT");
-  const openJobs = myJobs.filter((j) => j.status === "OPEN" || j.status === "IN_PROGRESS");
+  const openJobs = myJobs.filter((j) => isActiveJob(j.status));
   const upcoming = myAppointments
     .filter((a) => iso(a.date) >= today && (a.status === "REQUESTED" || a.status === "CONFIRMED"))
     .sort((a, b) => a.date.getTime() - b.date.getTime());

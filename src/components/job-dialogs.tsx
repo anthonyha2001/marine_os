@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ExternalLink, FileText, Hammer, ReceiptText } from "lucide-react";
 import { createJobCardFromOffer } from "@/lib/actions/workshop";
 import { dayFormat } from "@/lib/dates";
-import { JOB_STATUS, JOB_TONE, getJobCard, type JobCardRow } from "@/lib/data/workshop";
+import { JOB_STATUS, JOB_TONE, getJobCard, isActiveJob, type JobCardRow } from "@/lib/data/workshop";
 import { formatMoney } from "@/lib/money";
 import type { CompanySlug } from "@/lib/permissions";
 import { withParams } from "@/lib/url";
@@ -18,7 +18,7 @@ const KIND = { PART: "Part", LABOR: "Labour", SERVICE: "Service" } as const;
 
 /** One job card as a card: who, what, status, total, and quick buttons. */
 export function JobCardTile({ slug, job, openHref }: { slug: CompanySlug; job: JobCardRow; openHref: string }) {
-  const late = job.dueDate && (job.status === "OPEN" || job.status === "IN_PROGRESS") && job.dueDate.toISOString().slice(0, 10) < new Date().toISOString().slice(0, 10);
+  const late = job.dueDate && isActiveJob(job.status) && job.dueDate.toISOString().slice(0, 10) < new Date().toISOString().slice(0, 10);
   return (
     <article className={`${cardClass} flex flex-col transition hover:border-brand/40 hover:shadow-md`}>
       <Link href={openHref} scroll={false} data-nav-row className="block flex-1 rounded-t-xl p-4">

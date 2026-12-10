@@ -8,8 +8,10 @@ import { vesselOptions } from "@/lib/data/vessels";
 import { getJobCard, listJobCards, listWarranties, warrantyState } from "@/lib/data/workshop";
 import { COMPANIES } from "@/lib/permissions";
 import { Modal } from "@/components/modal";
-import { Badge, ButtonLink, EmptyState, PageHeader, SearchBar, StatCard, cardClass, secondaryButtonSm, tdClass, thClass } from "@/components/ui";
-import { LinkTabs } from "../finance/finance-ui";
+import { Badge, ButtonLink, EmptyState, PageHeader, SearchBar, secondaryButtonSm } from "@/components/ui";
+import { IndexFrame, MetricStrip, ViewTab, table } from "@/components/kit";
+import { OpenRow } from "@/components/open-row";
+import { withParams } from "@/lib/url";
 import { ClaimForm, ClaimStatusSelect, NewWarrantyForm, VoidButton, type WarrantyPrefill } from "./warranty-forms";
 
 type Search = { q?: string; new?: string; job?: string; w?: string; saved?: string; show?: string };
@@ -22,11 +24,22 @@ async function WarrantiesContent({ params, searchParams }: { params: Promise<{ c
   const todayIso = businessToday();
   const all = (await listWarranties(slug)).map((w) => ({ ...w, state: warrantyState(w, todayIso) }));
   const needle = (search.q ?? "").trim().toLowerCase();
-  const show = search.show === "expired" ? "expired" : search.show === "all" ? "all" : "active";
+  // Views after DockMaster and Business Central: what is covered, what runs out soon, open claims.
+  const VIEWS = {
+    active: ["Covered", (w: (typeof all)[number]) => w.state === "ACTIVE" || w.state === "EXPIRING"],
+    expiring: ["Expiring soon", (w: (typeof all)[number]) => w.state === "EXPIRING"],
+    claims: ["Open claims", (w: (typeof all)[number]) => w.claims.some((c) => c.status === "OPEN")],
+    expired: ["Expired & void", (w: (typeof all)[number]) => w.state === "EXPIRED" || w.state === "VOID"],
+    all: ["All", () => true],
+  } as const;
+  type Show = keyof typeof VIEWS;
+  const show: Show = search.show && search.show in VIEWS ? (search.show as Show) : "active";
   const shown = all
-    .filter((w) => (show === "all" ? true : show === "expired" ? w.state === "EXPIRED" || w.state === "VOID" : w.state === "ACTIVE" || w.state === "EXPIRING"))
+    .filter(VIEWS[show][1])
     .filter((w) => !needle || [w.number, w.item, w.serialNumber ?? "", w.customerName, w.vessel?.name ?? "", w.sourceLabel ?? ""].some((t) => t.toLowerCase().includes(needle)));
   const open = search.w ? all.find((w) => w.id === search.w) : undefined;
+  const here = withParams(base, { show: show === "active" ? null : show, q: search.q || null });
+  const openClaims = all.reduce((n, w) => n + w.claims.filter((c) => c.status === "OPEN").length, 0);
 
   // "Add warranty" from a job card: prefill customer, vessel and its parts.
   let prefill: WarrantyPrefill | undefined;
@@ -62,69 +75,89 @@ async function WarrantiesContent({ params, searchParams }: { params: Promise<{ c
           Warranty saved.
         </p>
       )}
-      <div className="mt-6 grid gap-4 sm:grid-cols-3">
-        <StatCard label="Covered now" value={String(all.filter((w) => w.state === "ACTIVE" || w.state === "EXPIRING").length)} icon={ShieldCheck} />
-        <StatCard label="Expiring within 30 days" value={String(all.filter((w) => w.state === "EXPIRING").length)} />
-        <StatCard label="Open claims" value={String(all.reduce((n, w) => n + w.claims.filter((c) => c.status === "OPEN").length, 0))} />
-      </div>
-      <div className="mt-6 space-y-4">
-        <LinkTabs
-          active={show}
-          tabs={[
-            { key: "active", label: "Covered", href: base },
-            { key: "expired", label: "Expired & void", href: `${base}?show=expired` },
-            { key: "all", label: `All (${all.length})`, href: `${base}?show=all` },
+      <div className="mt-5 space-y-4">
+        <MetricStrip
+          metrics={[
+            { label: "Covered now", value: String(all.filter(VIEWS.active[1]).length), hint: "warranties still running", href: base },
+            { label: "Expiring within 30 days", value: String(all.filter(VIEWS.expiring[1]).length), hint: "a chance to offer a service", href: withParams(base, { show: "expiring" }) },
+            { label: "Open claims", value: String(openClaims), hint: "waiting for an answer", tone: openClaims ? "danger" : "default", href: withParams(base, { show: "claims" }) },
+            { label: "Expired or void", value: String(all.filter(VIEWS.expired[1]).length), href: withParams(base, { show: "expired" }) },
           ]}
         />
-        <SearchBar action={base} defaultValue={search.q} placeholder="Search by serial number, item, customer, vessel or job card" keep={{ show: search.show }} />
-      </div>
-      <div className={`${cardClass} mt-4 overflow-x-auto`}>
-        {shown.length === 0 ? (
-          <EmptyState icon={ShieldCheck} title="No warranties here" description="Add one from a job card, or with New warranty." />
-        ) : (
-          <table className="w-full min-w-[60rem] text-sm">
-            <thead>
-              <tr>
-                <th className={thClass}>Warranty</th>
-                <th className={thClass}>Item · serial</th>
-                <th className={thClass}>Customer · vessel</th>
-                <th className={thClass}>Until</th>
-                <th className={thClass}>Status</th>
-                <th className={thClass} />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {shown.map((w) => (
-                <tr key={w.id} className="hover:bg-surface-2/60">
-                  <td className={tdClass}>
-                    <Link href={`${base}?w=${w.id}`} scroll={false} className="font-mono text-xs font-medium text-brand hover:underline">
-                      {w.number}
-                    </Link>
-                    {w.sourceLabel && <span className="block text-xs text-muted">from {w.sourceLabel}</span>}
-                  </td>
-                  <td className={tdClass}>
-                    <span className="font-medium text-navy">{w.item}</span>
-                    {w.serialNumber && <span className="block font-mono text-xs text-muted">S/N {w.serialNumber}</span>}
-                  </td>
-                  <td className={tdClass}>
-                    {w.customerName}
-                    {w.vessel && <span className="block text-xs text-muted">{w.vessel.name}</span>}
-                  </td>
-                  <td className={`${tdClass} whitespace-nowrap`}>{dayFormat.format(w.endDate)}</td>
-                  <td className={tdClass}>
-                    <Badge tone={STATE[w.state][0]}>{STATE[w.state][1]}</Badge>
-                    {w.claims.length > 0 && <span className="ml-2 text-xs text-muted">{w.claims.length} claim{w.claims.length === 1 ? "" : "s"}</span>}
-                  </td>
-                  <td className={`${tdClass} text-right`}>
-                    <a href={`${base}/${w.id}/pdf`} target="_blank" rel="noopener" title="Warranty certificate" aria-label="Warranty certificate" className="inline-flex size-8 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-navy">
-                      <FileText className="size-4" aria-hidden />
-                    </a>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+        <IndexFrame
+          views={(Object.keys(VIEWS) as Show[]).map((k) => (
+            <ViewTab
+              key={k}
+              href={withParams(base, { show: k === "active" ? null : k, q: search.q || null })}
+              active={show === k}
+              label={VIEWS[k][0]}
+              count={all.filter(VIEWS[k][1]).length}
+              tone={k === "claims" ? "red" : k === "expiring" ? "amber" : undefined}
+            />
+          ))}
+          toolbar={
+            <div className="w-full sm:w-72">
+              <SearchBar action={base} defaultValue={search.q} placeholder="Serial number, item, customer, boat" keep={{ show: show === "active" ? undefined : show }} />
+            </div>
+          }
+        >
+          {shown.length === 0 ? (
+            <EmptyState icon={ShieldCheck} title="No warranties here" description="Add one from a job card, or with New warranty." />
+          ) : (
+            <div className="relative overflow-x-auto">
+              <table className={`${table.table} min-w-[56rem]`}>
+                <thead>
+                  <tr>
+                    <th scope="col" className={table.th}>Warranty</th>
+                    <th scope="col" className={table.th}>Item and serial</th>
+                    <th scope="col" className={table.th}>Customer and boat</th>
+                    <th scope="col" className={table.th}>Until</th>
+                    <th scope="col" className={table.th}>Status</th>
+                    <th scope="col" className={table.th}><span className="sr-only">Certificate</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((w) => {
+                    const claimsOpen = w.claims.filter((c) => c.status === "OPEN").length;
+                    return (
+                      <OpenRow key={w.id} href={withParams(here, { w: w.id })} className={table.tr}>
+                        <td className={`${table.td} whitespace-nowrap`}>
+                          <Link href={withParams(here, { w: w.id })} scroll={false} className="font-mono text-[12.5px] font-semibold text-brand hover:underline">
+                            {w.number}
+                          </Link>
+                          {w.sourceLabel && <span className="block text-xs text-muted">from {w.sourceLabel}</span>}
+                        </td>
+                        <td className={`${table.td} max-w-72`}>
+                          <span className="block truncate font-medium text-foreground">{w.item}</span>
+                          {w.serialNumber && <span className="block font-mono text-xs text-muted">S/N {w.serialNumber}</span>}
+                        </td>
+                        <td className={`${table.td} max-w-56`}>
+                          <span className="block truncate">{w.customerName}</span>
+                          {w.vessel && <span className="block truncate text-xs text-muted">{w.vessel.name}</span>}
+                        </td>
+                        <td className={`${table.td} whitespace-nowrap`}>{dayFormat.format(w.endDate)}</td>
+                        <td className={`${table.td} whitespace-nowrap`}>
+                          <Badge tone={STATE[w.state][0]}>{STATE[w.state][1]}</Badge>
+                          {w.claims.length > 0 && (
+                            <span className={`block text-xs ${claimsOpen ? "text-danger" : "text-muted"}`}>
+                              {w.claims.length} claim{w.claims.length === 1 ? "" : "s"}
+                              {claimsOpen ? `, ${claimsOpen} open` : ""}
+                            </span>
+                          )}
+                        </td>
+                        <td className={`${table.td} text-right`}>
+                          <a href={`${base}/${w.id}/pdf`} target="_blank" rel="noopener" title="Warranty certificate" aria-label={`${w.number} certificate`} className="inline-flex size-8 items-center justify-center rounded-md text-muted hover:bg-surface-3 hover:text-foreground">
+                            <FileText className="size-4" aria-hidden />
+                          </a>
+                        </td>
+                      </OpenRow>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </IndexFrame>
       </div>
 
       {search.new && (
@@ -133,7 +166,7 @@ async function WarrantiesContent({ params, searchParams }: { params: Promise<{ c
         </Modal>
       )}
       {open && (
-        <Modal title={`${open.number} · ${open.item}`} closeHref={base} size="lg">
+        <Modal title={`${open.number} · ${open.item}`} closeHref={here} size="lg">
           <div className="space-y-4 text-sm">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p>

@@ -9,7 +9,7 @@ import { listOffers } from "@/lib/data/sales";
 import { listTransfers } from "@/lib/data/stock-ops";
 import { isOpenCheque, listCheques } from "@/lib/data/cheques";
 import { listAppointments } from "@/lib/data/appointments";
-import { listJobCards, listWarranties, warrantyState } from "@/lib/data/workshop";
+import { isActiveJob, listJobCards, listWarranties, warrantyState } from "@/lib/data/workshop";
 import { threadCounts } from "@/lib/data/portal-inbox";
 import { formatMoney, round2 } from "@/lib/money";
 import { canAccessModule, type CompanySlug } from "@/lib/permissions";
@@ -106,7 +106,7 @@ export async function noticesFor(user: SessionUser, slug: CompanySlug): Promise<
   if (incoming.length) {
     notices.push({ label: `${plural(incoming.length, "transfer")} to receive`, detail: `Goods sent by ${incoming[0].from.name}`, href: `${base}/inventory/transfers`, tone: "blue" });
   }
-  const lateJobs = jobs.filter((j) => (j.status === "OPEN" || j.status === "IN_PROGRESS") && j.dueDate && iso(j.dueDate) < todayIso);
+  const lateJobs = jobs.filter((j) => isActiveJob(j.status) && j.dueDate && iso(j.dueDate) < todayIso);
   if (lateJobs.length) {
     notices.push({ label: `${plural(lateJobs.length, "job card")} late`, detail: "Past the promised date", href: `${base}/workshop`, tone: "amber" });
   }

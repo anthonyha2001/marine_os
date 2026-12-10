@@ -41,7 +41,7 @@ const day = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : 
 const money = (v: unknown) => formatMoney(Number(v ?? 0));
 const STATUS_TONE: Record<string, Tone> = {
   PAID: "green", ACCEPTED: "green", DONE: "green", RECEIVED: "green",
-  ISSUED: "blue", SENT: "blue", OPEN: "blue", IN_PROGRESS: "amber", DRAFT: "grey",
+  ISSUED: "blue", SENT: "blue", OPEN: "blue", IN_PROGRESS: "amber", ON_HOLD: "red", DRAFT: "grey",
   CANCELLED: "red", REJECTED: "red",
 };
 const status = (s: string | null | undefined) => (s ? { label: s.replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase()), tone: STATUS_TONE[s] ?? "grey" } : null);

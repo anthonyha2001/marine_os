@@ -75,3 +75,16 @@ Screenshots: `docs/next/shots/phase-3/` (lists at 1920, 1440, 1280, 1024; record
 Demo data note: no boat is due yet (the demo job cards are from Aug to Oct 2026 and note no engine hours); the due and soon cases are covered by the unit tests.
 Screenshots: `docs/next/shots/phase-4/` (before, light at 1920/1440/1280/1024, phones at 390, dark at 1440).
 
+
+## Phase 5 (2026-12-10)
+
+| Check | Result |
+|---|---|
+| Typecheck, lint | Clean |
+| `npm test` | 24 / 24 pass (new: parts shortage, job due first gets the shelf) |
+| Console | 0 errors |
+| Overflow | None at 1920, 1280, 1024, 390 (workshop, planning, job card, appointments, warranties) |
+| On hold | JC-2026-0007 put on hold from the job card, shown in the On hold view, resumed from the list; demo status and log rows then restored |
+
+Demo data note: no job is short of parts with the demo stock; the case is covered by the unit test.
+Screenshots: `docs/next/shots/phase-5/` (light at 1920/1440/1280/1024, phones at 390, dark at 1440).

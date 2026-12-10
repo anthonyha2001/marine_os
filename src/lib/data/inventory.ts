@@ -100,6 +100,11 @@ function matches(p: CatalogueProduct, q: string) {
   return p.name.toLowerCase().includes(needle) || p.code.startsWith(q) || p.barcodes.some((b) => b.includes(q));
 }
 
+/** Quantity on hand per product id for one company. */
+export async function stockOnHand(slug: CompanySlug) {
+  return getStock(await companyIdFor(slug));
+}
+
 /** Shared catalogue with this company's stock level for each product. */
 export async function listProductsWithStock(slug: CompanySlug, search?: string) {
   const companyId = await companyIdFor(slug);

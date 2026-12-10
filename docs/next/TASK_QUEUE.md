@@ -56,6 +56,19 @@ A task is done only when it works, meets the design system, has its states (load
 **Waiting for the owner (schema):** credit limit with a warning (Business Central); insurance and registration expiry on boats (DockMaster Web).
 **Still not done:** table density and column choice, combobox, date and money fields (carried since phase 1).
 
-## Phase 5: workshop (next, on the owner's command)
+## Phase 5: workshop (done 2026-12-10)
 
-See ROADMAP.md, phase 5.
+1. ✔ References: DockMaster, Odoo Field Service, Business Central service orders, RepairDesk (sources in `marine-erp-references.md`).
+2. ✔ "On hold" job status (Business Central): Put on hold / Resume; counts as still in the workshop everywhere (dashboard, notices, customer page, portal shows "In progress").
+3. ✔ Parts short: stock on hand shared out to open jobs in due-date order (tested pure function); shown on the list, the planning board and the job card.
+4. ✔ Workshop list on the kit: figures, views (late, on hold, short of parts, no technician, ready to invoice, done, cancelled, all), table with quick actions.
+5. ✔ Planning board by technician and day (Odoo "By user" Gantt), unassigned row, late and no-date columns, week navigation.
+6. ✔ Job card page: record header, figures (total, still to invoice, labour hours, parts, due), details / boat / billing cards, parts-short warning, profit as a metric strip.
+7. ✔ Warranties list on the kit with an "Open claims" view; appointments figures with "due in, no job card".
+
+**Waiting for the owner (schema):** time clocked per technician (DockMaster time clock), checklist templates per job type (Odoo worksheets), photos on job cards, a hold reason, parts reserved in stock. Drag and drop on the planning board.
+**Still not done:** table density and column choice, combobox, date and money fields (carried since phase 1).
+
+## Phase 6: point of sale (next, on the owner's command)
+
+See ROADMAP.md, phase 6.

@@ -8,7 +8,7 @@ import { getAccountTotals, getMonthlyTotals, invoicesWithBalance } from "@/lib/d
 import { listSales } from "@/lib/data/pos";
 import { profitReport } from "@/lib/data/profit";
 import { listOffers } from "@/lib/data/sales";
-import { listJobCards } from "@/lib/data/workshop";
+import { isActiveJob, listJobCards } from "@/lib/data/workshop";
 import { businessToday } from "@/lib/dates";
 import { moneyBalances, profitAndLoss, type AccountTotal } from "@/lib/ledger/reports";
 import { round2 } from "@/lib/money";
@@ -101,7 +101,7 @@ export async function ownerSummary(slug: CompanySlug) {
     chequesOut: round2(cheques.filter((c) => c.direction === "ISSUED" && isOpenCheque(c)).reduce((s, c) => s + c.amount, 0)),
     chequesDueWeek: cheques.filter((c) => isOpenCheque(c) && c.dueDate.toISOString().slice(0, 10) <= weekEnd).length,
     stockValue: round2(products.reduce((s, p) => s + Math.max(0, p.stock) * (costs.get(p.id) ?? 0), 0)),
-    openJobs: jobs.filter((j) => j.status === "OPEN" || j.status === "IN_PROGRESS").length,
+    openJobs: jobs.filter((j) => isActiveJob(j.status)).length,
     appointmentsWeek: appointments.filter((a) => (a.status === "CONFIRMED" || a.status === "REQUESTED") && a.date.toISOString().slice(0, 10) >= today && a.date.toISOString().slice(0, 10) <= weekEnd).length,
     pipeline: round2(offers.filter((o) => o.status === "SENT").reduce((s, o) => s + o.totalTTC, 0)),
     topCustomers: [...customers.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, total]) => ({ name, total })),

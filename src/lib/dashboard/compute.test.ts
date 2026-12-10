@@ -195,3 +195,20 @@ test("servicesDue: due boats first, then soon; inactive and never-serviced boats
   assert.deepEqual(r.map((s) => [s.vessel.id, s.service.state]), [["late", "due"], ["hours", "due"], ["soon", "soon"]]);
 });
 
+
+test("partsShortage: the job due first gets the shelf first", async () => {
+  const { partsShortage } = await import("./compute");
+  const D = (s: string) => new Date(`${s}T00:00:00Z`);
+  const filter = { productId: "f", title: "Oil filter", quantity: 2 };
+  const res = partsShortage(
+    [
+      { id: "late", dueDate: D("2026-12-20"), openedAt: D("2026-12-01"), parts: [filter] },
+      { id: "soon", dueDate: D("2026-12-12"), openedAt: D("2026-12-05"), parts: [filter] },
+      { id: "none", dueDate: null, openedAt: D("2026-11-01"), parts: [{ productId: "x", title: "Impeller", quantity: 1 }] },
+    ],
+    { f: 3 },
+  );
+  assert.equal(res.has("soon"), false);
+  assert.deepEqual(res.get("late"), [{ ...filter, onHand: 1, missing: 1 }]);
+  assert.deepEqual(res.get("none")?.[0].missing, 1);
+});

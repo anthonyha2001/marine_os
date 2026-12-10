@@ -10,6 +10,7 @@ import { listCustomers } from "@/lib/data/sales";
 import { vesselOptions } from "@/lib/data/vessels";
 import { COMPANIES } from "@/lib/permissions";
 import { Modal } from "@/components/modal";
+import { MetricStrip } from "@/components/kit";
 import { Badge, ButtonLink, EmptyState, PageHeader, cardClass, secondaryButton, secondaryButtonSm } from "@/components/ui";
 import { AppointmentActions, ConfirmForm, NewAppointmentForm } from "./appointment-forms";
 
@@ -78,6 +79,9 @@ async function AppointmentsContent({ params, searchParams }: { params: Promise<{
   const all = await listAppointments(slug);
   const requests = all.filter((a) => a.status === "REQUESTED").sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
   const week = all.filter((a) => iso(a.date) >= iso(days[0]) && iso(a.date) <= iso(days[6]) && a.status !== "REQUESTED");
+  // A confirmed booking whose day has come but has no job card yet: the boat is here or overdue
+  // (DockMaster turns an appointment into a work order when the boat arrives).
+  const noJob = all.filter((a) => a.status === "CONFIRMED" && !a.jobCard && iso(a.date) <= today);
   const confirming = search.confirm ? all.find((a) => a.id === search.confirm) : undefined;
   const [customers, vessels] = search.new ? await Promise.all([listCustomers(), vesselOptions()]) : [[], []];
 
@@ -89,6 +93,22 @@ async function AppointmentsContent({ params, searchParams }: { params: Promise<{
         description="Bookings from the customer portal and by phone. Confirm requests (or move them), and open a job card when the boat arrives."
         action={<ButtonLink icon={Plus} href={`${base}?date=${iso(anchor)}&new=1`}>New appointment</ButtonLink>}
       />
+
+      <div className="mt-5">
+        <MetricStrip
+          metrics={[
+            { label: "Requests to confirm", value: String(requests.length), hint: "from the portal or the phone", tone: requests.length ? "danger" : "default" },
+            { label: "Today", value: String(all.filter((a) => a.status === "CONFIRMED" && iso(a.date) === today).length), hint: "confirmed for today" },
+            { label: "This week", value: String(week.filter((a) => a.status === "CONFIRMED").length), hint: `${short.format(days[0])} – ${short.format(days[6])}` },
+            {
+              label: "Due in, no job card",
+              value: String(noJob.length),
+              hint: noJob.length ? noJob.slice(0, 2).map((a) => a.customerName).join(", ") : "every arrived boat has one",
+              tone: noJob.length ? "danger" : "default",
+            },
+          ]}
+        />
+      </div>
 
       {requests.length > 0 && (
         <section className={`${cardClass} mt-6 overflow-hidden border-amber-200`}>

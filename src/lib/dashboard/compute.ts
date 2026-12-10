@@ -100,7 +100,7 @@ type JobLike = { id: string; status: string; openedAt: Date; dueDate: Date | nul
  */
 export function workshopFloor<T extends JobLike>(jobs: T[], today: string) {
   const open = jobs
-    .filter((j) => j.status === "OPEN" || j.status === "IN_PROGRESS")
+    .filter((j) => j.status === "OPEN" || j.status === "IN_PROGRESS" || j.status === "ON_HOLD")
     .map((j) => ({ job: j, days: Math.max(0, daysBetween(iso(j.openedAt), today)), late: !!j.dueDate && iso(j.dueDate) < today }))
     .sort((a, b) => b.days - a.days);
   const from = addDays(today, -90);
@@ -233,3 +233,36 @@ export function servicesDue<V extends { id: string; active?: boolean; engines: {
     .sort((x, y) => (x.service.state === y.service.state ? (x.service.daysLeft ?? 0) - (y.service.daysLeft ?? 0) : x.service.state === "due" ? -1 : 1));
 }
 
+
+// ---------------------------------------------------------------- parts for open jobs
+
+export type PartNeed = { productId: string; title: string; quantity: number };
+export type PartShort = PartNeed & { onHand: number; missing: number };
+
+/**
+ * Which jobs still in the workshop are short of parts. Parts leave the stock only when a job is
+ * done, so stock on hand is shared out to the jobs in the order they are due (then opened):
+ * the first job gets the shelf first, as in a reservation (DockMaster "parts on order").
+ * Returns, per job id, the parts it cannot be given.
+ */
+export function partsShortage(
+  jobs: { id: string; dueDate: Date | null; openedAt: Date; parts: PartNeed[] }[],
+  stock: Record<string, number>,
+): Map<string, PartShort[]> {
+  const left = { ...stock };
+  const order = [...jobs].sort(
+    (a, b) =>
+      (a.dueDate?.getTime() ?? Infinity) - (b.dueDate?.getTime() ?? Infinity) || a.openedAt.getTime() - b.openedAt.getTime(),
+  );
+  const out = new Map<string, PartShort[]>();
+  for (const job of order) {
+    const short: PartShort[] = [];
+    for (const p of job.parts) {
+      const have = Math.max(0, left[p.productId] ?? 0);
+      if (p.quantity > have) short.push({ ...p, onHand: have, missing: p.quantity - have });
+      left[p.productId] = have - Math.min(have, p.quantity);
+    }
+    if (short.length) out.set(job.id, short);
+  }
+  return out;
+}

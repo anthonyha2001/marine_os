@@ -1,13 +1,13 @@
 "use client";
 
 import { useActionState, useTransition } from "react";
-import { Ban, CheckCircle2, Play, RotateCcw, Trash2 } from "lucide-react";
+import { Ban, CheckCircle2, PauseCircle, Play, RotateCcw, Trash2 } from "lucide-react";
 import { deleteJobCard, invoiceJobCard, setJobCardStatus, type WorkshopFormState } from "@/lib/actions/workshop";
 import type { JobStatus } from "@/lib/data/workshop";
 import { useFeedback } from "@/components/feedback";
 import { FormMessage, Kbd, inputClass, labelClass, primaryButton, secondaryButton, secondaryButtonSm } from "@/components/ui";
 
-/** Status buttons: start, done (parts leave stock), reopen, cancel, delete. */
+/** Status buttons: start, hold, resume, done (parts leave stock), reopen, cancel, delete. */
 export function JobActions({ companySlug, jobId, number, status, hasInvoices }: { companySlug: string; jobId: string; number: string; status: JobStatus; hasInvoices: boolean }) {
   const [pending, startTransition] = useTransition();
   const { confirm, toast } = useFeedback();
@@ -30,7 +30,23 @@ export function JobActions({ companySlug, jobId, number, status, hasInvoices }: 
           <Play className="size-4" aria-hidden /> Start work
         </button>
       )}
+      {status === "ON_HOLD" && (
+        <button type="button" disabled={pending} className={secondaryButton} onClick={() => run(() => setJobCardStatus(companySlug, jobId, "IN_PROGRESS"), "Work resumed.")}>
+          <Play className="size-4" aria-hidden /> Resume work
+        </button>
+      )}
       {(status === "OPEN" || status === "IN_PROGRESS") && (
+        <button
+          type="button"
+          disabled={pending}
+          className={secondaryButton}
+          title="Work is stopped: waiting for parts or for the customer"
+          onClick={() => run(() => setJobCardStatus(companySlug, jobId, "ON_HOLD"), `${number} is on hold.`)}
+        >
+          <PauseCircle className="size-4" aria-hidden /> Put on hold
+        </button>
+      )}
+      {(status === "OPEN" || status === "IN_PROGRESS" || status === "ON_HOLD") && (
         <button
           type="button"
           disabled={pending}
@@ -118,7 +134,12 @@ export function JobQuickActions({ companySlug, jobId, number, status }: { compan
           <Play className="size-3.5" aria-hidden /> Start
         </button>
       )}
-      {(status === "OPEN" || status === "IN_PROGRESS") && (
+      {status === "ON_HOLD" && (
+        <button type="button" disabled={pending} className={secondaryButtonSm} onClick={() => set("IN_PROGRESS", `${number}: work resumed.`)}>
+          <Play className="size-3.5" aria-hidden /> Resume
+        </button>
+      )}
+      {(status === "OPEN" || status === "IN_PROGRESS" || status === "ON_HOLD") && (
         <button
           type="button"
           disabled={pending}

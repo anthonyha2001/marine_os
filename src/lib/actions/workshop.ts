@@ -260,10 +260,10 @@ async function stockOut(tx: Tx, companyId: string, jobId: string) {
 }
 
 /**
- * Move a job card along: Open → In progress → Done (parts used leave the stock) and back.
+ * Move a job card along: Open → In progress (or On hold) → Done (parts used leave the stock) and back.
  * Cancel is refused once something was invoiced.
  */
-export async function setJobCardStatus(companySlug: string, jobId: string, status: "OPEN" | "IN_PROGRESS" | "DONE" | "CANCELLED"): Promise<{ error?: string }> {
+export async function setJobCardStatus(companySlug: string, jobId: string, status: "OPEN" | "IN_PROGRESS" | "ON_HOLD" | "DONE" | "CANCELLED"): Promise<{ error?: string }> {
   const { companyId } = await ctx(companySlug);
   const job = await prisma.jobCard.findFirst({ where: { id: jobId, companyId }, select: { status: true, invoices: { where: { status: { not: "CANCELLED" } }, select: { id: true } } } });
   if (!job) return { error: "This job card no longer exists." };

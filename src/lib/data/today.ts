@@ -8,7 +8,7 @@ import { invoicesWithBalance, listReceipts } from "@/lib/data/ledger";
 import { noticesFor } from "@/lib/data/notices";
 import { listCustomers, listOffers } from "@/lib/data/sales";
 import { listVessels } from "@/lib/data/vessels";
-import { listJobCards } from "@/lib/data/workshop";
+import { isActiveJob, listJobCards } from "@/lib/data/workshop";
 import { businessToday } from "@/lib/dates";
 import { canAccessModule, type CompanySlug, type ModuleKey } from "@/lib/permissions";
 import {
@@ -83,7 +83,7 @@ export async function todayData(user: SessionUser, slug: CompanySlug) {
         href: `${c}/appointments?date=${iso(a.date)}`,
       })),
     ...jobs
-      .filter((j) => (j.status === "OPEN" || j.status === "IN_PROGRESS") && inWeek(j.dueDate))
+      .filter((j) => isActiveJob(j.status) && inWeek(j.dueDate))
       .map((j) => ({
         key: `job${j.id}`,
         day: iso(j.dueDate!),

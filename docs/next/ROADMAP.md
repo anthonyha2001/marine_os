@@ -62,10 +62,11 @@ Carried over from phase 1: row selection with a bulk bar (send, export, print se
 - Redesign: Customers, Customer record, Vessels, Vessel record, Statements, Portal messages.
 - **New:** a customer overview page (boats, open jobs, offers, invoices, balance, messages); a vessel service timeline; **service due by engine hours or date**, with a reminder list; customer balance and ageing on the record.
 
-## Phase 5: Workshop
+## Phase 5: Workshop (done 2026-12-10)
 
 - Redesign: Appointments, Job cards board and record, Warranties.
 - **New:** a **planning board** by technician and day (drag to reschedule); time logged per job; parts reserved from stock when added to a job; checklist templates per job type; photos on job cards; "ready to invoice" queue.
+- **Done:** On hold status, parts short, workshop views and planning board, job card page, warranties and appointments figures. **Waiting for approval (schema):** time clock, checklists, photos, hold reason, parts reservation, drag and drop.
 
 ## Phase 6: Point of sale
 

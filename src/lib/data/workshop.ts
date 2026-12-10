@@ -9,9 +9,12 @@ import { DATA_TAG } from "@/lib/cache-tag";
 // Job cards and warranties, cached per company. Actions call updateTag(workshopTag(companyId)).
 export const workshopTag = (companyId: string) => `workshop:${companyId}`;
 
-export const JOB_STATUS = { OPEN: "Open", IN_PROGRESS: "In progress", DONE: "Done", CANCELLED: "Cancelled" } as const;
+// On hold, as in Business Central's service orders: work stopped, waiting for parts or the customer.
+export const JOB_STATUS = { OPEN: "Open", IN_PROGRESS: "In progress", ON_HOLD: "On hold", DONE: "Done", CANCELLED: "Cancelled" } as const;
 export type JobStatus = keyof typeof JOB_STATUS;
-export const JOB_TONE = { OPEN: "blue", IN_PROGRESS: "amber", DONE: "green", CANCELLED: "gray" } as const;
+export const JOB_TONE = { OPEN: "blue", IN_PROGRESS: "amber", ON_HOLD: "red", DONE: "green", CANCELLED: "gray" } as const;
+/** Still in the workshop: not done and not cancelled. */
+export const isActiveJob = (status: string) => status === "OPEN" || status === "IN_PROGRESS" || status === "ON_HOLD";
 
 async function loadJobCards(companyId: string) {
   "use cache";
