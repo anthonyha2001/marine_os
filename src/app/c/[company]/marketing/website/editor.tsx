@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useRef, useState, useTransition } from "react";
-import { ArrowDown, ArrowUp, Check, EyeOff, ImagePlus, Mail, MessageCircle, Pencil, Phone, Star, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, FileText, UserPlus, EyeOff, ImagePlus, Mail, MessageCircle, Pencil, Phone, Star, Trash2, X } from "lucide-react";
 import {
   deleteGalleryItem,
   deleteWebsiteService,
@@ -12,6 +12,7 @@ import {
   saveWebsiteService,
   saveWebsiteSettings,
   setListingFlag,
+  messageToCustomer,
   setMessageHandled,
   setWebsitePublished,
   uploadWebsiteImage,
@@ -527,6 +528,7 @@ const stamp = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle:
 
 export function Inbox({ companySlug, messages }: { companySlug: string; messages: Message[] }) {
   const [pending, start] = useTransition();
+  const { toast } = useFeedback();
   const wa = (phone: string) => {
     let d = phone.replace(/\D/g, "");
     if (d.startsWith("0")) d = `961${d.slice(1)}`;
@@ -565,6 +567,12 @@ export function Inbox({ companySlug, messages }: { companySlug: string; messages
                   <Mail className="size-3.5" aria-hidden /> Email
                 </a>
               )}
+              <button type="button" disabled={pending} onClick={() => start(async () => { const r = await messageToCustomer(companySlug, m.id, "customer"); if (r?.error) toast.error(r.error); })} className={secondaryButtonSm} title="Open the customer: an existing one with the same phone or email, or a new one">
+                <UserPlus className="size-3.5" aria-hidden /> Customer
+              </button>
+              <button type="button" disabled={pending} onClick={() => start(async () => { const r = await messageToCustomer(companySlug, m.id, "offer"); if (r?.error) toast.error(r.error); })} className={secondaryButtonSm} title="Start an offer for this person">
+                <FileText className="size-3.5" aria-hidden /> Offer
+              </button>
               <button type="button" disabled={pending} onClick={() => start(async () => void (await setMessageHandled(companySlug, m.id, m.status !== "HANDLED")))} className={secondaryButtonSm}>
                 <Check className="size-3.5" aria-hidden /> {m.status === "HANDLED" ? "Mark as new" : "Mark handled"}
               </button>

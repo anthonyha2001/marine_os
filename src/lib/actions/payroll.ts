@@ -56,7 +56,7 @@ export async function saveEmployee(companySlug: string, employeeId: string | nul
     await prisma.employee.create({ data: { ...data, companyId } });
   }
   updateTag(payrollTag(companyId));
-  redirect(`/c/${slug}/staff?saved=1`);
+  redirect(employeeId ? `/c/${slug}/staff/${employeeId}?saved=1` : `/c/${slug}/staff?saved=1`);
 }
 
 /** Staff who leave are deactivated (kept for past payrolls), or brought back. */

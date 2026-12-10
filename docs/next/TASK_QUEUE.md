@@ -97,3 +97,13 @@ Stage B approved and built 2026-12-10 (D-066). Stage C (drafts offline) still to
 ## Phase 8: purchasing and suppliers (done 2026-12-10: reorder suggestions, purchase orders list, purchases and suppliers lists, supplier record with price history)
 
 See ROADMAP.md, phase 8.
+
+## Phase 11 (done 2026-12-10)
+
+1. ✔ References: Odoo lead conversion, Odoo Employees / Time Off, Gusto Payroll journal, QuickBooks Payroll Summary.
+2. ✔ Marketing overview; website message → customer / offer.
+3. ✔ Staff list and employee page; payroll list; payroll summary by month.
+
+**Waiting for the owner (schema):**
+- Leave days: a table of leave taken (employee, type annual / sick / unpaid, from, to, days, note) and a yearly allowance per employee; unpaid leave could fill the payroll deduction. Lebanese Labour Code (1946, art. 39): 15 working days of paid annual leave after 12 months of service, weekly rest days and public holidays not counted (WageIndicator Lebanon, NRC employment rights guide). Some sources add 17 / 19 / 21 days at 5 / 10 / 15 years of service after a 2025 amendment: not confirmed from the official text, so to check with the accountant before building.
+- Staff documents: files on the employee (contract, ID copy, NSSF card) with an optional expiry date.

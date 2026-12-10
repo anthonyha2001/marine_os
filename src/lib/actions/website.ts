@@ -13,6 +13,8 @@ import { websiteTag } from "@/lib/data/website";
 import { TRANSACTION_OPTIONS } from "@/lib/item-codes";
 import { nextNumber } from "@/lib/ledger/numbering";
 import { isCompanySlug } from "@/lib/permissions";
+import { redirect } from "next/navigation";
+import { customerNamed } from "@/lib/customer-record";
 
 export type WebsiteFormState = { error?: string; saved?: boolean };
 type Result = { error?: string };
@@ -230,6 +232,39 @@ export async function setMessageHandled(companySlug: string, messageId: string, 
   });
   done(companyId);
   return {};
+}
+
+/**
+ * Website message → customer (Odoo "Convert to opportunity": create a new customer or link an existing
+ * one, found by phone or email so the same person isn't entered twice). The message is marked handled,
+ * then the user goes to the customer, or straight to a new offer for them.
+ */
+export async function messageToCustomer(companySlug: string, messageId: string, then: "customer" | "offer"): Promise<Result> {
+  const { user, slug, companyId } = await ctx(companySlug);
+  const m = await prisma.websiteMessage.findFirst({ where: { id: messageId, companyId } });
+  if (!m) return { error: "This message no longer exists." };
+  const digits = (m.phone ?? "").replace(/\D/g, "");
+  const tail = digits.length >= 7 ? digits.slice(-8) : "";
+  const candidates = await prisma.customer.findMany({
+    where: { OR: [...(m.email ? [{ email: { equals: m.email, mode: "insensitive" as const } }] : []), ...(tail ? [{ phone: { contains: tail.slice(-6) } }] : [])] },
+    select: { id: true, name: true, phone: true, email: true },
+    take: 20,
+  });
+  const same =
+    (m.email && candidates.find((c) => c.email?.toLowerCase() === m.email!.toLowerCase())) ||
+    (tail && candidates.find((c) => (c.phone ?? "").replace(/\D/g, "").endsWith(tail)));
+  let customer: { id: string; name: string };
+  try {
+    customer = same || (await customerNamed(m.name, { phone: m.phone ?? undefined, email: m.email ?? undefined }));
+  } catch {
+    return { error: "The customer couldn't be saved. Try again." };
+  }
+  await prisma.websiteMessage.update({ where: { id: m.id }, data: { status: "HANDLED", handledAt: m.handledAt ?? new Date(), handledByName: m.handledByName ?? user.name } });
+  await prisma.auditLog.create({
+    data: { companyId, userId: user.id, userName: user.name, action: "UPDATE", entity: "WebsiteMessage", entityId: m.id, label: m.name, details: `${same ? "Linked to" : "Made customer"} ${customer.name}` },
+  });
+  done(companyId);
+  redirect(then === "offer" ? `/c/${slug}/offers/new?customer=${customer.id}` : `/c/${slug}/customers/${customer.id}`);
 }
 
 // ── From visitors (public, no login) ──

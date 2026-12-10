@@ -20,7 +20,7 @@ const PATTERNS: [RegExp, ObjectType][] = [
   [/^finance\/credit-notes\/(?!new\b)([^/?#]+)/, "CreditNote"],
   [/^letters\/(?!new\b)([^/?#]+)/, "Letter"],
   [/^pos\/sales\/([^/?#]+)/, "PosSale"],
-  [/^payroll\/([^/?#]+)/, "PayrollRun"],
+  [/^payroll\/(?!summary\b)([^/?#]+)/, "PayrollRun"],
 ];
 
 /** "/c/xpert-marine/invoices/abc" (or "invoices/abc") → { type: "Invoice", id: "abc" }. */

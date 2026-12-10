@@ -17,7 +17,7 @@ Every phase keeps the business logic intact: new features call the existing serv
 | 8 | Purchasing and suppliers | Planned |
 | 9 | Stock and services | Planned |
 | 10 | Money and accounting | Planned |
-| 11 | Marketing and website, people and payroll | Planned |
+| 11 | Marketing and website, people and payroll | Done (leave days and staff documents wait for schema approval) |
 | 12 | Settings, team, audit, recycle bin, login, customer portal | Planned |
 | 13 | Hardening and rollout | Planned |
 

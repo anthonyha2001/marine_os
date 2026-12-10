@@ -195,6 +195,7 @@ export const NAV: NavGroup[] = [
     items: [
       { label: "Staff", path: "staff", module: "payroll", icon: "staff" },
       { label: "Payroll", path: "payroll", module: "payroll", icon: "payroll" },
+      { label: "Payroll summary", path: "payroll/summary", module: "payroll", icon: "forecast" },
       { label: "New employee", path: "staff?new=1", module: "payroll", hidden: true, create: true },
     ],
   },

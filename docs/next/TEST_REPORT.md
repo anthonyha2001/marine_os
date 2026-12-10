@@ -140,3 +140,10 @@ Screenshots: `docs/next/shots/phase-7/`.
 - Browser (Eliche Radice, manager; shots in `docs/next/shots/phase-7b`): browser set offline, 2 oil filters sold for cash → "Sale OFF-F6H-0001 kept on this till", 1 waiting; back online → sent as POS-2026-00001 with its journal entry, flagged "stock went to −2"; the same sale replayed from the device → no second sale; Mark checked cleared the list; a planted unsent sale of the shift disabled Close shift with the reason; production build: reload while offline → till starts, card sale OFF-ZDV-0001 kept, sent on reconnect; online sale still saved normally.
 - Found: on the dev server only, a page reloaded while offline shows but its scripts don't start (the dev server's live-reload); in the production build they do. Test offline reloads on a build.
 - Test sales, shift, rate, journal entries, log rows removed and counters put back.
+
+## Phase 11 (2026-12-10)
+
+- `npm test`: 41 pass (new `src/lib/payroll-summary.test.ts`: drafts left out, weekly runs grouped by month, unpaid approved runs, year totals, service length; registry ignores `payroll/summary`). `tsc` and eslint clean.
+- Browser (Xpert Marine; shots in `docs/next/shots/phase-11`, 1440 light and 390 dark): a contact message sent from the public contact page showed on the overview (To answer 1); "Offer" made customer Karim and opened a new offer with him filled in; "Customer" then opened the same customer (no duplicate); December payroll created and approved: summary gross $3,800.00, employee NSSF $114.00, net $3,686.00, employer NSSF $855.00 (22.5%), cost $4,655.00; employee page shows the payroll; Edit → Save returns to the employee.
+- Found: after adding a server action the running dev server answered "reading 'apply'" until restarted (stale module, dev only).
+- Test message, customer, payroll, counter and log rows removed.

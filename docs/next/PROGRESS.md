@@ -115,3 +115,11 @@ References first (Shopify POS, Odoo, web.dev). Pages opened while online are **k
 - Connection back: waiting sales go out by themselves (at once, then every 30 s), get their POS number and are posted exactly like other counter sales. Sending twice records once.
 - Close shift is blocked on that till until its offline sales of the shift are sent; the strip turns amber after 24 hours.
 - Counter sales: new views "Made offline" and, for managers, "To check" (price changed, stock below zero) with "Mark checked". The sale page and the receipt show the offline number.
+
+## Phase 11: marketing, website, people and payroll (done 2026-12-10)
+
+- Marketing overview: messages to answer, requests in the last 30 days, website status. Placeholder cards removed.
+- Website inbox: "Customer" and "Offer" on each message (reuses an existing customer with the same phone or email).
+- Staff list with Active / Left views; new employee page with pay history and this year's totals.
+- Payroll list with Draft / Approved / Paid views; new Payroll summary by month (People → Payroll summary).
+- Not built, needs new tables (waiting for approval): leave days, staff documents.

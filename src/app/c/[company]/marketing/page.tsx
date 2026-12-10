@@ -1,70 +1,96 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowUpRight, BadgePercent, Globe, Mail, MessageSquareQuote, Send, Share2 } from "lucide-react";
+import { ArrowUpRight, Globe, Inbox } from "lucide-react";
 import { requireModule } from "@/lib/auth";
-import { getSite, unreadWebsiteMessages } from "@/lib/data/website";
+import { getSite, websiteMessages } from "@/lib/data/website";
+import { addDays } from "@/lib/dashboard/compute";
+import { businessToday } from "@/lib/dates";
 import { COMPANIES } from "@/lib/permissions";
-import { Badge, PageHeader, cardClass } from "@/components/ui";
+import { Badge, PageHeader, secondaryButton } from "@/components/ui";
+import { Card, CardLink, Facts, MetricStrip } from "@/components/kit";
 
-// Marketing hub: one card per tool. The website is first; the others are built one by one.
-const NEXT = [
-  { icon: Share2, title: "Social media", text: "Plan and prepare posts for Facebook and Instagram from your products and projects." },
-  { icon: Send, title: "Campaigns", text: "Email and WhatsApp messages to customer groups: season offers, service reminders." },
-  { icon: BadgePercent, title: "Promotions", text: "Discount codes and seasonal offers, usable at the till and on quotes." },
-  { icon: MessageSquareQuote, title: "Reviews", text: "Ask happy customers for a review after a job, and show the best ones on your website." },
-  { icon: Mail, title: "Newsletter", text: "Collect subscribers on the website and send them news." },
-];
+// Marketing overview (D-067): what the website brings in, and the messages still to answer.
+// Only tools that exist are shown; the ones not built yet are in the roadmap, not here.
+
+const KIND: Record<string, string> = { CONTACT: "Message", QUOTE: "Quote request", BOOKING: "Booking request" };
+const stamp = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Beirut" });
 
 async function Hub({ params }: { params: Promise<{ company: string }> }) {
   const { company } = await params;
   const { slug } = await requireModule(company, "marketing");
-  const [site, unread] = await Promise.all([getSite(slug), unreadWebsiteMessages(slug)]);
+  const [site, messages] = await Promise.all([getSite(slug), websiteMessages(slug)]);
   const base = `/c/${slug}/marketing`;
+  const inbox = `${base}/website?tab=messages`;
+  const since = new Date(`${addDays(businessToday(), -30)}T00:00:00Z`);
+  const recent = messages.filter((m) => m.createdAt >= since);
+  const unread = messages.filter((m) => m.status === "NEW");
+  const count = (kind: string) => recent.filter((m) => m.kind === kind).length;
+  const pages = site.pages.filter((p) => p.published).length;
+
   return (
     <>
-      <PageHeader eyebrow={COMPANIES[slug].name} title="Marketing" description="Your tools to reach customers. Start with the website; more tools are coming one by one." />
+      <PageHeader
+        eyebrow={COMPANIES[slug].name}
+        title="Marketing"
+        description="What your website brings in, and the messages still to answer."
+        action={
+          <Link href={`${base}/website`} className={secondaryButton}>
+            <Globe className="size-4" aria-hidden /> Website editor
+          </Link>
+        }
+      />
 
-      <div className="mt-6 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-        <Link href={`${base}/website`} className={`${cardClass} group flex flex-col p-6 transition hover:-translate-y-0.5 hover:shadow-lg`}>
-          <div className="flex items-start justify-between gap-3">
-            <span className="flex size-11 items-center justify-center rounded-xl bg-brand-soft text-brand">
-              <Globe className="size-5" aria-hidden />
-            </span>
-            <Badge tone={site.published ? "green" : "amber"}>{site.published ? "Published" : "Not published"}</Badge>
-          </div>
-          <h2 className="mt-4 text-lg font-semibold text-navy">Website</h2>
-          <p className="mt-1 flex-1 text-sm text-muted">Texts, photos, services and gallery of your public website. Products come from the system automatically.</p>
-          <dl className="mt-5 grid grid-cols-3 gap-3 border-t border-border pt-4 text-center text-sm">
-            <div>
-              <dt className="text-xs text-muted">Products</dt>
-              <dd className="font-semibold text-navy">{site.listings.length}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted">Photos</dt>
-              <dd className="font-semibold text-navy">{site.gallery.length}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted">New messages</dt>
-              <dd className={`font-semibold ${unread ? "text-danger" : "text-navy"}`}>{unread}</dd>
-            </div>
-          </dl>
-          <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-brand">
-            Open the website editor <ArrowUpRight className="size-4 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden />
-          </span>
-        </Link>
+      <div className="mt-6">
+        <MetricStrip
+          metrics={[
+            { label: "To answer", value: String(unread.length), hint: "new website messages", tone: unread.length ? "danger" : undefined, href: inbox },
+            { label: "Quote requests", value: String(count("QUOTE")), hint: "last 30 days" },
+            { label: "Booking requests", value: String(count("BOOKING")), hint: "last 30 days" },
+            { label: "Messages", value: String(count("CONTACT")), hint: "last 30 days" },
+          ]}
+        />
+      </div>
 
-        {NEXT.map((t) => (
-          <div key={t.title} className={`${cardClass} flex flex-col p-6 opacity-75`}>
-            <div className="flex items-start justify-between gap-3">
-              <span className="flex size-11 items-center justify-center rounded-xl bg-surface-2 text-muted">
-                <t.icon className="size-5" aria-hidden />
-              </span>
-              <Badge tone="gray">Coming next</Badge>
-            </div>
-            <h2 className="mt-4 text-lg font-semibold text-navy">{t.title}</h2>
-            <p className="mt-1 text-sm text-muted">{t.text}</p>
-          </div>
-        ))}
+      <div className="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <Card title="To answer" icon={Inbox} count={unread.length} action={<CardLink href={inbox}>All messages</CardLink>} flush>
+          {unread.length === 0 ? (
+            <p className="px-4 py-6 text-center text-sm text-muted">Nothing waiting. Messages, quote requests and booking requests from the website arrive here.</p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {unread.slice(0, 8).map((m) => (
+                <li key={m.id}>
+                  <Link href={inbox} className="block px-4 py-3 hover:bg-surface-2">
+                    <p className="flex flex-wrap items-center gap-2 text-sm">
+                      <span className="font-medium text-foreground">{m.name}</span>
+                      <Badge tone={m.kind === "QUOTE" ? "blue" : m.kind === "BOOKING" ? "amber" : "gray"}>{KIND[m.kind] ?? m.kind}</Badge>
+                      <span className="text-xs text-subtle">{stamp.format(m.createdAt)}</span>
+                    </p>
+                    <p className="mt-0.5 line-clamp-1 text-[13px] text-muted">
+                      {m.productName ? `${m.productName}: ` : ""}
+                      {m.message}
+                    </p>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+
+        <Card title="Website" icon={Globe} action={<CardLink href={`${base}/website`}>Edit</CardLink>}>
+          <Facts
+            items={[
+              { label: "Status", value: <Badge tone={site.published ? "green" : "amber"}>{site.published ? "Published" : "Not published"}</Badge> },
+              { label: "Pages", value: String(pages) },
+              { label: "Products shown", value: String(site.listings.length) },
+              { label: "Gallery photos", value: String(site.gallery.length) },
+            ]}
+          />
+          {site.published && (
+            <a href={`/site/${slug}`} target="_blank" rel="noopener" className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-brand hover:underline">
+              Open the website <ArrowUpRight className="size-4" aria-hidden />
+            </a>
+          )}
+        </Card>
       </div>
     </>
   );
