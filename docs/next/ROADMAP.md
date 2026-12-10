@@ -74,7 +74,7 @@ Carried over from phase 1: row selection with a bulk bar (send, export, print se
 - **New:** faster product search and favourites grid, held sales, customer lookup at the till, a clearer end-of-day close with cash count.
 - **Done:** best-seller tiles, held sales (this till), customer search, count by note, card check at closing, shifts and sales on the kit. **Waiting for approval (schema):** held sales across tills, saving the note count.
 
-## Phase 7: Offline mode
+## Phase 7: Offline mode (stage A done 2026-12-10; stage B waiting for the design review)
 
 Keep working through internet and power cuts. Today the app is installable but shows only "You're offline" without a connection.
 

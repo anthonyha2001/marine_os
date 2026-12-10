@@ -82,6 +82,18 @@ A task is done only when it works, meets the design system, has its states (load
 **Waiting for the owner (schema):** held sales shared between tills (needs a table); counted notes saved with the shift.
 **Still not done:** table density and column choice, combobox, date and money fields (carried since phase 1).
 
-## Phase 7: offline mode (next, on the owner's command)
+## Phase 7: offline mode, stage A (done 2026-12-10)
 
-See ROADMAP.md, phase 7.
+1. ✔ References: Shopify POS offline, Odoo offline mode, web.dev offline cookbook (sources in `marine-erp-references.md`).
+2. ✔ Service worker: pages network first; each staff page opened is kept on the device (80 at most) with the time it was saved, plus the scripts and styles it needs; offline, a page not kept shows the list of pages that are.
+3. ✔ Customers, vessels, stock, workshop, invoices and offers saved in the background every 2 hours at most (not on data-saver connections).
+4. ✔ Offline banner with the saved time; "Back online, load the latest"; forms stopped offline with "Nothing was sent".
+5. ✔ Saved pages, held sales and save times deleted when the sign-in page is reached (sign-out or session ended).
+6. ✔ Stage B design written for review: `docs/next/OFFLINE_TILL_DESIGN.md`.
+
+**Waiting for the owner:** the decisions in OFFLINE_TILL_DESIGN.md (receipt number, cards, prices, stock, shift close, limits) and the schema change before stage B. Stage C (drafts offline) after B.
+**Still not done:** table density and column choice, combobox, date and money fields (carried since phase 1).
+
+## Phase 8: purchasing and suppliers (next, on the owner's command)
+
+See ROADMAP.md, phase 8.

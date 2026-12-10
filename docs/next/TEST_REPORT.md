@@ -101,3 +101,15 @@ Screenshots: `docs/next/shots/phase-5/` (light at 1920/1440/1280/1024, phones at
 
 The demo database has no till sales, so the tiles are empty until the first sale.
 Screenshots: `docs/next/shots/phase-6/`.
+
+## Phase 7, stage A (2026-12-10)
+
+| Check | Result |
+|---|---|
+| Typecheck, lint | Clean |
+| `npm test` | 26 / 26 pass |
+| Production build, offline (port 3200, browser set offline) | Customers list saved in the background opens offline, styled and working, with the banner; an unsaved page shows the saved-pages list; a form submit is stopped with "Nothing was sent"; reconnecting shows "Back online"; signing out empties the saved pages |
+| Fixed during testing | Background saving blocked by React's double effect in development; scripts and styles of background-saved pages not kept; saved files not found (Vary header) |
+
+Note: in development (`next dev`) a saved page shows its content offline but its scripts don't start, because the dev server loads code on demand. Use a production build to try offline mode.
+Screenshots: `docs/next/shots/phase-7/`.

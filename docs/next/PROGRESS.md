@@ -81,3 +81,7 @@ References first (DockMaster, Odoo Field Service, Business Central, RepairDesk).
 ## Phase 6: point of sale (done 2026-12-10)
 
 References first (Odoo POS, Shopify POS, Lightspeed). The till shows **best-seller tiles** (last 90 days). Sales can be **held** and resumed on the same till. **Customers** are found by name or phone. **Closing a shift** can count note by note in USD and LBP, and shows card takings to check against the card machine. **Shifts** and **counter sales** moved onto the list layout, with a "Short or over" view. Fixed: an empty sale showed "LBP -0".
+
+## Phase 7: offline mode, stage A (done 2026-12-10)
+
+References first (Shopify POS, Odoo, web.dev). Pages opened while online are **kept on the device** and shown when the connection drops, with a banner giving the time they were saved. Customers, vessels, stock, workshop, invoices and offers are **saved in the background**. A page that wasn't saved shows the list of those that were. **Forms are stopped** while offline with "Nothing was sent". **Signing out deletes** everything kept on the device. Selling offline (stage B) is written up for the owner's review in OFFLINE_TILL_DESIGN.md.

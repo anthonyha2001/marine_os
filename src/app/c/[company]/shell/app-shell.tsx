@@ -8,6 +8,7 @@ import { applyTheme, prefs, usePrefs } from "@/lib/shell/prefs";
 import { OBJECT_LABEL, objectFromPath } from "@/lib/shell/registry";
 import { FeedbackProvider } from "@/components/feedback";
 import { InstallApp } from "@/components/install-app";
+import { OfflineStatus } from "@/components/offline";
 import { KeyboardShortcuts } from "../keyboard-shortcuts";
 import { CommandPalette } from "./command-palette";
 import { Flash } from "./flash";
@@ -107,6 +108,7 @@ export function AppShell({
 
         <div className={collapsed ? "lg:pl-[60px]" : "lg:pl-[244px]"}>
           <Topbar base={base} groups={allGroups} company={company} notices={notices} onMenu={() => setDrawer(true)} collapsed={collapsed} onToggleMenu={toggle} />
+          <OfflineStatus companySlug={company.slug} />
           <main className="mx-auto w-full max-w-[1440px] px-4 py-5 sm:px-6 lg:px-8 lg:py-6">
             <SectionTabs base={base} groups={sidebarGroups} counts={tabCounts} alwaysVisible={collapsed} />
             {children}
