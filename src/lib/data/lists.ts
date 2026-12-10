@@ -175,7 +175,7 @@ async function loadOfferPage(companyId: string, q: string, page: number, view: O
     prisma.offer.findMany({
       where,
       select: {
-        id: true, number: true, customerId: true, customerName: true, subject: true, offerDate: true, validUntil: true, status: true, totalTTC: true, totalHT: true,
+        id: true, number: true, customerId: true, customerName: true, subject: true, offerDate: true, validUntil: true, status: true, lostReason: true, totalTTC: true, totalHT: true,
         // Any invoice (even cancelled) blocks deleting the offer; non-cancelled ones count as invoiced.
         invoices: { select: { status: true, totalTTC: true } },
       },

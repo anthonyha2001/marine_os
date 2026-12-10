@@ -13,12 +13,15 @@ export async function OfferView({
   pdfHref,
   where,
   responded,
+  preview = false,
 }: {
   slug: CompanySlug;
   offerId: string;
   pdfHref: string;
   where: { shareToken: string } | { portalToken: string; offerId: string };
   responded: { at: Date | null; name: string | null };
+  /** Staff preview: same page, but the answer buttons are shown disabled so nothing can be answered. */
+  preview?: boolean;
 }) {
   const offer = await getOffer(slug, offerId);
   if (!offer) return <p className="text-muted">This offer is no longer available.</p>;
@@ -96,7 +99,15 @@ export async function OfferView({
         <section className={`${cardClass} p-5`}>
           <h2 className="font-semibold text-navy">Your answer</h2>
           <p className="mb-4 mt-1 text-sm text-muted">By accepting, you agree to the offer and its terms as shown in the PDF.</p>
-          <OfferResponse where={where} />
+          {preview ? (
+            <div className="flex flex-wrap gap-2" aria-disabled="true">
+              <span className="inline-flex h-10 cursor-not-allowed items-center rounded-lg bg-navy px-4 text-sm font-medium text-[#fff] opacity-50">Accept the offer</span>
+              <span className="inline-flex h-10 cursor-not-allowed items-center rounded-lg border border-border px-4 text-sm font-medium opacity-50">Decline</span>
+              <span className="w-full text-xs text-muted">Preview: the customer answers here with their name, an optional note and, if they decline, a reason.</span>
+            </div>
+          ) : (
+            <OfferResponse where={where} />
+          )}
         </section>
       )}
       {responded.at && !open && (

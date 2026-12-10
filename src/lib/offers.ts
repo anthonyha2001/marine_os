@@ -13,6 +13,25 @@ export function isOfferStatus(value: string): value is OfferStatus {
   return value in OFFER_STATUSES;
 }
 
+/**
+ * Why an offer was lost, from a fixed list so it can be counted (Odoo CRM "lost reasons").
+ * NO_ANSWER is for offers closed by us after the customer never replied.
+ */
+export const LOST_REASONS = {
+  PRICE: "Price too high",
+  TIMING: "Timing, not now",
+  COMPETITOR: "Went with another supplier",
+  NO_NEED: "No longer needed",
+  NO_ANSWER: "No answer from the customer",
+  OTHER: "Other",
+} as const;
+export type LostReason = keyof typeof LOST_REASONS;
+export function isLostReason(value: unknown): value is LostReason {
+  return typeof value === "string" && value in LOST_REASONS;
+}
+/** The reasons a customer can give when declining online (not "no answer"). */
+export const CUSTOMER_LOST_REASONS = (Object.keys(LOST_REASONS) as LostReason[]).filter((r) => r !== "NO_ANSWER");
+
 /** Suggested protective markings, printed at the top and bottom of every page. */
 export const MARKING_SUGGESTIONS = [
   "COMMERCIAL IN CONFIDENCE",

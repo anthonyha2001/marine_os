@@ -3,7 +3,7 @@
 import { useOptimistic, useTransition } from "react";
 import { useFeedback } from "@/components/feedback";
 import { setOfferStatus } from "@/lib/actions/offers";
-import { OFFER_STATUSES, type OfferStatus } from "@/lib/offers";
+import { LOST_REASONS, OFFER_STATUSES, type OfferStatus } from "@/lib/offers";
 
 const STATUS_STYLE: Record<OfferStatus, string> = {
   DRAFT: "bg-gray-100 text-muted",
@@ -16,18 +16,30 @@ const STATUS_STYLE: Record<OfferStatus, string> = {
 export function StatusSelect({ companySlug, offerId, status }: { companySlug: string; offerId: string; status: OfferStatus }) {
   const [shown, setShown] = useOptimistic(status);
   const [pending, startTransition] = useTransition();
-  const { toast } = useFeedback();
+  const { askReason, toast } = useFeedback();
 
   return (
     <select
       value={shown}
       disabled={pending}
-      onChange={(e) => {
+      onChange={async (e) => {
         const next = e.target.value as OfferStatus;
+        // A lost offer gets a reason, so the lost offers can be counted by reason.
+        const reason =
+          next === "REJECTED"
+            ? await askReason({
+                title: "Why was this offer lost?",
+                message: "The reasons are counted on the Offers page, under Rejected.",
+                reasonLabel: "Reason",
+                confirmLabel: "Mark as rejected",
+                choices: Object.entries(LOST_REASONS).map(([value, label]) => ({ value, label })),
+              })
+            : undefined;
+        if (reason === null) return;
         startTransition(async () => {
           setShown(next);
           try {
-            await setOfferStatus(companySlug, offerId, next);
+            await setOfferStatus(companySlug, offerId, next, reason);
           } catch {
             toast.error("The status couldn't be saved. Check your connection and try again.");
           }

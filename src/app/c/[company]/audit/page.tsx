@@ -9,8 +9,8 @@ import { Badge, EmptyState, PageHeader, cardClass, inputClass, secondaryButton, 
 
 type Search = { user?: string; entity?: string; q?: string; from?: string; to?: string };
 const stamp = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Beirut" });
-const TONE = { CREATE: "green", UPDATE: "blue", DELETE: "red" } as const;
-const ACTION = { CREATE: "Created", UPDATE: "Changed", DELETE: "Deleted" } as const;
+const TONE = { CREATE: "green", UPDATE: "blue", DELETE: "red", SEND: "amber" } as const;
+const ACTION = { CREATE: "Created", UPDATE: "Changed", DELETE: "Deleted", SEND: "Sent" } as const;
 const ENTITY: Record<string, string> = {
   Invoice: "Invoice", Offer: "Offer", CreditNote: "Credit note", CustomerReceipt: "Customer receipt", Voucher: "Voucher", SupplierPayment: "Supplier payment",
   Purchase: "Purchase", PurchaseOrder: "Purchase order", Product: "Product / service", Customer: "Customer", Supplier: "Supplier", Vessel: "Vessel", User: "User",

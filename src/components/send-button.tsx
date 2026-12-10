@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Copy, Mail, MessageCircle, Send } from "lucide-react";
-import { prepareSend, type SendKind, type SendResult } from "@/lib/actions/send";
+import { logSent, prepareSend, type SendChannel, type SendKind, type SendResult } from "@/lib/actions/send";
 import { useFeedback } from "@/components/feedback";
 import { secondaryButton, secondaryButtonSm } from "@/components/ui";
 
@@ -26,6 +26,10 @@ export function SendButton({ companySlug, kind, id, label = "Send", small = fals
   const [ready, setReady] = useState<SendResult | null>(null);
   const [pending, startTransition] = useTransition();
   const { toast } = useFeedback();
+  // Reminders and follow-ups are recorded on the document when a channel is opened.
+  const record = (channel: SendChannel) => {
+    if (kind === "reminder" || kind === "followup") logSent(companySlug, kind, id, channel, ready?.stage).catch(() => {});
+  };
 
   const prepare = () =>
     startTransition(async () => {
@@ -60,7 +64,10 @@ export function SendButton({ companySlug, kind, id, label = "Send", small = fals
                 href={`https://wa.me/${waNumber(ready.phone)}?text=${encodeURIComponent(ready.message ?? "")}`}
                 target="_blank"
                 rel="noopener"
-                onClick={() => setOpen(false)}
+                onClick={() => {
+                  record("whatsapp");
+                  setOpen(false);
+                }}
                 className="flex items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-surface-2"
               >
                 <MessageCircle className="size-4 text-success" aria-hidden />
@@ -72,7 +79,10 @@ export function SendButton({ companySlug, kind, id, label = "Send", small = fals
               <a
                 role="menuitem"
                 href={`mailto:${ready.email ?? ""}?subject=${encodeURIComponent(ready.subject ?? "")}&body=${encodeURIComponent(ready.message ?? "")}`}
-                onClick={() => setOpen(false)}
+                onClick={() => {
+                  record("email");
+                  setOpen(false);
+                }}
                 className="flex items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-surface-2"
               >
                 <Mail className="size-4 text-brand" aria-hidden />
@@ -91,6 +101,7 @@ export function SendButton({ companySlug, kind, id, label = "Send", small = fals
                   } catch {
                     toast.info(ready.url ?? "");
                   }
+                  record("link");
                   setOpen(false);
                 }}
                 className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-surface-2"

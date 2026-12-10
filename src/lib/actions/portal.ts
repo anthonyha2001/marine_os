@@ -1,5 +1,6 @@
 "use server";
 
+import { isLostReason } from "@/lib/offers";
 import { refresh, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -22,6 +23,7 @@ export type PortalState = { error?: string; done?: boolean };
 const respondSchema = z.object({
   name: z.string().trim().min(2, "Enter your name").max(120),
   note: z.string().trim().max(1000).optional().transform((v) => v || null),
+  reason: z.string().optional().transform((v) => (isLostReason(v) && v !== "NO_ANSWER" ? v : null)),
 });
 
 /** Accept or decline an offer online. */
@@ -39,7 +41,13 @@ export async function respondToOffer(
   if (decision === "ACCEPT" && offer.validUntil.toISOString().slice(0, 10) < businessToday()) return { error: "This offer has expired. Please contact us for an updated offer." };
   await prisma.offer.update({
     where: { id: offer.id },
-    data: { status: decision === "ACCEPT" ? "ACCEPTED" : "REJECTED", respondedAt: new Date(), respondedName: parsed.data.name, customerNote: parsed.data.note },
+    data: {
+      status: decision === "ACCEPT" ? "ACCEPTED" : "REJECTED",
+      respondedAt: new Date(),
+      respondedName: parsed.data.name,
+      customerNote: parsed.data.note,
+      lostReason: decision === "DECLINE" ? parsed.data.reason : null,
+    },
   });
   updateTag(salesTags.offers(offer.companyId));
   return { done: true };

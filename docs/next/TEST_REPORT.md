@@ -50,3 +50,15 @@ Screenshots: `docs/next/shots/phase-2/` (today and owner, light at five widths, 
 
 Screenshots: `docs/next/shots/phase-3/` (lists at 1920, 1440, 1280, 1024; records, menus and the duplicate form at 1440; phones at 390; dark at 1440).
 
+### Phase 3 additions (2026-12-10)
+
+| Check | Result |
+|---|---|
+| Typecheck, lint | Clean |
+| `npm test` | 22 / 22 pass (new: reminder stages) |
+| Migration on the local database | Applied; schema and database match (`prisma migrate diff`: no difference) |
+| Lost reason | XM-OF-2026-0004 marked Rejected with "Price too high": saved, shown in the row and the breakdown; then set back to Sent (reason cleared) |
+| Reminder history | Copy link on XM-INV-2026-0003 recorded "Final notice · copied link"; shown on the invoice; the test row was then removed |
+| Line margins | XM-OF-2026-0004: engine $14,065 − cost $10,900 = $3,165 (23%); total $3,525 (24%), same as the offer page |
+| Customer preview | Opens read-only, answer buttons disabled |
+

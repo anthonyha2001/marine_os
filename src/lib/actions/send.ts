@@ -8,14 +8,14 @@ import { requireModule } from "@/lib/auth";
 import { companyIdFor } from "@/lib/data/inventory";
 import { salesTags } from "@/lib/data/sales";
 import { COMPANIES } from "@/lib/permissions";
-import { reminderStage } from "@/lib/dashboard/compute";
+import { REMINDER_LABEL, reminderStage } from "@/lib/dashboard/compute";
 
 // Prepares a message with a private link to a document, for the "Send" button (WhatsApp or email).
 
 // "reminder": a polite payment reminder for an unpaid invoice (what is still due, days late).
 // "followup": a nudge about an offer still waiting for an answer.
 export type SendKind = "invoice" | "reminder" | "offer" | "followup" | "statement" | "portal";
-export type SendResult = { error?: string; phone?: string | null; email?: string | null; subject?: string; message?: string; url?: string };
+export type SendResult = { error?: string; phone?: string | null; email?: string | null; subject?: string; message?: string; url?: string; stage?: string };
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 const day = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" });
@@ -90,6 +90,7 @@ export async function prepareSend(companySlug: string, kind: SendKind, id: strin
       subject: text[0],
       message: `${text[1]}${sign}`,
       url,
+      stage: REMINDER_LABEL[stage],
     };
   }
   if (kind === "followup") {
@@ -138,4 +139,27 @@ export async function prepareSend(companySlug: string, kind: SendKind, id: strin
         : `Dear ${customer.contactName ?? customer.name},\n\nHere is your private customer portal: your boats, invoices and offers, and you can book appointments online:\n${url}\nPlease keep this link private.${sign}`,
     url,
   };
+}
+
+const CHANNELS = { whatsapp: "WhatsApp", email: "email", link: "copied link" } as const;
+export type SendChannel = keyof typeof CHANNELS;
+
+/**
+ * Record that a payment reminder or an offer follow-up was opened in WhatsApp or email (or its
+ * link copied), so the team sees who was chased and when (Xero keeps reminders in the invoice
+ * history; Odoo keeps the last and next reminder). We can't see whether the message was then sent.
+ */
+export async function logSent(companySlug: string, kind: SendKind, id: string, channel: SendChannel, stage?: string) {
+  if ((kind !== "reminder" && kind !== "followup") || !(channel in CHANNELS)) return;
+  const { user, slug } = await requireModule(companySlug, kind === "reminder" ? "invoices" : "offers");
+  const companyId = await companyIdFor(slug);
+  const doc =
+    kind === "reminder"
+      ? await prisma.invoice.findFirst({ where: { id, companyId }, select: { number: true } })
+      : await prisma.offer.findFirst({ where: { id, companyId }, select: { number: true } });
+  if (!doc) return;
+  const what = kind === "reminder" ? (stage && Object.values(REMINDER_LABEL).includes(stage as never) ? stage : "Payment reminder") : "Follow-up";
+  await prisma.auditLog.create({
+    data: { companyId, userId: user.id, userName: user.name, action: "SEND", entity: kind === "reminder" ? "Invoice" : "Offer", entityId: id, label: doc.number, details: `${what} · ${CHANNELS[channel]}` },
+  });
 }

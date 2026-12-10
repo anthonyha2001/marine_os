@@ -7,8 +7,8 @@ import { requireModule } from "@/lib/auth";
 import { JobCardDialog, OfferJobsDialog } from "@/components/job-dialogs";
 import { ShareOfferButton } from "@/components/share-link";
 import { listJobCards } from "@/lib/data/workshop";
-import { getOffer } from "@/lib/data/sales";
-import { OFFER_STATUSES } from "@/lib/offers";
+import { getOffer, sentLog } from "@/lib/data/sales";
+import { LOST_REASONS, OFFER_STATUSES, isLostReason } from "@/lib/offers";
 import { COMPANIES, can, canAccessModule, isAdmin } from "@/lib/permissions";
 import { deleteOffer } from "@/lib/actions/offers";
 import { DeleteButton } from "@/components/delete-button";
@@ -45,7 +45,7 @@ async function OfferPage({
   const [{ company, offerId }, { saved, invoiced, invoice, related, job }] = await Promise.all([params, searchParams]);
   const { user, slug } = await requireModule(company, "offers");
   const canWorkshop = canAccessModule(user, slug, "workshop");
-  const [offer, data, jobs, costs] = await Promise.all([getOffer(slug, offerId), offerEditorData(slug), canWorkshop ? listJobCards(slug) : [], companyIdFor(slug).then((id) => averageCosts(id))]);
+  const [offer, data, jobs, costs, followUps] = await Promise.all([getOffer(slug, offerId), offerEditorData(slug), canWorkshop ? listJobCards(slug) : [], companyIdFor(slug).then((id) => averageCosts(id)), sentLog(slug, "Offer", offerId)]);
   if (!offer) notFound();
   const today = businessToday();
   const waitingDays = Math.round((Date.parse(today) - offer.offerDate.getTime()) / 86_400_000);
@@ -82,12 +82,17 @@ async function OfferPage({
         ? {
             label: expired ? "Expired" : "Waiting for an answer",
             value: expired ? dateFormat.format(offer.validUntil) : `${waitingDays} day${waitingDays === 1 ? "" : "s"}`,
-            hint: expired ? "worth a call to renew it" : `valid until ${dateFormat.format(offer.validUntil)}`,
+            hint: [
+              expired ? "worth a call to renew it" : `valid until ${dateFormat.format(offer.validUntil)}`,
+              followUps.length ? `followed up ${followUps.length}×, last ${dateFormat.format(followUps[0].createdAt)}` : null,
+            ]
+              .filter(Boolean)
+              .join(" · "),
             tone: expired || waitingDays >= 14 ? "danger" : "default",
           }
         : offer.status === "DRAFT"
           ? { label: "Not sent yet", value: "Draft", hint: `valid until ${dateFormat.format(offer.validUntil)} once sent` }
-          : { label: "Declined", value: offer.respondedAt ? dateFormat.format(offer.respondedAt) : "—", hint: offer.customerNote ?? "no reason given" },
+          : { label: "Declined", value: offer.respondedAt ? dateFormat.format(offer.respondedAt) : "—", hint: [isLostReason(offer.lostReason) ? LOST_REASONS[offer.lostReason] : null, offer.customerNote].filter(Boolean).join(" · ") || "no reason recorded" },
   ];
   const offerJobs = jobs.filter((j) => j.offer?.id === offer.id);
   const here = `/c/${slug}/offers/${offer.id}`;
@@ -226,6 +231,7 @@ async function OfferPage({
           offerDate: iso(offer.offerDate),
           validUntil: iso(offer.validUntil),
         }}
+        costs={Object.fromEntries(costs)}
       />
     </>
   );

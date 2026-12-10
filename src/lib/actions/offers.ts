@@ -14,7 +14,7 @@ import { salesTags } from "@/lib/data/sales";
 import { TRANSACTION_OPTIONS } from "@/lib/item-codes";
 import {
   MAX_INSTALLMENTS,
-  isOfferStatus,
+  isLostReason, isOfferStatus,
   isPaymentPlan,
   lineTotal,
   offerTotals,
@@ -52,6 +52,7 @@ const offerSchema = z
     offerDate: date,
     validUntil: date,
     status: z.string().refine(isOfferStatus, "Unknown status"),
+    lostReason: z.string().optional(),
     marking: text(100),
     intro: text(5000),
     terms: text(10000),
@@ -111,6 +112,7 @@ function offerData(data: OfferInput, customerId: string | null) {
     offerDate: new Date(`${data.offerDate}T00:00:00Z`),
     validUntil: new Date(`${data.validUntil}T00:00:00Z`),
     status: data.status,
+    lostReason: data.status === "REJECTED" && isLostReason(data.lostReason) ? data.lostReason : null,
     marking: data.marking,
     intro: data.intro,
     terms: data.terms,
@@ -300,6 +302,12 @@ export async function duplicateOffer(companySlug: string, offerId: string) {
       data: {
         ...fields,
         status: "DRAFT",
+        // A copy is a new offer: no share link, no customer answer, no lost reason.
+        shareToken: null,
+        respondedAt: null,
+        respondedName: null,
+        customerNote: null,
+        lostReason: null,
         offerDate: today,
         validUntil: new Date(today.getTime() + validity),
         number: await nextOfferNumber(tx, slug, today.getUTCFullYear()),
@@ -339,11 +347,13 @@ export async function duplicateOffer(companySlug: string, offerId: string) {
 }
 
 /** Change an offer's status from the list without opening it (allowed even when invoiced). */
-export async function setOfferStatus(companySlug: string, offerId: string, status: string) {
+export async function setOfferStatus(companySlug: string, offerId: string, status: string, lostReason?: string) {
   const { slug } = await requireModule(companySlug, "offers");
   if (!isOfferStatus(status)) return;
   const companyId = await companyIdFor(slug);
-  await prisma.offer.updateMany({ where: { id: offerId, companyId }, data: { status } });
+  // A lost reason belongs only to a rejected offer; other statuses clear it.
+  const reason = status === "REJECTED" && isLostReason(lostReason) ? lostReason : null;
+  await prisma.offer.updateMany({ where: { id: offerId, companyId }, data: { status, lostReason: reason } });
   updateTag(salesTags.offers(companyId));
 }
 
@@ -386,6 +396,7 @@ export async function reviseOffer(companySlug: string, offerId: string) {
     select: { id: true },
     data: {
       ...rest,
+      lostReason: null,
       number: `${base}-R${revision}`,
       revision,
       revisionOf: offer.id,

@@ -8,7 +8,7 @@ import { CreditNoteDialog } from "@/components/create-dialogs";
 import { requireModule } from "@/lib/auth";
 import { PAYMENT_METHODS } from "@/lib/accounting";
 import { listCreditNotes, listReceipts } from "@/lib/data/ledger";
-import { getInvoice } from "@/lib/data/sales";
+import { getInvoice, sentLog } from "@/lib/data/sales";
 import { businessToday } from "@/lib/dates";
 import { formatMoney, round2, VAT_RATE } from "@/lib/money";
 import { can, canAccessModule } from "@/lib/permissions";
@@ -30,7 +30,7 @@ async function InvoiceDetail({ params, searchParams }: { params: Promise<{ compa
   // Only finds invoices of this company, so another company's invoice can't be opened by URL.
   const invoice = await getInvoice(slug, invoiceId);
   if (!invoice) notFound();
-  const [allReceipts, allNotes] = await Promise.all([listReceipts(slug), listCreditNotes(slug)]);
+  const [allReceipts, allNotes, reminders] = await Promise.all([listReceipts(slug), listCreditNotes(slug), sentLog(slug, "Invoice", invoice.id)]);
   const receipts = allReceipts.filter((r) => r.invoice?.id === invoice.id);
   const notes = allNotes.filter((c) => c.invoice?.id === invoice.id);
   const paid = round2(receipts.filter((r) => r.status === "POSTED").reduce((s, r) => s + r.amount, 0));
@@ -119,6 +119,12 @@ async function InvoiceDetail({ params, searchParams }: { params: Promise<{ compa
                   }
                 </p>
                 <SendButton companySlug={slug} kind="reminder" id={invoice.id} label="Send a reminder" />
+                {reminders.length > 0 && <ReminderHistory rows={reminders} />}
+              </Card>
+            )}
+            {!(balance > 0 && invoice.customerId) && reminders.length > 0 && (
+              <Card title="Reminders sent" icon={BellRing} count={reminders.length}>
+                <ReminderHistory rows={reminders} />
               </Card>
             )}
 
@@ -300,3 +306,25 @@ export default function InvoicePage({ params, searchParams }: PageProps<"/c/[com
     </Suspense>
   );
 }
+
+/** Reminders recorded on this invoice: when, which stage, by which channel, by whom. */
+function ReminderHistory({ rows }: { rows: { id: string; createdAt: Date; userName: string | null; details: string | null }[] }) {
+  const when = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Beirut" });
+  return (
+    <div className="mt-4 border-t border-border pt-3">
+      <p className="text-[11.5px] font-medium text-muted">Already opened to send · {rows.length}</p>
+      <ul className="mt-1.5 grid gap-1.5 text-[12.5px]">
+        {rows.map((r) => (
+          <li key={r.id} className="flex justify-between gap-3">
+            <span className="min-w-0 truncate text-foreground">{r.details}</span>
+            <span className="shrink-0 text-muted">
+              {when.format(r.createdAt)}
+              {r.userName ? ` · ${r.userName}` : ""}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+

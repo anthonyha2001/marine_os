@@ -1,5 +1,6 @@
 "use client";
 
+import { CUSTOMER_LOST_REASONS, LOST_REASONS } from "@/lib/offers";
 import { useActionState } from "react";
 import { CheckCircle2, XCircle } from "lucide-react";
 import { respondToOffer, type PortalState } from "@/lib/actions/portal";
@@ -31,6 +32,17 @@ export function OfferResponse({ where }: { where: Where }) {
           <input name="note" maxLength={1000} placeholder="e.g. Please start next week" className={inputClass} />
         </label>
       </div>
+      <label className={labelClass}>
+        If you decline, may we ask why? (optional)
+        <select name="reason" defaultValue="" className={inputClass}>
+          <option value="">Prefer not to say</option>
+          {CUSTOMER_LOST_REASONS.map((r) => (
+            <option key={r} value={r}>
+              {LOST_REASONS[r]}
+            </option>
+          ))}
+        </select>
+      </label>
       <FormMessage error={accepted.error ?? declined.error} />
       <div className="flex flex-wrap gap-2">
         <button formAction={accept} disabled={accepting || declining} className={`${primaryButton} gap-2`}>

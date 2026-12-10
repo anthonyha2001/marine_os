@@ -61,3 +61,11 @@ Fixed on the way: the dashboard pipeline counted expired offers; a phone-width o
 
 The sales features were checked against Odoo 18, NetSuite, Business Central, Zoho Invoice, Xero and DockMaster documentation (sources in `marine-erp-references.md`). Changed after the check: payment reminders now step up by stage (courtesy, first, second at 14 days, final notice at 30). Fixed: cards cut off the send menu. Proposed, waiting for the owner: lost reasons on declined offers, a reminder history on the invoice, margin per offer line, a read-only customer preview.
 
+### Phase 3 additions from the references (2026-12-10)
+
+- **Why offers are lost:** marking an offer Rejected asks for a reason; customers declining online can give one. The Rejected tab shows lost offers of the last 12 months by reason, with value (Odoo lost reasons).
+- **Reminder history:** each reminder or follow-up opened in WhatsApp or email (or link copied) is recorded with stage, channel, time and person, and listed on the invoice; the offer shows how many follow-ups and when (Xero, Odoo).
+- **Margin per line** in the offer editor and an estimated margin under the totals, never printed (Odoo).
+- **See it as the customer:** read-only preview of the customer's offer page, from the More menu (Odoo Preview).
+- Fixed: duplicating an offer that had been shared failed (the copy took the same private link) and copied the customer's answer.
+

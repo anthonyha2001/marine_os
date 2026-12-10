@@ -21,6 +21,7 @@ import { SendButton } from "@/components/send-button";
 import { withParams } from "@/lib/url";
 import { OpenRow } from "@/components/open-row";
 import { StatusSelect } from "./status-select";
+import { LOST_REASONS, isLostReason } from "@/lib/offers";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" });
 const VIEW_LABEL: Record<OfferView, string> = { all: "All", draft: "Drafts", waiting: "Waiting for an answer", expired: "Expired", accepted: "Accepted", rejected: "Rejected" };
@@ -54,6 +55,17 @@ async function OffersContent({ params, searchParams }: { params: Promise<{ compa
   const wonYear = all.filter((o) => o.status === "ACCEPTED" && o.offerDate.toISOString().startsWith(year));
   const win = winRate(all, today);
   const drafts = all.filter((o) => o.status === "DRAFT");
+  // Why offers were lost in the last 12 months (Odoo-style lost reasons), biggest first.
+  const yearAgo = new Date(Date.parse(`${today}T00:00:00Z`) - 365 * 86_400_000);
+  const lost = all.filter((o) => o.status === "REJECTED" && o.offerDate >= yearAgo);
+  const byReason = [...Object.keys(LOST_REASONS), ""]
+    .map((r) => {
+      const rows = lost.filter((o) => (isLostReason(o.lostReason) ? o.lostReason : "") === r);
+      return { reason: r ? LOST_REASONS[r as keyof typeof LOST_REASONS] : "No reason recorded", count: rows.length, value: round2(rows.reduce((t, o) => t + o.totalTTC, 0)) };
+    })
+    .filter((r) => r.count > 0)
+    .sort((a, b) => b.value - a.value);
+  const maxLost = Math.max(1, ...byReason.map((r) => r.value));
 
   return (
     <>
@@ -87,6 +99,27 @@ async function OffersContent({ params, searchParams }: { params: Promise<{ compa
             { label: "Drafts", value: String(drafts.length), hint: drafts.length ? "not sent yet" : "nothing waiting to send", href: withParams(base, { show: "draft" }) },
           ]}
         />
+
+        {show === "rejected" && lost.length > 0 && (
+          <section className="rounded-lg border border-border bg-surface p-4 shadow-card" aria-labelledby="lost-title">
+            <h2 id="lost-title" className="text-[13px] font-semibold text-foreground">
+              Why offers were lost <span className="font-normal text-muted">· last 12 months · {lost.length} offer{lost.length === 1 ? "" : "s"}, {formatMoney(round2(lost.reduce((t, o) => t + o.totalTTC, 0)))}</span>
+            </h2>
+            <ul className="mt-3 grid gap-2">
+              {byReason.map((r) => (
+                <li key={r.reason} className="grid grid-cols-[minmax(0,12rem)_1fr_auto] items-center gap-3 text-[12.5px]">
+                  <span className="truncate text-foreground">{r.reason}</span>
+                  <span className="h-2 overflow-hidden rounded-full bg-surface-3" aria-hidden>
+                    <span className="block h-full rounded-full bg-series-1" style={{ width: `${(r.value / maxLost) * 100}%` }} />
+                  </span>
+                  <span className="sounding whitespace-nowrap text-muted">
+                    {r.count} · {formatMoney(r.value)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <IndexFrame
           views={OFFER_VIEWS.map((v) => (
@@ -171,6 +204,8 @@ async function OffersContent({ params, searchParams }: { params: Promise<{ compa
                                 <span className="block h-full bg-success" style={{ width: `${invoicedPct}%` }} />
                               </span>
                             </>
+                          ) : o.status === "REJECTED" ? (
+                            <span className="text-muted">{isLostReason(o.lostReason) ? LOST_REASONS[o.lostReason] : "No reason recorded"}</span>
                           ) : o.status === "DRAFT" ? (
                             <span className="text-muted">Not sent</span>
                           ) : (

@@ -19,6 +19,8 @@ type ConfirmOptions = {
   tone?: "danger" | "default";
   /** Ask for a reason (required): the dialog shows a text box and resolves with what was typed. */
   reasonLabel?: string;
+  /** With reasonLabel: pick one of these instead of typing; resolves with the chosen value. */
+  choices?: { value: string; label: string }[];
 };
 type ToastKind = "success" | "error" | "info";
 type Toast = { id: number; kind: ToastKind; message: string };
@@ -109,7 +111,7 @@ function ConfirmDialog({ options, onClose }: { options: ConfirmOptions; onClose:
   const [reason, setReason] = useState("");
   const danger = options.tone === "danger";
   const needsReason = !!options.reasonLabel;
-  const ok = !needsReason || reason.trim().length >= 3;
+  const ok = !needsReason || (options.choices ? reason !== "" : reason.trim().length >= 3);
 
   useEffect(() => {
     if (reasonBox.current) reasonBox.current.focus();
@@ -147,7 +149,20 @@ function ConfirmDialog({ options, onClose }: { options: ConfirmOptions; onClose:
             {options.message && <p className="mt-1 text-sm text-muted">{options.message}</p>}
           </div>
         </div>
-        {needsReason && (
+        {needsReason && options.choices && (
+          <fieldset className="mt-4">
+            <legend className="text-[13px] font-medium text-foreground">{options.reasonLabel} *</legend>
+            <div className="mt-2 grid gap-1.5">
+              {options.choices.map((c) => (
+                <label key={c.value} className={`flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 text-sm ${reason === c.value ? "border-brand bg-brand-soft text-foreground" : "border-border text-foreground hover:bg-surface-2"}`}>
+                  <input type="radio" name="confirm-choice" value={c.value} checked={reason === c.value} onChange={() => setReason(c.value)} className="accent-brand" />
+                  {c.label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+        {needsReason && !options.choices && (
           <label className="mt-4 block text-[13px] font-medium text-slate-700">
             {options.reasonLabel} *
             <textarea

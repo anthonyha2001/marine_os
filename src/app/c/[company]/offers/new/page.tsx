@@ -4,11 +4,13 @@ import { COMPANIES } from "@/lib/permissions";
 import { PageHeader } from "@/components/ui";
 import { OfferEditor } from "../offer-editor";
 import { offerEditorData } from "../editor-data";
+import { averageCosts } from "@/lib/costing";
+import { companyIdFor } from "@/lib/data/inventory";
 
 async function NewOffer({ params, searchParams }: { params: Promise<{ company: string }>; searchParams: Promise<{ customer?: string }> }) {
   const [{ company }, search] = await Promise.all([params, searchParams]);
   const { slug } = await requireModule(company, "offers");
-  const data = await offerEditorData(slug);
+  const [data, costs] = await Promise.all([offerEditorData(slug), companyIdFor(slug).then((id) => averageCosts(id))]);
 
   return (
     <>
@@ -29,6 +31,7 @@ async function NewOffer({ params, searchParams }: { params: Promise<{ company: s
         defaultIntro={data.defaultIntro}
         defaultTerms={data.defaultTerms}
         defaultCustomerId={search.customer}
+        costs={Object.fromEntries(costs)}
       />
     </>
   );

@@ -77,6 +77,7 @@ async function loadOffers(companyId: string) {
       offerDate: true,
       validUntil: true,
       status: true,
+      lostReason: true,
       totalTTC: true,
       totalHT: true,
       // Any invoice (even cancelled) blocks deleting the offer; non-cancelled ones count as invoiced.
@@ -131,6 +132,7 @@ async function loadOffer(companyId: string, id: string) {
     respondedAt: o.respondedAt,
     respondedName: o.respondedName,
     customerNote: o.customerNote,
+    lostReason: o.lostReason,
     incoterm: o.incoterm,
     deliveryPlace: o.deliveryPlace,
     leadTime: o.leadTime,
@@ -290,4 +292,18 @@ async function loadInvoice(companyId: string, id: string) {
 /** An invoice, only if it belongs to this company. */
 export async function getInvoice(slug: CompanySlug, id: string) {
   return loadInvoice(await companyIdFor(slug), id);
+}
+
+/**
+ * Reminders or follow-ups recorded on an invoice or offer (newest first). Read fresh, not cached,
+ * so a reminder shows as soon as it is recorded.
+ */
+export async function sentLog(slug: CompanySlug, entity: "Invoice" | "Offer", entityId: string) {
+  const companyId = await companyIdFor(slug);
+  return prisma.auditLog.findMany({
+    where: { companyId, entity, entityId, action: "SEND" },
+    orderBy: { createdAt: "desc" },
+    take: 20,
+    select: { id: true, createdAt: true, userName: true, details: true },
+  });
 }

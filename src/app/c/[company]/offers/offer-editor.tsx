@@ -4,11 +4,11 @@ import { Modal } from "@/components/modal";
 import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { previewOffer, saveOffer, type OfferFormState } from "@/lib/actions/offers";
-import { formatMoney, VAT_RATE } from "@/lib/money";
+import { formatMoney, VAT_RATE, round2 } from "@/lib/money";
 import {
   MARKING_SUGGESTIONS,
   MAX_INSTALLMENTS,
-  OFFER_STATUSES,
+  LOST_REASONS, OFFER_STATUSES,
   PAYMENT_PLANS,
   PERCENT_PRESETS,
   equalTerms,
@@ -73,6 +73,7 @@ export type OfferEditorValue = {
   offerDate: string;
   validUntil: string;
   status: OfferStatus;
+  lostReason?: string | null;
   marking: string | null;
   intro: string | null;
   terms: string | null;
@@ -132,6 +133,7 @@ export function OfferEditor({
   clauses = [],
   defaultCustomerId,
   returnTo,
+  costs = {},
 }: {
   vessels?: { id: string; customerId: string | null; label: string }[];
   clauses?: { id: string; title: string; text: string }[];
@@ -144,6 +146,8 @@ export function OfferEditor({
   offer?: OfferEditorValue;
   defaultCustomerId?: string; // new offer started from a customer page
   returnTo?: string; // opened in a pop-up: come back to this page after saving
+  /** Average purchase cost per product, for the margin shown under each part (never printed). */
+  costs?: Record<string, number>;
 }) {
   // Saved lines get keys 1..n; lines added later continue from n + 1.
   const nextKey = useRef((offer?.lines.length ?? 0) + 1);
@@ -180,6 +184,7 @@ export function OfferEditor({
     offerDate: offer?.offerDate ?? isoDate(today),
     validUntil: offer?.validUntil ?? isoDate(new Date(today.getTime() + 30 * 86400000)),
     status: offer?.status ?? ("DRAFT" as OfferStatus),
+    lostReason: offer?.lostReason ?? "",
     marking: offer?.marking ?? "",
     intro: offer?.intro ?? defaultIntro,
     terms: offer?.terms ?? defaultTerms,
@@ -368,6 +373,9 @@ export function OfferEditor({
     discountPercent: Number(l.discountPercent) || 0,
   }));
   const totals = offerTotals(numeric, header.discountType, Number(header.discountValue) || 0, header.applyVat);
+  // Cost of the parts that have a known average cost (Odoo: margin = price - cost); null if none do.
+  const costedLines = lines.filter((l) => l.kind === "ITEM" && l.productId && costs[l.productId] !== undefined);
+  const partsCost = costedLines.length ? round2(costedLines.reduce((t, l) => t + (Number(l.quantity) || 0) * costs[l.productId!], 0)) : null;
 
   const termInputs = payRows.map((r) => ({
     label: r.label,
@@ -580,6 +588,19 @@ export function OfferEditor({
                 ))}
               </select>
             </label>
+            {header.status === "REJECTED" && (
+              <label className={labelClass}>
+                Why it was lost
+                <select value={header.lostReason} onChange={(e) => set("lostReason", e.target.value)} className={inputClass}>
+                  <option value="">Not recorded</option>
+                  {Object.entries(LOST_REASONS).map(([v, l]) => (
+                    <option key={v} value={v}>
+                      {l}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label className={labelClass}>
               Offer date *
               <input type="date" value={header.offerDate} onChange={(e) => set("offerDate", e.target.value)} className={inputClass} required />
@@ -822,7 +843,10 @@ export function OfferEditor({
                     <td className="px-3 py-2">
                       <input type="number" min="0" max="100" step="0.01" value={line.discountPercent} onChange={(e) => updateLine(line.key, { discountPercent: e.target.value })} placeholder="0" className={`${cell} text-right`} aria-label={`Discount of line ${itemNo}`} />
                     </td>
-                    <td className="px-3 py-3 text-right font-medium">{formatMoney(lineTotal(numeric[i]))}</td>
+                    <td className="px-3 py-3 text-right font-medium">
+                      {formatMoney(lineTotal(numeric[i]))}
+                      <LineMargin amount={lineTotal(numeric[i])} cost={line.productId && costs[line.productId] !== undefined ? numeric[i].quantity * costs[line.productId] : null} />
+                    </td>
                     {controls}
                   </tr>
                 );
@@ -1064,6 +1088,15 @@ export function OfferEditor({
               <dt>Total excl. VAT</dt>
               <dd>{formatMoney(totals.totalHT)}</dd>
             </div>
+            {partsCost !== null && (
+              <div className="flex justify-between text-[12px] text-muted" title="Parts at their average purchase cost; labour and services are not counted as cost. Not printed.">
+                <dt>Estimated margin (not printed)</dt>
+                <dd className={totals.totalHT - partsCost < 0 ? "font-medium text-danger" : ""}>
+                  {formatMoney(round2(totals.totalHT - partsCost))}
+                  {totals.totalHT > 0 ? ` · ${Math.round(((totals.totalHT - partsCost) / totals.totalHT) * 100)}%` : ""}
+                </dd>
+              </div>
+            )}
             <div className="flex items-center justify-between">
               <dt>
                 <label className="flex items-center gap-2 text-muted">
@@ -1114,3 +1147,15 @@ export function OfferEditor({
     </form>
   );
 }
+
+/** Margin of one line, under its amount: price minus average cost (internal, never printed). */
+function LineMargin({ amount, cost }: { amount: number; cost: number | null }) {
+  if (cost === null || amount <= 0) return null;
+  const margin = round2(amount - cost);
+  return (
+    <span className={`block whitespace-nowrap text-[11px] font-normal ${margin < 0 ? "text-danger" : "text-muted"}`} title={`Average cost ${formatMoney(cost)}`}>
+      margin {formatMoney(margin)} · {Math.round((margin / amount) * 100)}%
+    </span>
+  );
+}
+

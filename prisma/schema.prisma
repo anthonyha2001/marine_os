@@ -201,6 +201,8 @@ model Offer {
   respondedAt   DateTime?
   respondedName String?
   customerNote  String?
+  // Why the offer was lost (set when it is declined): PRICE | TIMING | COMPETITOR | NO_NEED | NO_ANSWER | OTHER.
+  lostReason    String?
 
   lines         OfferLine[]
   paymentTerms  OfferPaymentTerm[]
