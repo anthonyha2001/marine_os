@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ExternalLink } from "lucide-react";
+import { CheckCircle2, Circle, ExternalLink } from "lucide-react";
+import { ownerChecklist } from "@/lib/website-checklist";
 import { requireModule } from "@/lib/auth";
 import { getSite, websiteMessages } from "@/lib/data/website";
 import { COMPANIES } from "@/lib/permissions";
@@ -22,6 +23,38 @@ const TABS = [
   ["messages", "Messages"],
 ] as const;
 type Tab = (typeof TABS)[number][0];
+
+/** What the website still needs from the owner (D-094); folded away once everything is there. */
+function Checklist({ base, items }: { base: string; items: ReturnType<typeof ownerChecklist> }) {
+  const left = items.filter((i) => !i.done);
+  return (
+    <details className="mt-5 rounded-xl border border-line bg-surface p-4" open={left.length > 0 && left.length <= 4 ? true : undefined}>
+      <summary className="flex cursor-pointer flex-wrap items-center gap-3 text-sm font-medium text-navy">
+        What your website still needs
+        <span className="text-muted">
+          {items.length - left.length} of {items.length} done
+        </span>
+        <span className="h-1.5 w-32 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+          <span className="block h-full rounded-full bg-brand" style={{ width: `${Math.round(((items.length - left.length) / items.length) * 100)}%` }} />
+        </span>
+      </summary>
+      <p className="mt-2 text-xs text-muted">Sections without real content stay hidden on the website, so nothing is invented. Fill these in to show them.</p>
+      <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+        {[...left, ...items.filter((i) => i.done)].map((i) => (
+          <li key={i.key}>
+            <Link href={`${base}?tab=${i.tab}`} scroll={false} className="flex gap-2.5 rounded-lg p-2 hover:bg-surface-2">
+              {i.done ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-green-600" aria-label="Done" /> : <Circle className="mt-0.5 size-4 shrink-0 text-muted" aria-label="To do" />}
+              <span>
+                <span className={`block text-sm ${i.done ? "text-muted line-through" : "font-medium text-navy"}`}>{i.title}</span>
+                {!i.done && <span className="block text-xs text-muted">{i.why}</span>}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
 
 async function Editor({ params, searchParams }: { params: Promise<{ company: string }>; searchParams: Promise<{ tab?: string }> }) {
   const [{ company }, search] = await Promise.all([params, searchParams]);
@@ -65,6 +98,8 @@ async function Editor({ params, searchParams }: { params: Promise<{ company: str
         )}
         <RentalsToggle companySlug={slug} on={site.showRentals} />
       </div>
+
+      <Checklist base={base} items={ownerChecklist({ ...site, usesPages: builder })} />
 
       <nav className="mt-6 flex gap-1 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_var(--color-border)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Website sections">
         {tabs.map(([key, label]) => (

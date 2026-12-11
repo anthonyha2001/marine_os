@@ -357,3 +357,26 @@ html:not(.cx-js) .cx--er .cx-final__media img, .cx--er[data-motion="calm"] .cx-f
 .ba__title { margin-top: 16px; font-family: var(--er-heading); font-size: clamp(22px, 1.8vw, 28px); color: var(--er-navy); }
 .er-sec--dark .ba__title { color: #fff; }
 @media (max-width: 767px) { .ba-grid { grid-template-columns: 1fr; } }
+
+/* Why trust us and the team (D-094) */
+.er-creds { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
+.er-cred { display: flex; flex-direction: column; gap: 12px; padding: 32px; border-radius: 24px; background: var(--er-cream); transition: transform 0.5s var(--ease), box-shadow 0.5s var(--ease); }
+.er-sec--light .er-cred { background: #fff; }
+.er-sec--dark .er-cred { background: rgb(255 255 255 / 0.05); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1); }
+.er-cred:hover { transform: translateY(-2px); box-shadow: 0 24px 48px -32px rgb(0 0 0 / 0.35); }
+.er-cred__mark { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 16px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); overflow: hidden; }
+.er-cred__mark svg { width: 28px; height: 28px; }
+.er-cred__mark img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
+.er-cred__title { margin: 8px 0 0; font-family: var(--er-heading); font-weight: 400; font-size: 24px; line-height: 1.2; color: var(--er-navy); }
+.er-sec--dark .er-cred__title { color: #fff; }
+.er-cred__text { margin: 0; line-height: 1.6; opacity: 0.75; }
+.er-cred__link { margin-top: auto; min-height: 44px; display: inline-flex; align-items: center; font-weight: 600; font-size: 14px; }
+.er-team { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 32px 20px; }
+.er-person__photo { aspect-ratio: 4 / 5; border-radius: 24px; overflow: hidden; background: var(--er-navy); display: grid; place-items: center; }
+.er-person__photo img { width: 100%; height: 100%; object-fit: cover; transition: transform 1.2s var(--ease); }
+.er-person:hover .er-person__photo img { transform: scale(1.03); }
+.er-person__photo span { font-family: var(--er-heading); font-size: 72px; color: var(--accent); }
+.er-person__name { margin: 18px 0 0; font-family: var(--er-heading); font-weight: 400; font-size: 24px; color: var(--er-navy); }
+.er-sec--dark .er-person__name { color: #fff; }
+.er-person__role { margin: 4px 0 0; font-size: 13px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); }
+.er-person__text { margin: 10px 0 0; line-height: 1.6; opacity: 0.75; }

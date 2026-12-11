@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { BellRing, CalendarCheck, MessageCircle, Sailboat, Smartphone, Users } from "lucide-react";
+import { BadgeCheck, BellRing, CalendarCheck, MessageCircle, Sailboat, Smartphone, Users } from "lucide-react";
 import { APPOINTMENT_SLOTS } from "@/lib/data/portal";
 import type { SiteBlock, SiteData } from "@/lib/data/website";
 import { businessToday } from "@/lib/dates";
@@ -74,6 +74,10 @@ export function ErBlock({ block, ctx }: { block: SiteBlock; ctx: Ctx }) {
       return <VideoBlock d={d} />;
     case "logos":
       return <Logos d={d} />;
+    case "credentials":
+      return <Credentials d={d} />;
+    case "team":
+      return <Team d={d} />;
     default:
       return null;
   }
@@ -762,6 +766,73 @@ function VideoBlock({ d }: { d: Row }) {
           <video src={v.src} controls playsInline className="aspect-video w-full bg-black" />
         )}
       </div>
+    </Section>
+  );
+}
+
+/** Credentials the owner entered (D-094): nothing shows until there is at least one. */
+function Credentials({ d }: { d: Row }) {
+  const items = list<Row>(d.items).filter((i) => i.title);
+  if (!items.length) return null;
+  return (
+    <Section tone={d.tone}>
+      <Heading eyebrow={d.eyebrow} title={d.title} intro={d.intro} />
+      <ul className="er-creds" data-stagger="">
+        {items.map((i, n) => {
+          const logo = img(i.image);
+          const link = typeof i.link === "string" && /^https?:\/\//.test(i.link) ? i.link : null;
+          return (
+            <li key={n} className="er-cred">
+              <span className="er-cred__mark">
+                {logo ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- photos served by /site-media
+                  <img src={logo} alt="" loading="lazy" />
+                ) : (
+                  <BadgeCheck aria-hidden />
+                )}
+              </span>
+              <h3 className="er-cred__title">{s(i.title)}</h3>
+              {i.text ? <p className="er-cred__text">{s(i.text)}</p> : null}
+              {link ? (
+                <a href={link} target="_blank" rel="noopener" className="er-cred__link cx-link">
+                  See the proof
+                </a>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </Section>
+  );
+}
+
+/** The people of the company (D-094), as the owner entered them. */
+function Team({ d }: { d: Row }) {
+  const items = list<Row>(d.items).filter((i) => i.name);
+  if (!items.length) return null;
+  return (
+    <Section tone={d.tone}>
+      <Heading eyebrow={d.eyebrow} title={d.title} intro={d.intro} />
+      <ul className="er-team" data-stagger="">
+        {items.map((i, n) => {
+          const photo = img(i.image);
+          return (
+            <li key={n} className="er-person">
+              <div className="er-person__photo">
+                {photo ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- photos served by /site-media
+                  <img src={photo} alt={s(i.name)} loading="lazy" />
+                ) : (
+                  <span aria-hidden="true">{s(i.name).trim().charAt(0).toUpperCase()}</span>
+                )}
+              </div>
+              <h3 className="er-person__name">{s(i.name)}</h3>
+              {i.role ? <p className="er-person__role">{s(i.role)}</p> : null}
+              {i.text ? <p className="er-person__text">{s(i.text)}</p> : null}
+            </li>
+          );
+        })}
+      </ul>
     </Section>
   );
 }

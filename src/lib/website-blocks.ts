@@ -164,6 +164,28 @@ export const BLOCKS = {
     fields: [{ key: "title", label: "Title", type: "text" }, tone, { key: "items", label: "Logos", type: "list", itemLabel: "Logo", max: 24, item: [{ key: "image", label: "Logo", type: "image" }, { key: "name", label: "Name", type: "text" }] }],
     defaults: { tone: "white", items: [] },
   },
+  credentials: {
+    label: "Why trust us",
+    description: "Dealerships, training, guarantees, memberships: only what is true, each with a proof if you have one. Hidden until you add one.",
+    fields: [...heading, tone, { key: "items", label: "Credentials", type: "list", itemLabel: "Credential", max: 8, item: [
+      { key: "title", label: "What it is (e.g. Authorised dealer of …)", type: "text" },
+      { key: "text", label: "Details", type: "textarea" },
+      { key: "image", label: "Logo or certificate photo (optional)", type: "image" },
+      { key: "link", label: "Proof link (optional)", type: "url" },
+    ] }],
+    defaults: { tone: "white", eyebrow: "Why trust us", items: [] },
+  },
+  team: {
+    label: "Our team",
+    description: "The people customers meet: name, role and photo. Hidden until you add someone.",
+    fields: [...heading, tone, { key: "items", label: "People", type: "list", itemLabel: "Person", max: 12, item: [
+      { key: "name", label: "Name", type: "text" },
+      { key: "role", label: "Role", type: "text" },
+      { key: "image", label: "Photo", type: "image" },
+      { key: "text", label: "A line about them (optional)", type: "textarea" },
+    ] }],
+    defaults: { tone: "light", eyebrow: "The team", items: [] },
+  },
 } satisfies Record<string, BlockDef>;
 
 export type BlockType = keyof typeof BLOCKS;
