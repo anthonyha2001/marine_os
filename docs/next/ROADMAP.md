@@ -145,6 +145,22 @@ Keep working through internet and power cuts. Today the app is installable but s
 - Go-live: `next` merged into `main`; production builds apply the pending migrations first (`scripts/vercel-build.mjs`).
 - Not built yet: invoice from a booking, rental requests in the customer account, online payment (no provider connected).
 
+## Phase 18: A real rental desk (done 2026-12-11, D-085)
+
+Researched first: BookingCentral, Checkfront, Reservety, Odoo Rental, Booqable (pricing rules, contracts), Booking Manager, Charter Zone, SuperSaaS, WaveRez.
+
+- Prices: weekend price and half-day price per boat; seasons (percent up or down between two dates every year); longer-rental discount; the price is saved line by line on the booking.
+- Half days: morning or afternoon on a one-day rental; the two halves of a day can go to two customers.
+- Extras: once a booking or each day, offered on the website or at the desk only.
+- Blocked days per boat (maintenance, owner use): no booking possible, shown on the board and the website.
+- Pick-up and return: fuel in eighths, engine hours, the company's checklist, the customer's signature on screen; return charges (fuel suggested from the eighths missing, late days, damage, cleaning).
+- Desk money: payments, refunds, deposit taken and given back, payment out of the deposit, balance. Not posted to the books (said on screen).
+- Rental agreement PDF with terms, check and signature; booking page with history; WhatsApp message to the customer.
+- Invoice from a booking through the normal invoice path (numbering and posting unchanged); one invoice per booking.
+- Reports: use and money per boat, desk takings, website requests turned into bookings.
+- Customer portal: Rentals page for customers who rented.
+- Still not built: online payment (no provider connected), e-mail confirmations (no mail provider connected), several boats in one booking.
+
 ---
 
 ## Not planned

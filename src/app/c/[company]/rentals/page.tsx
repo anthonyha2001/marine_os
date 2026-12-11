@@ -1,67 +1,73 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { CalendarRange, ChevronLeft, ChevronRight, Plus, Sailboat } from "lucide-react";
+import { CalendarRange, ChevronLeft, ChevronRight, Lock, Plus, Sailboat, Settings2 } from "lucide-react";
 import { requireModule } from "@/lib/auth";
 import { businessToday } from "@/lib/dates";
 import { listRentals, rentalsEnabled, type RentalBookingRow } from "@/lib/data/rentals";
 import { listCustomers } from "@/lib/data/sales";
 import { mediaUrl } from "@/lib/data/website";
 import { COMPANIES } from "@/lib/permissions";
-import { RENTAL_STATUS, overlaps } from "@/lib/rentals";
+import { RENTAL_STATUS, RENTAL_TONE, SLOTS, balance, overlaps, utilisation, rentalUsd } from "@/lib/rentals";
 import { Modal } from "@/components/modal";
 import { MetricStrip } from "@/components/kit";
 import { Badge, ButtonLink, EmptyState, PageHeader, cardClass, secondaryButton, secondaryButtonSm } from "@/components/ui";
-import { BoatForm, BookingActions, CheckForm, NewBookingForm } from "./rental-forms";
+import { BoatForm, BookingActions, NewBookingForm, RemoveButton } from "./rental-forms";
+import { BlockForm, ExtraForm, SettingsForm } from "./rental-setup";
 
-// Boat rental (D-083): requests from the website, an availability board, pick-up and return checks, the fleet.
+// Boat rental (D-083, D-085): requests, an availability board with half days and blocked days, the fleet,
+// extras and price rules, and a report of use and revenue per boat.
 
-type Search = { tab?: string; from?: string; new?: string; boat?: string; check?: string };
-const TONE = { REQUESTED: "amber", CONFIRMED: "blue", OUT: "green", RETURNED: "gray", DECLINED: "gray", CANCELLED: "gray" } as const;
+type Search = { tab?: string; from?: string; new?: string; boat?: string; extra?: string; block?: string; period?: string };
 const short = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 const dayNum = new Intl.DateTimeFormat("en-GB", { day: "numeric", timeZone: "UTC" });
 const dayName = new Intl.DateTimeFormat("en-GB", { weekday: "narrow", timeZone: "UTC" });
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const addDays = (s: string, n: number) => iso(new Date(Date.parse(`${s}T00:00:00Z`) + n * 86400000));
 const fmt = (s: string) => short.format(new Date(`${s}T00:00:00Z`));
-const usd = (n: number) => `$${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+const usd = rentalUsd;
 const BOARD_DAYS = 14;
+const TABS = [
+  ["bookings", "Bookings"],
+  ["fleet", "Fleet"],
+  ["setup", "Extras and prices"],
+  ["reports", "Reports"],
+] as const;
+type Tab = (typeof TABS)[number][0];
+
+function when(r: RentalBookingRow) {
+  if (r.slot !== "DAY") return `${fmt(r.start)}, ${SLOTS[r.slot].toLowerCase()}`;
+  return r.end !== r.start ? `${fmt(r.start)} – ${fmt(r.end)}` : fmt(r.start);
+}
 
 function BookingRow({ r, slug, base }: { r: RentalBookingRow; slug: string; base: string }) {
+  const bal = balance(r);
+  const live = ["CONFIRMED", "OUT", "RETURNED"].includes(r.status);
   return (
-    <li className="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
-      <div className="min-w-0">
+    <li className="flex flex-wrap items-start justify-between gap-3 px-4 py-3 hover:bg-surface-2/60">
+      <Link href={`${base}/${r.id}`} className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-2 text-sm">
           <span className="font-semibold text-navy">{r.boat.name}</span>
-          <span className="tabular text-navy">
-            {fmt(r.start)}
-            {r.end !== r.start && ` – ${fmt(r.end)}`}
-          </span>
+          <span className="tabular text-navy">{when(r)}</span>
           <span className="font-medium text-navy">· {r.customerName}</span>
-          <Badge tone={TONE[r.status]}>{RENTAL_STATUS[r.status]}</Badge>
+          <Badge tone={RENTAL_TONE[r.status]}>{RENTAL_STATUS[r.status]}</Badge>
           {r.source === "WEBSITE" && <span className="text-xs text-muted">website</span>}
         </p>
         <p className="text-xs text-muted">
-          {r.number} · {r.days} day{r.days === 1 ? "" : "s"} · {usd(r.total)}
-          {r.deposit > 0 && ` · deposit ${usd(r.deposit)}${r.depositReceived ? " received" : ""}`}
+          {r.number} · {r.slot === "DAY" ? `${r.days} day${r.days === 1 ? "" : "s"}` : SLOTS[r.slot]} · {usd(bal.due)}
+          {r.extras.length > 0 && ` · ${r.extras.map((e) => e.name).join(", ")}`}
+          {live && (bal.left > 0 ? ` · ${usd(bal.left)} to pay` : " · paid")}
+          {r.deposit > 0 && live && (bal.depositHeld > 0 ? ` · deposit ${usd(bal.depositHeld)} held` : r.status === "RETURNED" ? "" : " · deposit not taken")}
           {r.phone && ` · ${r.phone}`}
-          {r.email && ` · ${r.email}`}
         </p>
-        {(r.customerNote || r.staffNote) && <p className="mt-0.5 text-sm text-slate-700">{[r.customerNote, r.staffNote].filter(Boolean).join(" · ")}</p>}
-        {r.outNote && <p className="mt-0.5 text-xs text-muted">Out: {r.outNote}</p>}
-        {r.returnNote && <p className="text-xs text-muted">Back: {r.returnNote}</p>}
-      </div>
+        {(r.customerNote || r.staffNote) && <p className="mt-0.5 line-clamp-2 text-sm text-slate-700">{[r.customerNote, r.staffNote].filter(Boolean).join(" · ")}</p>}
+      </Link>
       <div className="flex shrink-0 items-center gap-1">
-        {r.status === "CONFIRMED" && (
-          <Link href={`${base}?check=${r.id}`} scroll={false} className={secondaryButtonSm}>
-            Pick-up
+        {(r.status === "CONFIRMED" || r.status === "OUT") && (
+          <Link href={`${base}/${r.id}?${r.status === "CONFIRMED" ? "out" : "back"}=1`} className={secondaryButtonSm}>
+            {r.status === "CONFIRMED" ? "Pick-up" : "Return"}
           </Link>
         )}
-        {r.status === "OUT" && (
-          <Link href={`${base}?check=${r.id}`} scroll={false} className={secondaryButtonSm}>
-            Return
-          </Link>
-        )}
-        <BookingActions companySlug={slug} id={r.id} status={r.status} label={r.number} deposit={r.deposit} depositReceived={r.depositReceived} />
+        <BookingActions companySlug={slug} id={r.id} status={r.status} label={r.number} compact />
       </div>
     </li>
   );
@@ -72,34 +78,46 @@ async function RentalsContent({ params, searchParams }: { params: Promise<{ comp
   const { slug } = await requireModule(company, "workshop");
   const base = `/c/${slug}/rentals`;
   const today = businessToday();
-  const [enabled, { boats, bookings }] = await Promise.all([rentalsEnabled(slug), listRentals(slug)]);
-  const tab = search.tab === "fleet" ? "fleet" : "bookings";
+  const [enabled, { boats, bookings, extras, blocks, settings }] = await Promise.all([rentalsEnabled(slug), listRentals(slug)]);
+  const tab: Tab = TABS.some(([k]) => k === search.tab) ? (search.tab as Tab) : "bookings";
   const from = search.from && /^\d{4}-\d{2}-\d{2}$/.test(search.from) ? search.from : today;
   const days = Array.from({ length: BOARD_DAYS }, (_, i) => addDays(from, i));
   const active = boats.filter((b) => b.active);
   const requests = bookings.filter((r) => r.status === "REQUESTED");
   const out = bookings.filter((r) => r.status === "OUT");
   const upcoming = bookings.filter((r) => r.status === "CONFIRMED" || r.status === "OUT");
-  const past = bookings.filter((r) => ["RETURNED", "DECLINED", "CANCELLED"].includes(r.status)).slice(-20).reverse();
+  const past = bookings
+    .filter((r) => ["RETURNED", "DECLINED", "CANCELLED"].includes(r.status))
+    .slice(-30)
+    .reverse();
   const next30 = bookings.filter((r) => (r.status === "CONFIRMED" || r.status === "OUT") && overlaps(r, { start: today, end: addDays(today, 29) }));
+  const leavingToday = bookings.filter((r) => r.status === "CONFIRMED" && r.start === today);
+  const dueBack = out.filter((r) => r.end <= today);
   const editing = search.boat ? (search.boat === "new" ? "new" : boats.find((b) => b.id === search.boat)) : undefined;
-  const checking = search.check ? bookings.find((r) => r.id === search.check && (r.status === "CONFIRMED" || r.status === "OUT")) : undefined;
+  const editingExtra = search.extra ? (search.extra === "new" ? "new" : extras.find((e) => e.id === search.extra)) : undefined;
   const customers = search.new ? await listCustomers() : [];
+  const futureBlocks = blocks.filter((k) => k.end >= today);
 
   return (
     <>
       <PageHeader
         eyebrow={`${COMPANIES[slug].name} · Rentals`}
         title="Boat rentals"
-        description="Requests from the website, bookings by phone, the boats out today and the fleet. A boat can never be booked twice for the same day."
+        description="Requests from the website, bookings by phone, pick-up and return with the customer's signature, payments and deposits. A boat can never be booked twice for the same time."
         action={
           <div className="flex flex-wrap gap-2">
-            <Link href={`${base}?tab=fleet&boat=new`} className={secondaryButton}>
-              <Sailboat className="size-4" aria-hidden /> Add a boat
-            </Link>
             {active.length > 0 && (
+              <Link href={`${base}?block=1`} scroll={false} className={secondaryButton}>
+                <Lock className="size-4" aria-hidden /> Block days
+              </Link>
+            )}
+            {active.length > 0 ? (
               <ButtonLink icon={Plus} href={`${base}?new=1`}>
                 New booking
+              </ButtonLink>
+            ) : (
+              <ButtonLink icon={Sailboat} href={`${base}?tab=fleet&boat=new`}>
+                Add a boat
               </ButtonLink>
             )}
           </div>
@@ -108,11 +126,11 @@ async function RentalsContent({ params, searchParams }: { params: Promise<{ comp
 
       {!enabled && (
         <p className="mt-5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          Rentals are off for this company: tick <strong>Boat rentals</strong> in{" "}
+          Rentals are off on the website for this company: turn on <strong>Boat rentals</strong> in{" "}
           <Link href={`/c/${slug}/marketing/website`} className="font-medium underline">
             Marketing → Website
           </Link>{" "}
-          to show Rentals in the menu and a Rentals page on the website.
+          to show a Rentals page where customers ask to book.
         </p>
       )}
 
@@ -120,28 +138,34 @@ async function RentalsContent({ params, searchParams }: { params: Promise<{ comp
         <MetricStrip
           metrics={[
             { label: "Requests to answer", value: String(requests.length), hint: "from the website", tone: requests.length ? "danger" : "default" },
-            { label: "Out now", value: String(out.length), hint: out.length ? out.map((r) => r.boat.name).slice(0, 2).join(", ") : "every boat is in" },
-            { label: "Next 30 days", value: String(next30.length), hint: usd(next30.reduce((s, r) => s + r.total, 0)) + " booked" },
-            { label: "Fleet in service", value: String(active.length), hint: `${boats.length - active.length} out of service` },
+            { label: "Leaving today", value: String(leavingToday.length), hint: leavingToday.length ? leavingToday.map((r) => r.boat.name).slice(0, 2).join(", ") : "no pick-up today" },
+            {
+              label: "Out now",
+              value: String(out.length),
+              hint: dueBack.length ? `${dueBack.length} due back` : out.length ? out.map((r) => r.boat.name).slice(0, 2).join(", ") : "every boat is in",
+              tone: dueBack.some((r) => r.end < today) ? "danger" : "default",
+            },
+            { label: "Next 30 days", value: String(next30.length), hint: usd(next30.reduce((s, r) => s + r.total + r.extrasTotal, 0)) + " booked" },
           ]}
         />
       </div>
 
-      <nav className="mt-6 flex gap-1 border-b border-border" aria-label="Rentals">
-        {(
-          [
-            ["bookings", "Bookings"],
-            ["fleet", `Fleet (${boats.length})`],
-          ] as const
-        ).map(([key, label]) => (
-          <Link key={key} href={key === "fleet" ? `${base}?tab=fleet` : base} aria-current={tab === key ? "page" : undefined} className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-medium ${tab === key ? "border-brand text-brand" : "border-transparent text-muted hover:text-navy"}`}>
+      <nav className="mt-6 flex gap-1 overflow-x-auto border-b border-border" aria-label="Rentals">
+        {TABS.map(([key, label]) => (
+          <Link
+            key={key}
+            href={key === "bookings" ? base : `${base}?tab=${key}`}
+            aria-current={tab === key ? "page" : undefined}
+            className={`-mb-px shrink-0 border-b-2 px-4 py-2.5 text-sm font-medium ${tab === key ? "border-brand text-brand" : "border-transparent text-muted hover:text-navy"}`}
+          >
             {label}
+            {key === "fleet" && ` (${boats.length})`}
           </Link>
         ))}
       </nav>
 
-      {tab === "bookings" ? (
-        boats.length === 0 ? (
+      {tab === "bookings" &&
+        (boats.length === 0 ? (
           <div className={`${cardClass} mt-6`}>
             <EmptyState icon={Sailboat} title="No boats yet" description="Add the boats you rent out, with their price for one day and the deposit." />
           </div>
@@ -196,13 +220,46 @@ async function RentalsContent({ params, searchParams }: { params: Promise<{ comp
                         {b.name}
                       </th>
                       {days.map((d) => {
-                        const r = bookings.find((x) => x.boat.id === b.id && ["CONFIRMED", "OUT", "REQUESTED"].includes(x.status) && x.start <= d && x.end >= d && (x.status !== "REQUESTED" || !bookings.some((y) => y.boat.id === b.id && (y.status === "CONFIRMED" || y.status === "OUT") && y.start <= d && y.end >= d)));
-                        const cls = !r ? "" : r.status === "OUT" ? "bg-success" : r.status === "CONFIRMED" ? "bg-brand" : "bg-amber-400";
+                        const block = blocks.find((k) => k.boat.id === b.id && k.start <= d && k.end >= d);
+                        if (block)
+                          return (
+                            <td key={d} className="px-0.5 py-2">
+                              <span className="block h-7 rounded bg-slate-300" title={`Blocked: ${block.reason}`}>
+                                <span className="sr-only">Blocked: {block.reason}</span>
+                              </span>
+                            </td>
+                          );
+                        const on = bookings.filter((x) => x.boat.id === b.id && ["CONFIRMED", "OUT", "REQUESTED"].includes(x.status) && x.start <= d && x.end >= d);
+                        // a request shows only where nothing holds the boat
+                        const pick = (half: "AM" | "PM") => {
+                          const fits = on.filter((x) => x.slot === "DAY" || x.slot === half);
+                          return fits.find((x) => x.status !== "REQUESTED") ?? fits[0];
+                        };
+                        const am = pick("AM");
+                        const pm = pick("PM");
+                        const cell = (r: RentalBookingRow | undefined, cls: string) => {
+                          const color = !r ? "bg-surface-2" : r.status === "OUT" ? "bg-success" : r.status === "CONFIRMED" ? "bg-brand" : "bg-amber-400";
+                          const label = r ? `${r.number} · ${r.customerName} · ${RENTAL_STATUS[r.status]}${r.slot !== "DAY" ? ` · ${SLOTS[r.slot]}` : ""}` : "Free";
+                          return r ? (
+                            <Link href={`${base}/${r.id}`} className={`block h-7 ${cls} ${color} hover:opacity-80`} title={label}>
+                              <span className="sr-only">{label}</span>
+                            </Link>
+                          ) : (
+                            <span className={`block h-7 ${cls} ${color}`} title={label}>
+                              <span className="sr-only">{label}</span>
+                            </span>
+                          );
+                        };
                         return (
                           <td key={d} className="px-0.5 py-2">
-                            <span className={`block h-7 rounded ${cls || "bg-surface-2"}`} title={r ? `${r.number} · ${r.customerName} · ${RENTAL_STATUS[r.status]}` : "Free"}>
-                              <span className="sr-only">{r ? `${r.customerName}, ${RENTAL_STATUS[r.status]}` : "Free"}</span>
-                            </span>
+                            {am === pm ? (
+                              cell(am, "rounded")
+                            ) : (
+                              <span className="grid grid-cols-2 gap-px">
+                                {cell(am, "rounded-l")}
+                                {cell(pm, "rounded-r")}
+                              </span>
+                            )}
                           </td>
                         );
                       })}
@@ -220,8 +277,28 @@ async function RentalsContent({ params, searchParams }: { params: Promise<{ comp
                 <span className="flex items-center gap-1.5">
                   <i className="size-3 rounded bg-amber-400" /> Request (not held yet)
                 </span>
+                <span className="flex items-center gap-1.5">
+                  <i className="size-3 rounded bg-slate-300" /> Blocked
+                </span>
+                <span>Split cell: morning | afternoon</span>
               </p>
             </div>
+
+            {futureBlocks.length > 0 && (
+              <section className={`${cardClass} mt-6 overflow-hidden`}>
+                <h2 className="border-b border-border px-4 py-3 font-semibold text-navy">Blocked days</h2>
+                <ul className="divide-y divide-border">
+                  {futureBlocks.map((k) => (
+                    <li key={k.id} className="flex items-center justify-between gap-3 px-4 py-2 text-sm">
+                      <span>
+                        <span className="font-medium text-navy">{k.boat.name}</span> · {k.start === k.end ? fmt(k.start) : `${fmt(k.start)} – ${fmt(k.end)}`} · <span className="text-muted">{k.reason}</span>
+                      </span>
+                      <RemoveButton companySlug={slug} id={k.id} what="block" label={`the block of ${k.boat.name}`} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
 
             <section className={`${cardClass} mt-6 overflow-hidden`}>
               <h2 className="border-b border-border px-4 py-3 font-semibold text-navy">Confirmed and out</h2>
@@ -247,47 +324,104 @@ async function RentalsContent({ params, searchParams }: { params: Promise<{ comp
               </details>
             )}
           </>
-        )
-      ) : boats.length === 0 ? (
-        <div className={`${cardClass} mt-6`}>
-          <EmptyState icon={Sailboat} title="No boats yet" description="Add the boats you rent out." />
+        ))}
+
+      {tab === "fleet" &&
+        (boats.length === 0 ? (
+          <div className={`${cardClass} mt-6`}>
+            <EmptyState icon={Sailboat} title="No boats yet" description="Add the boats you rent out." />
+          </div>
+        ) : (
+          <>
+            <div className="mt-6 flex justify-end">
+              <Link href={`${base}?tab=fleet&boat=new`} scroll={false} className={secondaryButton}>
+                <Sailboat className="size-4" aria-hidden /> Add a boat
+              </Link>
+            </div>
+            <ul className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {boats.map((b) => {
+                const photo = mediaUrl(b.imageId);
+                return (
+                  <li key={b.id} className={`${cardClass} overflow-hidden ${b.active ? "" : "opacity-60"}`}>
+                    {photo ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- website picture
+                      <img src={photo} alt="" className="aspect-[16/10] w-full object-cover" />
+                    ) : (
+                      <span className="flex aspect-[16/10] items-center justify-center bg-surface-2">
+                        <Sailboat className="size-10 text-muted" aria-hidden />
+                      </span>
+                    )}
+                    <div className="p-4">
+                      <p className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-navy">{b.name}</span>
+                        {!b.active ? <Badge tone="gray">Out of service</Badge> : !b.published ? <Badge tone="gray">Not on website</Badge> : <Badge tone="green">On website</Badge>}
+                      </p>
+                      <p className="mt-1 text-sm text-muted">{[b.kind, b.length, b.guests && `${b.guests} guests`].filter(Boolean).join(" · ") || "—"}</p>
+                      <p className="mt-2 text-sm text-navy">
+                        {usd(b.dayPrice)} a day
+                        {b.weekendPrice != null && <span className="text-muted"> · {usd(b.weekendPrice)} weekend</span>}
+                        {b.halfDayPrice != null && <span className="text-muted"> · {usd(b.halfDayPrice)} half day</span>}
+                        {b.deposit > 0 && <span className="text-muted"> · deposit {usd(b.deposit)}</span>}
+                      </p>
+                      <Link href={`${base}?tab=fleet&boat=${b.id}`} scroll={false} className={`${secondaryButtonSm} mt-3`}>
+                        Edit
+                      </Link>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        ))}
+
+      {tab === "setup" && (
+        <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+          <section className={`${cardClass} h-fit overflow-hidden`}>
+            <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+              <h2 className="font-semibold text-navy">Extras</h2>
+              <Link href={`${base}?tab=setup&extra=new`} scroll={false} className={`${secondaryButtonSm} gap-1`}>
+                <Plus className="size-4" aria-hidden /> Add an extra
+              </Link>
+            </div>
+            {extras.length ? (
+              <ul className="divide-y divide-border">
+                {extras.map((e) => (
+                  <li key={e.id} className={`flex items-center justify-between gap-3 px-4 py-3 text-sm ${e.active ? "" : "opacity-60"}`}>
+                    <span>
+                      <span className="font-medium text-navy">{e.name}</span>
+                      <span className="block text-xs text-muted">
+                        {usd(e.price)} {e.per === "DAY" ? "a day" : "a booking"} · {!e.active ? "not in use" : e.published ? "on the website" : "desk only"}
+                      </span>
+                    </span>
+                    <Link href={`${base}?tab=setup&extra=${e.id}`} scroll={false} className={secondaryButtonSm}>
+                      Edit
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <EmptyState icon={Plus} title="No extras yet" description="Skipper, fuel package, water toys, catering: priced once a booking or each day." />
+            )}
+          </section>
+          <section className={`${cardClass} p-5`}>
+            <h2 className="mb-4 flex items-center gap-2 font-semibold text-navy">
+              <Settings2 className="size-4" aria-hidden /> Prices, checklist and agreement
+            </h2>
+            <SettingsForm companySlug={slug} settings={settings} />
+          </section>
         </div>
-      ) : (
-        <ul className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {boats.map((b) => {
-            const photo = mediaUrl(b.imageId);
-            return (
-              <li key={b.id} className={`${cardClass} overflow-hidden ${b.active ? "" : "opacity-60"}`}>
-                {photo ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- website picture
-                  <img src={photo} alt="" className="aspect-[16/10] w-full object-cover" />
-                ) : (
-                  <span className="flex aspect-[16/10] items-center justify-center bg-surface-2">
-                    <Sailboat className="size-10 text-muted" aria-hidden />
-                  </span>
-                )}
-                <div className="p-4">
-                  <p className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-navy">{b.name}</span>
-                    {!b.active ? <Badge tone="gray">Out of service</Badge> : !b.published ? <Badge tone="gray">Not on website</Badge> : <Badge tone="green">On website</Badge>}
-                  </p>
-                  <p className="mt-1 text-sm text-muted">{[b.kind, b.length, b.guests && `${b.guests} guests`].filter(Boolean).join(" · ") || "—"}</p>
-                  <p className="mt-2 text-sm text-navy">
-                    {usd(b.dayPrice)} a day{b.deposit > 0 && <span className="text-muted"> · deposit {usd(b.deposit)}</span>}
-                  </p>
-                  <Link href={`${base}?tab=fleet&boat=${b.id}`} scroll={false} className={`${secondaryButtonSm} mt-3`}>
-                    Edit
-                  </Link>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
       )}
+
+      {tab === "reports" && <Reports base={base} boats={boats} bookings={bookings} today={today} period={search.period} />}
 
       {search.new && active.length > 0 && (
         <Modal title="New booking" closeHref={base} size="lg">
-          <NewBookingForm key={crypto.randomUUID()} companySlug={slug} boats={active} customers={customers.map((c) => ({ id: c.id, name: c.name }))} start={addDays(today, 1)} />
+          <NewBookingForm key={crypto.randomUUID()} companySlug={slug} boats={active} customers={customers.map((c) => ({ id: c.id, name: c.name }))} extras={extras} settings={settings} start={addDays(today, 1)} />
+        </Modal>
+      )}
+      {search.block && active.length > 0 && (
+        <Modal title="Block days" closeHref={base} size="md">
+          <BlockForm companySlug={slug} boats={active} start={addDays(today, 1)} />
         </Modal>
       )}
       {editing && (
@@ -295,16 +429,125 @@ async function RentalsContent({ params, searchParams }: { params: Promise<{ comp
           <BoatForm key={editing === "new" ? "new" : editing.id} companySlug={slug} boat={editing === "new" ? undefined : editing} />
         </Modal>
       )}
-      {checking && (
-        <Modal title={`${checking.status === "CONFIRMED" ? "Pick-up" : "Return"} · ${checking.number} · ${checking.boat.name}`} closeHref={base} size="md">
-          <p className="mb-4 text-sm text-muted">
-            {checking.customerName} · {fmt(checking.start)}
-            {checking.end !== checking.start && ` – ${fmt(checking.end)}`} · {usd(checking.total)}
-          </p>
-          <CheckForm key={checking.id} companySlug={slug} bookingId={checking.id} kind={checking.status === "CONFIRMED" ? "out" : "back"} deposit={checking.deposit} depositReceived={checking.depositReceived} />
+      {editingExtra && (
+        <Modal title={editingExtra === "new" ? "Add an extra" : `Edit ${editingExtra.name}`} closeHref={`${base}?tab=setup`} size="md">
+          <ExtraForm key={editingExtra === "new" ? "new" : editingExtra.id} companySlug={slug} extra={editingExtra === "new" ? undefined : editingExtra} />
         </Modal>
       )}
     </>
+  );
+}
+
+const PERIODS = [
+  ["30", "Last 30 days"],
+  ["90", "Last 90 days"],
+  ["365", "Last 12 months"],
+] as const;
+
+/** Use and revenue of each boat over a period: days held, share of the period, money booked, payments taken at the desk. */
+function Reports({ base, boats, bookings, today, period }: { base: string; boats: { id: string; name: string }[]; bookings: RentalBookingRow[]; today: string; period?: string }) {
+  const p = PERIODS.find(([k]) => k === period)?.[0] ?? "30";
+  const from = addDays(today, -Number(p) + 1);
+  const held = bookings.filter((r) => ["CONFIRMED", "OUT", "RETURNED"].includes(r.status));
+  const inPeriod = held.filter((r) => r.start >= from && r.start <= today);
+  const rows = boats.map((b) => {
+    const started = inPeriod.filter((r) => r.boat.id === b.id);
+    return {
+      id: b.id,
+      name: b.name,
+      use: utilisation(
+        held.filter((r) => r.boat.id === b.id),
+        from,
+        today,
+      ),
+      bookings: started.length,
+      revenue: started.reduce((s, r) => s + balance(r).due, 0),
+    };
+  });
+  const revenue = rows.reduce((s, r) => s + r.revenue, 0);
+  const count = rows.reduce((s, r) => s + r.bookings, 0);
+  const taken = bookings.flatMap((r) => r.payments).filter((x) => x.date >= from && x.date <= today);
+  const cash = taken.reduce((s, x) => s + (x.kind === "PAYMENT" && x.method !== "DEPOSIT" ? x.amount : x.kind === "REFUND" ? -x.amount : 0), 0);
+  const depositsHeld = bookings.reduce((s, r) => s + balance(r).depositHeld, 0);
+  const asked = bookings.filter((r) => r.source === "WEBSITE" && iso(r.createdAt) >= from);
+  const won = asked.filter((r) => ["CONFIRMED", "OUT", "RETURNED"].includes(r.status)).length;
+  const extras = new Map<string, number>();
+  for (const r of inPeriod) for (const e of r.extras) extras.set(e.name, (extras.get(e.name) ?? 0) + e.amount);
+  return (
+    <div className="mt-6 space-y-6">
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Period">
+        {PERIODS.map(([k, label]) => (
+          <Link
+            key={k}
+            href={`${base}?tab=reports&period=${k}`}
+            aria-current={p === k ? "true" : undefined}
+            className={`rounded-full border px-3 py-1.5 text-sm ${p === k ? "border-brand bg-brand-soft font-medium text-navy" : "border-border text-muted hover:text-navy"}`}
+          >
+            {label}
+          </Link>
+        ))}
+      </div>
+      <MetricStrip
+        metrics={[
+          { label: "Booked", value: usd(revenue), hint: `${count} rental${count === 1 ? "" : "s"} starting in the period` },
+          { label: "Average rental", value: count ? usd(revenue / count) : "—", hint: "rental, extras and charges" },
+          { label: "Taken at the desk", value: usd(cash), hint: "payments less refunds" },
+          { label: "Website requests", value: String(asked.length), hint: asked.length ? `${Math.round((won / asked.length) * 100)}% became bookings` : "none in the period" },
+        ]}
+      />
+      <section className={`${cardClass} overflow-hidden`}>
+        <h2 className="border-b border-border px-4 py-3 font-semibold text-navy">Use of each boat</h2>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[520px] text-sm">
+            <thead>
+              <tr className="text-left text-xs text-muted">
+                <th className="px-4 py-2 font-medium">Boat</th>
+                <th className="px-4 py-2 font-medium">Days used</th>
+                <th className="px-4 py-2 text-right font-medium">Rentals</th>
+                <th className="px-4 py-2 text-right font-medium">Booked</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id} className="border-t border-border">
+                  <th scope="row" className="px-4 py-2.5 text-left font-medium text-navy">
+                    {r.name}
+                  </th>
+                  <td className="px-4 py-2.5">
+                    <span className="flex items-center gap-3">
+                      <span className="h-2 w-40 max-w-full overflow-hidden rounded-full bg-surface-2" aria-hidden>
+                        <span className="block h-full rounded-full bg-brand" style={{ width: `${Math.round(r.use * 100)}%` }} />
+                      </span>
+                      <span className="tabular text-navy">{(r.use * 100).toFixed(r.use > 0 && r.use < 0.1 ? 1 : 0)}%</span>
+                    </span>
+                  </td>
+                  <td className="tabular px-4 py-2.5 text-right text-navy">{r.bookings}</td>
+                  <td className="tabular px-4 py-2.5 text-right text-navy">{usd(r.revenue)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="border-t border-border px-4 py-2 text-xs text-muted">
+          Days used: share of the last {p} days each boat was confirmed, out or rented (a half day counts as half). Deposits held now: {usd(depositsHeld)}.
+        </p>
+      </section>
+      {extras.size > 0 && (
+        <section className={`${cardClass} overflow-hidden`}>
+          <h2 className="border-b border-border px-4 py-3 font-semibold text-navy">Extras sold</h2>
+          <ul className="divide-y divide-border text-sm">
+            {[...extras]
+              .sort((a, b) => b[1] - a[1])
+              .map(([name, amount]) => (
+                <li key={name} className="flex justify-between px-4 py-2">
+                  <span className="text-navy">{name}</span>
+                  <span className="tabular text-navy">{usd(amount)}</span>
+                </li>
+              ))}
+          </ul>
+        </section>
+      )}
+    </div>
   );
 }
 

@@ -1,0 +1,253 @@
+"use client";
+
+import { useActionState, useEffect, useState } from "react";
+import { Plus, Trash2 } from "lucide-react";
+import { addRentalBlock, saveRentalExtra, saveRentalSettings, type RentalFormState } from "@/lib/actions/rentals";
+import type { RentalBoatRow, RentalExtraRow, RentalSettingsData } from "@/lib/data/rentals";
+import type { Discount, Season } from "@/lib/rentals";
+import { useFeedback } from "@/components/feedback";
+import { useFocusOnShow } from "@/components/use-focus-on-show";
+import { FormMessage, Kbd, inputClass, labelClass, primaryButton, secondaryButtonSm } from "@/components/ui";
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const pad = (n: number) => String(n).padStart(2, "0");
+
+function Submit({ pending, label }: { pending: boolean; label: string }) {
+  return (
+    <button type="submit" disabled={pending} className={`${primaryButton} w-full gap-2`}>
+      {pending ? "Saving…" : label}
+      <Kbd className="border-white/30 bg-white/10 text-white">Ctrl S</Kbd>
+    </button>
+  );
+}
+
+/** Add or edit an extra rented with a boat. */
+export function ExtraForm({ companySlug, extra }: { companySlug: string; extra?: RentalExtraRow }) {
+  const [state, formAction, pending] = useActionState<RentalFormState, FormData>(saveRentalExtra.bind(null, companySlug, extra?.id ?? null), {});
+  const first = useFocusOnShow<HTMLInputElement>();
+  return (
+    <form action={formAction} data-save-shortcut className="space-y-4">
+      <label className={labelClass}>
+        Name *
+        <input ref={first} name="name" required maxLength={120} defaultValue={extra?.name} placeholder="e.g. Skipper, Fuel package, Paddle board" className={inputClass} />
+      </label>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className={labelClass}>
+          Price (USD) *
+          <input name="price" required inputMode="decimal" defaultValue={extra?.price ?? ""} className={inputClass} />
+        </label>
+        <label className={labelClass}>
+          Charged *
+          <select name="per" defaultValue={extra?.per ?? "BOOKING"} className={inputClass}>
+            <option value="BOOKING">Once a booking</option>
+            <option value="DAY">Each day</option>
+          </select>
+        </label>
+      </div>
+      <div className="flex flex-wrap gap-6 text-sm">
+        <label className="flex items-center gap-2">
+          <input type="checkbox" name="published" defaultChecked={extra?.published ?? true} className="size-4 accent-brand" /> Offered on the website
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" name="active" defaultChecked={extra?.active ?? true} className="size-4 accent-brand" /> In use
+        </label>
+      </div>
+      <FormMessage error={state.error} />
+      <Submit pending={pending} label={extra ? "Save the extra" : "Add the extra"} />
+    </form>
+  );
+}
+
+/** Block days of a boat: maintenance, owner use, haul-out. */
+export function BlockForm({ companySlug, boats, start }: { companySlug: string; boats: RentalBoatRow[]; start: string }) {
+  const [state, formAction, pending] = useActionState<RentalFormState, FormData>(addRentalBlock.bind(null, companySlug), {});
+  const [boatId, setBoatId] = useState(boats[0]?.id ?? "");
+  const [from, setFrom] = useState(start);
+  const [to, setTo] = useState(start);
+  const [reason, setReason] = useState("");
+  const first = useFocusOnShow<HTMLSelectElement>();
+  return (
+    <form action={formAction} data-save-shortcut className="space-y-4">
+      <label className={labelClass}>
+        Boat *
+        <select ref={first} name="boatId" value={boatId} onChange={(e) => setBoatId(e.target.value)} className={inputClass}>
+          {boats.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className={labelClass}>
+          First day *
+          <input name="start" type="date" required value={from} onChange={(e) => (setFrom(e.target.value), e.target.value > to && setTo(e.target.value))} className={inputClass} />
+        </label>
+        <label className={labelClass}>
+          Last day *
+          <input name="end" type="date" required min={from} value={to} onChange={(e) => setTo(e.target.value)} className={inputClass} />
+        </label>
+      </div>
+      <label className={labelClass}>
+        Why *
+        <input name="reason" required maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Engine service, Owner's week" className={inputClass} />
+      </label>
+      <p className="text-xs text-muted">The website shows these days as taken, and no booking can be made on them.</p>
+      <FormMessage error={state.error} />
+      <Submit pending={pending} label="Block the days" />
+    </form>
+  );
+}
+
+function MonthDay({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
+  const [m, d] = value.split("-").map(Number);
+  return (
+    <span className="flex gap-1">
+      <select aria-label={`${label}: month`} value={m} onChange={(e) => onChange(`${pad(Number(e.target.value))}-${pad(d)}`)} className={`${inputClass} w-20`}>
+        {MONTHS.map((name, i) => (
+          <option key={name} value={i + 1}>
+            {name}
+          </option>
+        ))}
+      </select>
+      <input aria-label={`${label}: day`} type="number" min={1} max={31} value={d} onChange={(e) => onChange(`${pad(m)}-${pad(Math.max(1, Math.min(31, Number(e.target.value) || 1)))}`)} className={`${inputClass} w-16`} />
+    </span>
+  );
+}
+
+/** Seasons, longer-rental discounts, half-day hours, fuel price, the pick-up checklist and the agreement terms. */
+export function SettingsForm({ companySlug, settings }: { companySlug: string; settings: RentalSettingsData }) {
+  const [state, formAction, pending] = useActionState<RentalFormState, FormData>(saveRentalSettings.bind(null, companySlug), {});
+  const { toast } = useFeedback();
+  const [seasons, setSeasons] = useState<Season[]>(settings.seasons);
+  const [discounts, setDiscounts] = useState<Discount[]>(settings.discounts);
+  const [checklist, setChecklist] = useState<string[]>(settings.checklist);
+  const [terms, setTerms] = useState(settings.terms ?? "");
+  const [morning, setMorning] = useState(settings.morning);
+  const [afternoon, setAfternoon] = useState(settings.afternoon);
+  const [fuel, setFuel] = useState(String(settings.fuelEighthPrice || ""));
+  const [item, setItem] = useState("");
+  useEffect(() => {
+    if (state.saved) toast.success("Rental rules saved.");
+  }, [state, toast]);
+  const payload = JSON.stringify({
+    seasons: seasons.map((s) => ({ ...s, percent: Number(s.percent) || 0 })),
+    discounts: discounts.map((d) => ({ minDays: Number(d.minDays) || 0, percent: Number(d.percent) || 0 })),
+    checklist,
+    terms: terms.trim() || null,
+    morning,
+    afternoon,
+    fuelEighthPrice: Number(fuel.replace(",", ".")) || 0,
+  });
+  const addItem = () => {
+    const t = item.trim();
+    if (t && !checklist.includes(t)) setChecklist([...checklist, t]);
+    setItem("");
+  };
+  return (
+    <form action={formAction} data-save-shortcut className="space-y-6">
+      <input type="hidden" name="payload" value={payload} />
+      <section>
+        <h3 className="font-semibold text-navy">Seasons</h3>
+        <p className="text-sm text-muted">Day prices go up (or down) by a percent between two dates, every year.</p>
+        <ul className="mt-3 space-y-2">
+          {seasons.map((s, i) => (
+            <li key={i} className="flex flex-wrap items-center gap-2">
+              <input aria-label="Season name" value={s.name} maxLength={60} onChange={(e) => setSeasons(seasons.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} placeholder="e.g. Summer" className={`${inputClass} w-36`} />
+              <span className="text-sm text-muted">from</span>
+              <MonthDay label="From" value={s.from} onChange={(v) => setSeasons(seasons.map((x, j) => (j === i ? { ...x, from: v } : x)))} />
+              <span className="text-sm text-muted">to</span>
+              <MonthDay label="To" value={s.to} onChange={(v) => setSeasons(seasons.map((x, j) => (j === i ? { ...x, to: v } : x)))} />
+              <input aria-label="Percent" type="number" min={-90} max={500} value={s.percent} onChange={(e) => setSeasons(seasons.map((x, j) => (j === i ? { ...x, percent: Number(e.target.value) } : x)))} className={`${inputClass} w-20`} />
+              <span className="text-sm text-muted">%</span>
+              <button type="button" aria-label={`Remove ${s.name || "season"}`} onClick={() => setSeasons(seasons.filter((_, j) => j !== i))} className="inline-flex size-8 items-center justify-center rounded-md text-muted hover:text-danger">
+                <Trash2 className="size-4" aria-hidden />
+              </button>
+            </li>
+          ))}
+        </ul>
+        <button type="button" onClick={() => setSeasons([...seasons, { name: "", from: "07-01", to: "08-31", percent: 20 }])} className={`${secondaryButtonSm} mt-2 gap-1`}>
+          <Plus className="size-4" aria-hidden /> Add a season
+        </button>
+      </section>
+
+      <section>
+        <h3 className="font-semibold text-navy">Longer rentals</h3>
+        <p className="text-sm text-muted">A discount on the rental price from a number of days on. The best one that applies is used.</p>
+        <ul className="mt-3 space-y-2">
+          {discounts.map((d, i) => (
+            <li key={i} className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="text-muted">From</span>
+              <input aria-label="Days" type="number" min={2} max={365} value={d.minDays} onChange={(e) => setDiscounts(discounts.map((x, j) => (j === i ? { ...x, minDays: Number(e.target.value) } : x)))} className={`${inputClass} w-20`} />
+              <span className="text-muted">days:</span>
+              <input aria-label="Percent off" type="number" min={1} max={90} value={d.percent} onChange={(e) => setDiscounts(discounts.map((x, j) => (j === i ? { ...x, percent: Number(e.target.value) } : x)))} className={`${inputClass} w-20`} />
+              <span className="text-muted">% off</span>
+              <button type="button" aria-label="Remove discount" onClick={() => setDiscounts(discounts.filter((_, j) => j !== i))} className="inline-flex size-8 items-center justify-center rounded-md text-muted hover:text-danger">
+                <Trash2 className="size-4" aria-hidden />
+              </button>
+            </li>
+          ))}
+        </ul>
+        <button type="button" onClick={() => setDiscounts([...discounts, { minDays: 7, percent: 10 }])} className={`${secondaryButtonSm} mt-2 gap-1`}>
+          <Plus className="size-4" aria-hidden /> Add a discount
+        </button>
+      </section>
+
+      <section className="grid gap-4 sm:grid-cols-3">
+        <label className={labelClass}>
+          Morning hours
+          <input value={morning} maxLength={40} onChange={(e) => setMorning(e.target.value)} className={inputClass} />
+        </label>
+        <label className={labelClass}>
+          Afternoon hours
+          <input value={afternoon} maxLength={40} onChange={(e) => setAfternoon(e.target.value)} className={inputClass} />
+        </label>
+        <label className={labelClass}>
+          Fuel, each 1/8 missing (USD)
+          <input value={fuel} inputMode="decimal" onChange={(e) => setFuel(e.target.value)} placeholder="Suggested at the return" className={inputClass} />
+        </label>
+      </section>
+
+      <section>
+        <h3 className="font-semibold text-navy">Pick-up and return checklist</h3>
+        <ul className="mt-2 flex flex-wrap gap-2">
+          {checklist.map((c) => (
+            <li key={c} className="flex items-center gap-1 rounded-full bg-surface-2 py-1 pl-3 pr-1 text-sm text-navy">
+              {c}
+              <button type="button" aria-label={`Remove ${c}`} onClick={() => setChecklist(checklist.filter((x) => x !== c))} className="inline-flex size-6 items-center justify-center rounded-full text-muted hover:text-danger">
+                <Trash2 className="size-3.5" aria-hidden />
+              </button>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-2 flex gap-2">
+          <input
+            aria-label="New checklist item"
+            value={item}
+            maxLength={120}
+            onChange={(e) => setItem(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                addItem();
+              }
+            }}
+            placeholder="e.g. Life jackets for every guest"
+            className={inputClass}
+          />
+          <button type="button" onClick={addItem} className={`${secondaryButtonSm} shrink-0 gap-1`}>
+            <Plus className="size-4" aria-hidden /> Add
+          </button>
+        </div>
+      </section>
+
+      <label className={labelClass}>
+        Agreement terms (one per line; empty: standard terms)
+        <textarea value={terms} onChange={(e) => setTerms(e.target.value)} rows={6} maxLength={8000} className={inputClass} />
+      </label>
+
+      <FormMessage error={state.error} />
+      <Submit pending={pending} label="Save the rental rules" />
+    </form>
+  );
+}

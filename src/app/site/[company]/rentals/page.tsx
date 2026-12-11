@@ -25,7 +25,7 @@ async function Rentals({ params }: { params: Promise<{ company: string }> }) {
   if (!site.showRentals) notFound();
   const today = businessToday();
   const tomorrow = new Date(Date.parse(`${today}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
-  const boats = await publicFleet(site.slug, today);
+  const data = await publicFleet(site.slug, today);
   const banner = ER_PHOTOS.sea;
   return (
     <div className="cx-home" style={site.slug === "eliche-radice" ? undefined : XM_VARS}>
@@ -49,8 +49,8 @@ async function Rentals({ params }: { params: Promise<{ company: string }> }) {
       </section>
       <section className="er-sec er-sec--light">
         <div className="cx-wrap">
-          {boats.length ? (
-            <RentalBoard slug={site.slug} boats={boats} tomorrow={tomorrow} />
+          {data.fleet.length ? (
+            <RentalBoard slug={site.slug} data={data} tomorrow={tomorrow} />
           ) : (
             <div className="er-head">
               <h2 className="er-h2">The fleet is on its way</h2>

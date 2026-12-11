@@ -9,18 +9,37 @@ import { requireModule } from "@/lib/auth";
 import { customerNamed } from "@/lib/customer-record";
 import { businessToday } from "@/lib/dates";
 import { companyIdFor } from "@/lib/data/inventory";
+import { ledgerTag } from "@/lib/data/ledger";
 import { rentalsTag } from "@/lib/data/rentals";
+import { salesTags } from "@/lib/data/sales";
 import { websiteTag } from "@/lib/data/website";
+import { withNumberRetry } from "@/lib/invoice-numbers";
+import { createInvoiceWithLines } from "@/lib/invoicing";
 import { TRANSACTION_OPTIONS } from "@/lib/item-codes";
 import { nextNumber } from "@/lib/ledger/numbering";
-import { isCompanySlug } from "@/lib/permissions";
-import { HOLDING, MAX_RENTAL_DAYS, rentalDays, rentalTotal, type RentalStatus } from "@/lib/rentals";
+import { canAccessModule, isCompanySlug } from "@/lib/permissions";
+import {
+  CHARGE_KIND,
+  HOLDING,
+  MAX_RENTAL_DAYS,
+  SLOTS,
+  balance,
+  isSlot,
+  quote,
+  rentalDays,
+  slotsClash,
+  type Discount,
+  type ExtraPick,
+  type RentalStatus,
+  type Season,
+  type Slot, rentalUsd } from "@/lib/rentals";
 import { tooMany, visitorHash } from "@/lib/visitor";
 
-// Boat rental (D-083): the fleet, bookings without double booking, pick-up and return checks, deposit.
+// Boat rental (D-083, D-085): fleet, extras, blocked days, prices, bookings without double booking,
+// pick-up and return checks with signature, charges, desk payments, an invoice from a booking.
 
 export type RentalFormState = { error?: string; saved?: boolean };
-type Result = { error?: string };
+type Result = { error?: string; id?: string };
 
 async function ctx(companySlug: string) {
   const c = await requireModule(companySlug, "workshop");
@@ -37,21 +56,63 @@ const money = (label: string) =>
     .trim()
     .transform((v) => Number(v.replace(",", ".")))
     .refine((v) => Number.isFinite(v) && v >= 0 && v < 10_000_000, `Enter the ${label}`);
+const optMoney = (label: string) =>
+  z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => (v ? Number(v.replace(",", ".")) : null))
+    .refine((v) => v === null || (Number.isFinite(v) && v >= 0 && v < 10_000_000), `Enter the ${label} or leave it empty`);
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose the dates");
 const d0 = (s: string) => new Date(`${s}T00:00:00Z`);
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+const r2 = (n: number) => Math.round(n * 100) / 100;
 
 class Clash extends Error {}
 
-/** Inside a transaction: refuse when a confirmed or out booking of this boat shares a day with the range. */
-async function assertFree(tx: Tx, boatId: string, start: string, end: string, except?: string) {
+/** Inside a transaction: refuse when the boat is held (confirmed or out booking, or blocked days) at the time asked for. */
+async function assertFree(tx: Tx, boatId: string, start: string, end: string, slot: Slot, except?: string) {
   // lock the boat row so two confirmations of the same days cannot both pass
   await tx.$queryRaw`SELECT id FROM "RentalBoat" WHERE id = ${boatId} FOR UPDATE`;
-  const other = await tx.rentalBooking.findFirst({
+  const block = await tx.rentalBlock.findFirst({ where: { boatId, startDate: { lte: d0(end) }, endDate: { gte: d0(start) } }, select: { startDate: true, endDate: true, reason: true } });
+  if (block) throw new Clash(`The boat is blocked from ${iso(block.startDate)} to ${iso(block.endDate)} (${block.reason}).`);
+  const others = await tx.rentalBooking.findMany({
     where: { boatId, status: { in: HOLDING }, startDate: { lte: d0(end) }, endDate: { gte: d0(start) }, ...(except ? { id: { not: except } } : {}) },
-    select: { number: true, startDate: true, endDate: true },
+    select: { number: true, startDate: true, endDate: true, slot: true },
   });
-  if (other) throw new Clash(`The boat is already booked from ${other.startDate.toISOString().slice(0, 10)} to ${other.endDate.toISOString().slice(0, 10)} (${other.number}).`);
+  const other = others.find((o) => slotsClash({ start, end, slot }, { start: iso(o.startDate), end: iso(o.endDate), slot: o.slot }));
+  if (other) throw new Clash(`The boat is already booked from ${iso(other.startDate)} to ${iso(other.endDate)}${other.slot !== "DAY" ? ` (${SLOTS[other.slot as Slot].toLowerCase()})` : ""} (${other.number}).`);
 }
+
+async function rules(companyId: string) {
+  const s = await prisma.rentalSettings.findUnique({ where: { companyId } });
+  return { seasons: (s?.seasons ?? []) as Season[], discounts: (s?.discounts ?? []) as Discount[], checklist: (s?.checklist ?? []) as string[] };
+}
+
+/** Extras picked on a form: fields "extra:<id>" holding a quantity. Only active extras of the company (and published ones for the website). */
+async function pickedExtras(companyId: string, formData: FormData, websiteOnly: boolean): Promise<ExtraPick[]> {
+  const wanted = new Map<string, number>();
+  for (const [k, v] of formData) {
+    if (!k.startsWith("extra:")) continue;
+    const q = Math.floor(Number(v));
+    if (Number.isFinite(q) && q > 0) wanted.set(k.slice(6), Math.min(q, 99));
+  }
+  if (!wanted.size) return [];
+  const rows = await prisma.rentalExtra.findMany({ where: { companyId, active: true, id: { in: [...wanted.keys()] }, ...(websiteOnly ? { published: true } : {}) } });
+  return rows.map((e) => ({ id: e.id, name: e.name, price: Number(e.price), per: e.per === "DAY" ? "DAY" : "BOOKING", quantity: wanted.get(e.id)! }));
+}
+
+const priced = (q: ReturnType<typeof quote>) => ({
+  total: q.rental,
+  priceLines: q.lines,
+  extrasTotal: q.extrasTotal,
+  extras: { create: q.extras.map((e) => ({ extraId: e.id ?? null, name: e.name, price: e.price, per: e.per, quantity: e.quantity, amount: e.amount })) },
+});
+const boatPrices = (boat: { dayPrice: unknown; halfDayPrice: unknown; weekendPrice: unknown }) => ({
+  dayPrice: Number(boat.dayPrice),
+  halfDayPrice: boat.halfDayPrice === null ? null : Number(boat.halfDayPrice),
+  weekendPrice: boat.weekendPrice === null ? null : Number(boat.weekendPrice),
+});
 
 // ── Fleet ──
 
@@ -66,6 +127,8 @@ const boatSchema = z.object({
     .transform((v) => (v ? Number(v) : null))
     .refine((v) => v === null || (Number.isInteger(v) && v > 0 && v < 1000), "Guests must be a whole number"),
   dayPrice: money("price for one day"),
+  halfDayPrice: optMoney("half-day price"),
+  weekendPrice: optMoney("weekend day price"),
   deposit: money("deposit"),
   description: opt(2000),
   imageId: opt(40),
@@ -87,15 +150,113 @@ export async function saveRentalBoat(companySlug: string, boatId: string | null,
   redirect(`/c/${slug}/rentals?tab=fleet`);
 }
 
+// ── Extras ──
+
+const extraSchema = z.object({
+  name: z.string().trim().min(2, "Name the extra").max(120),
+  price: money("price"),
+  per: z.enum(["BOOKING", "DAY"]),
+});
+
+/** Add or edit an extra (skipper, fuel package, water toys). */
+export async function saveRentalExtra(companySlug: string, extraId: string | null, _prev: RentalFormState, formData: FormData): Promise<RentalFormState> {
+  const { slug, companyId } = await ctx(companySlug);
+  const parsed = extraSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const data = { ...parsed.data, published: formData.get("published") === "on", active: formData.get("active") === "on" };
+  if (extraId) {
+    const n = await prisma.rentalExtra.updateMany({ where: { id: extraId, companyId }, data });
+    if (!n.count) return { error: "This extra no longer exists." };
+  } else {
+    const last = await prisma.rentalExtra.aggregate({ where: { companyId }, _max: { position: true } });
+    await prisma.rentalExtra.create({ data: { ...data, companyId, position: (last._max.position ?? 0) + 1 } });
+  }
+  done(companyId);
+  redirect(`/c/${slug}/rentals?tab=setup`);
+}
+
+// ── Blocked days ──
+
+const blockSchema = z.object({ boatId: z.string().min(1, "Choose the boat"), start: day, end: day, reason: z.string().trim().min(2, "Say why (maintenance, owner use…)").max(200) });
+
+/** Block days of a boat (maintenance, owner use). Refused when a confirmed booking already holds one of them. */
+export async function addRentalBlock(companySlug: string, _prev: RentalFormState, formData: FormData): Promise<RentalFormState> {
+  const { slug, companyId } = await ctx(companySlug);
+  const parsed = blockSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const d = parsed.data;
+  if (!rentalDays(d.start, d.end)) return { error: "The last day cannot be before the first day." };
+  const boat = await prisma.rentalBoat.findFirst({ where: { id: d.boatId, companyId }, select: { id: true } });
+  if (!boat) return { error: "Choose a boat of the fleet." };
+  try {
+    await prisma.$transaction(async (tx) => {
+      await assertFree(tx, boat.id, d.start, d.end, "DAY");
+      await tx.rentalBlock.create({ data: { companyId, boatId: boat.id, startDate: d0(d.start), endDate: d0(d.end), reason: d.reason } });
+    }, TRANSACTION_OPTIONS);
+  } catch (e) {
+    if (e instanceof Clash) return { error: `${e.message} Move or cancel that booking first.` };
+    throw e;
+  }
+  done(companyId);
+  redirect(`/c/${slug}/rentals?from=${d.start}`);
+}
+
+export async function removeRentalBlock(companySlug: string, blockId: string): Promise<Result> {
+  const { companyId } = await ctx(companySlug);
+  const n = await prisma.rentalBlock.deleteMany({ where: { id: blockId, companyId } });
+  if (!n.count) return { error: "This block no longer exists." };
+  done(companyId);
+  return {};
+}
+
+// ── Settings: seasons, discounts, checklist, terms ──
+
+const settingsSchema = z.object({
+  seasons: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1, "Name every season").max(60),
+        from: z.string().regex(/^\d{2}-\d{2}$/),
+        to: z.string().regex(/^\d{2}-\d{2}$/),
+        percent: z.number().min(-90, "A season can lower prices by 90% at most").max(500),
+      }),
+    )
+    .max(12),
+  discounts: z.array(z.object({ minDays: z.number().int().min(2, "A discount starts at 2 days or more").max(365), percent: z.number().gt(0, "A discount must be more than 0%").max(90) })).max(6),
+  checklist: z.array(z.string().trim().min(1).max(120)).max(30),
+  terms: z.string().trim().max(8000).nullable(),
+  morning: z.string().trim().min(1, "Write the morning hours").max(40),
+  afternoon: z.string().trim().min(1, "Write the afternoon hours").max(40),
+  fuelEighthPrice: z.number().min(0).max(100000),
+});
+
+export async function saveRentalSettings(companySlug: string, _prev: RentalFormState, formData: FormData): Promise<RentalFormState> {
+  const { companyId } = await ctx(companySlug);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(String(formData.get("payload") ?? ""));
+  } catch {
+    return { error: "The form couldn't be read. Please try again." };
+  }
+  const parsed = settingsSchema.safeParse(raw);
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const d = { ...parsed.data, terms: parsed.data.terms || null };
+  await prisma.rentalSettings.upsert({ where: { companyId }, create: { companyId, ...d }, update: d });
+  done(companyId);
+  return { saved: true };
+}
+
 // ── Bookings by staff ──
 
 const staffSchema = z.object({
   boatId: z.string().min(1, "Choose the boat"),
   start: day,
   end: day,
+  slot: z.string().optional().transform((v) => (isSlot(v) ? v : "DAY")),
   customerId: z.string().optional().transform((v) => v || null),
   customerName: z.string().trim().max(200).optional(),
   phone: opt(60),
+  email: z.string().trim().max(200).optional().transform((v) => v || null).refine((v) => !v || /^\S+@\S+\.\S+$/.test(v), "Enter a valid email or leave it empty"),
   staffNote: opt(1000),
 });
 
@@ -109,14 +270,18 @@ export async function createRentalBooking(companySlug: string, _prev: RentalForm
   if (!days) return { error: "The last day cannot be before the first day." };
   const boat = await prisma.rentalBoat.findFirst({ where: { id: d.boatId, companyId, active: true } });
   if (!boat) return { error: "Choose a boat of the fleet." };
-  const customer = d.customerId ? await prisma.customer.findUnique({ where: { id: d.customerId }, select: { id: true, name: true, phone: true } }) : null;
+  const slot: Slot = days === 1 && boat.halfDayPrice !== null ? d.slot : "DAY";
+  const customer = d.customerId ? await prisma.customer.findUnique({ where: { id: d.customerId }, select: { id: true, name: true, phone: true, email: true } }) : null;
   const name = customer?.name ?? d.customerName?.trim();
   if (!name || name.length < 2) return { error: "Choose the customer or type their name." };
-  const linked = customer ?? (await customerNamed(name, { phone: d.phone }));
+  const linked = customer ?? (await customerNamed(name, { phone: d.phone, email: d.email }));
+  const { seasons, discounts } = await rules(companyId);
+  const q = quote({ start: d.start, end: d.end, slot, boat: boatPrices(boat), seasons, discounts, extras: await pickedExtras(companyId, formData, false) });
+  let id = "";
   try {
     await prisma.$transaction(async (tx) => {
-      await assertFree(tx, boat.id, d.start, d.end);
-      await tx.rentalBooking.create({
+      await assertFree(tx, boat.id, d.start, d.end, slot);
+      const b = await tx.rentalBooking.create({
         data: {
           companyId,
           number: await nextNumber(tx, companyId, "RB", d0(d.start).getUTCFullYear()),
@@ -124,27 +289,31 @@ export async function createRentalBooking(companySlug: string, _prev: RentalForm
           customerId: linked.id,
           customerName: linked.name,
           phone: d.phone ?? customer?.phone ?? null,
+          email: d.email ?? customer?.email ?? null,
           startDate: d0(d.start),
           endDate: d0(d.end),
           days,
+          slot,
           dayPrice: boat.dayPrice,
-          total: rentalTotal(days, Number(boat.dayPrice)),
           deposit: boat.deposit,
           status: "CONFIRMED",
           source: "STAFF",
           staffNote: d.staffNote,
+          ...priced(q),
         },
+        select: { id: true },
       });
+      id = b.id;
     }, TRANSACTION_OPTIONS);
   } catch (e) {
     if (e instanceof Clash) return { error: e.message };
     throw e;
   }
   done(companyId);
-  redirect(`/c/${slug}/rentals`);
+  redirect(`/c/${slug}/rentals/${id}`);
 }
 
-/** Confirm a request: the boat is held for those days (refused if another booking holds it). */
+/** Confirm a request: the boat is held for those days (refused if another booking or a block holds it). */
 export async function confirmRental(companySlug: string, bookingId: string): Promise<Result> {
   const { companyId } = await ctx(companySlug);
   const b = await prisma.rentalBooking.findFirst({ where: { id: bookingId, companyId } });
@@ -152,7 +321,7 @@ export async function confirmRental(companySlug: string, bookingId: string): Pro
   const linked = b.customerId ? null : await customerNamed(b.customerName, { phone: b.phone, email: b.email });
   try {
     await prisma.$transaction(async (tx) => {
-      await assertFree(tx, b.boatId, b.startDate.toISOString().slice(0, 10), b.endDate.toISOString().slice(0, 10), b.id);
+      await assertFree(tx, b.boatId, iso(b.startDate), iso(b.endDate), isSlot(b.slot) ? b.slot : "DAY", b.id);
       await tx.rentalBooking.update({ where: { id: b.id }, data: { status: "CONFIRMED", ...(linked ? { customerId: linked.id } : {}) } });
     }, TRANSACTION_OPTIONS);
   } catch (e) {
@@ -178,49 +347,262 @@ export async function closeRental(companySlug: string, bookingId: string, move: 
   return {};
 }
 
-/** Deposit taken (or given back) for a booking. */
-export async function setDepositReceived(companySlug: string, bookingId: string, received: boolean): Promise<Result> {
+// ── Pick-up and return ──
+
+const fuel = z
+  .string()
+  .optional()
+  .transform((v) => (v === undefined || v === "" ? null : Number(v)))
+  .refine((v) => v === null || (Number.isInteger(v) && v >= 0 && v <= 8), "Choose the fuel level");
+const hours = z
+  .string()
+  .trim()
+  .optional()
+  .transform((v) => (v ? Number(v.replace(",", ".")) : null))
+  .refine((v) => v === null || (Number.isFinite(v) && v >= 0 && v < 1_000_000), "Engine hours must be a number");
+const SIGNATURE = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/;
+
+const outSchema = z.object({
+  fuel,
+  hours,
+  note: opt(2000),
+  signature: z
+    .string()
+    .max(400_000, "The signature is too large. Clear it and sign again.")
+    .optional()
+    .transform((v) => v || null)
+    .refine((v) => !v || SIGNATURE.test(v), "The signature could not be read. Clear it and sign again."),
+  signedBy: opt(120),
+  depositAmount: optMoney("deposit taken"),
+  depositMethod: z.enum(["CASH", "CARD", "TRANSFER"]).optional(),
+});
+
+/** The checklist ticks of a form ("check" fields), against the company's list. */
+const checks = (list: string[], formData: FormData) => {
+  const ticked = new Set(formData.getAll("check").map(String));
+  return list.map((item) => ({ item, ok: ticked.has(item) }));
+};
+
+/** Pick-up: the boat leaves with the customer after the check, signed by the customer; the deposit is taken. */
+export async function rentalOut(companySlug: string, bookingId: string, _prev: RentalFormState, formData: FormData): Promise<RentalFormState> {
+  const { slug, companyId, user } = await ctx(companySlug);
+  const parsed = outSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const d = parsed.data;
+  if (d.fuel === null) return { error: "Choose the fuel level at pick-up." };
+  if (d.signature && !d.signedBy) return { error: "Type the name of the person who signed." };
+  const { checklist } = await rules(companyId);
+  const deposit = d.depositAmount && d.depositAmount > 0 ? d.depositAmount : 0;
+  const n = await prisma.$transaction(async (tx) => {
+    const n = await tx.rentalBooking.updateMany({
+      where: { id: bookingId, companyId, status: "CONFIRMED" },
+      data: {
+        status: "OUT",
+        outAt: new Date(),
+        outNote: d.note,
+        outFuel: d.fuel,
+        outHours: d.hours,
+        outChecks: checks(checklist, formData),
+        outSignature: d.signature,
+        outSignedBy: d.signature ? d.signedBy : null,
+        ...(deposit ? { depositReceived: true } : {}),
+      },
+    });
+    if (n.count && deposit)
+      await tx.rentalPayment.create({ data: { companyId, bookingId, kind: "DEPOSIT", method: d.depositMethod ?? "CASH", amount: deposit, date: d0(businessToday()), note: "Taken at pick-up", createdById: user.id } });
+    return n.count;
+  });
+  if (!n) return { error: "Only a confirmed booking can go out." };
+  done(companyId);
+  redirect(`/c/${slug}/rentals/${bookingId}`);
+}
+
+const backSchema = z.object({
+  fuel,
+  hours,
+  note: opt(2000),
+  fuelCharge: optMoney("fuel charge"),
+  lateCharge: optMoney("late return charge"),
+  damageCharge: optMoney("damage charge"),
+  damageNote: opt(300),
+  cleaningCharge: optMoney("cleaning charge"),
+});
+
+/** Return: the boat is back after the check; fuel, late return, damage and cleaning become charges. */
+export async function rentalReturned(companySlug: string, bookingId: string, _prev: RentalFormState, formData: FormData): Promise<RentalFormState> {
+  const { slug, companyId } = await ctx(companySlug);
+  const parsed = backSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const d = parsed.data;
+  if (d.fuel === null) return { error: "Choose the fuel level at the return." };
+  if (d.damageCharge && !d.damageNote) return { error: "Describe the damage you charge for." };
+  const b = await prisma.rentalBooking.findFirst({ where: { id: bookingId, companyId }, select: { outHours: true } });
+  if (b && b.outHours !== null && d.hours !== null && d.hours < Number(b.outHours)) return { error: `Engine hours cannot be lower than at pick-up (${Number(b.outHours)}).` };
+  const { checklist } = await rules(companyId);
+  const charges = (
+    [
+      ["FUEL", d.fuelCharge, "Fuel"],
+      ["LATE", d.lateCharge, "Late return"],
+      ["DAMAGE", d.damageCharge, `Damage: ${d.damageNote ?? ""}`],
+      ["CLEANING", d.cleaningCharge, "Cleaning"],
+    ] as const
+  ).filter(([, amount]) => amount && amount > 0);
+  const n = await prisma.$transaction(async (tx) => {
+    const n = await tx.rentalBooking.updateMany({
+      where: { id: bookingId, companyId, status: "OUT" },
+      data: { status: "RETURNED", returnedAt: new Date(), returnNote: d.note, backFuel: d.fuel, backHours: d.hours, backChecks: checks(checklist, formData) },
+    });
+    if (n.count && charges.length) await tx.rentalCharge.createMany({ data: charges.map(([kind, amount, label]) => ({ bookingId, kind, label, amount: amount! })) });
+    return n.count;
+  });
+  if (!n) return { error: "Only a boat that is out can come back." };
+  done(companyId);
+  redirect(`/c/${slug}/rentals/${bookingId}`);
+}
+
+// ── Charges and desk payments ──
+
+const chargeSchema = z.object({
+  kind: z.enum(Object.keys(CHARGE_KIND) as [keyof typeof CHARGE_KIND, ...(keyof typeof CHARGE_KIND)[]]),
+  label: z.string().trim().min(2, "Describe the charge").max(200),
+  amount: money("amount"),
+});
+
+export async function addRentalCharge(companySlug: string, bookingId: string, _prev: RentalFormState, formData: FormData): Promise<RentalFormState> {
   const { companyId } = await ctx(companySlug);
-  await prisma.rentalBooking.updateMany({ where: { id: bookingId, companyId }, data: { depositReceived: received } });
+  const parsed = chargeSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  if (!parsed.data.amount) return { error: "Enter the amount." };
+  const b = await prisma.rentalBooking.findFirst({ where: { id: bookingId, companyId }, select: { status: true, invoiceId: true } });
+  if (!b || !["CONFIRMED", "OUT", "RETURNED"].includes(b.status)) return { error: "Charges go on a confirmed, out or returned booking." };
+  if (b.invoiceId) return { error: "This booking is invoiced already: put the charge on a new invoice." };
+  await prisma.rentalCharge.create({ data: { bookingId, ...parsed.data } });
+  done(companyId);
+  return { saved: true };
+}
+
+export async function removeRentalCharge(companySlug: string, chargeId: string): Promise<Result> {
+  const { companyId } = await ctx(companySlug);
+  const c = await prisma.rentalCharge.findFirst({ where: { id: chargeId, booking: { companyId } }, select: { id: true, booking: { select: { invoiceId: true } } } });
+  if (!c) return { error: "This charge no longer exists." };
+  if (c.booking.invoiceId) return { error: "This booking is invoiced: its charges are on the invoice." };
+  await prisma.rentalCharge.delete({ where: { id: c.id } });
   done(companyId);
   return {};
 }
 
-const checkSchema = z.object({ note: z.string().trim().min(2, "Write what you checked (fuel, condition, equipment)").max(2000) });
+const paymentSchema = z.object({
+  kind: z.enum(["PAYMENT", "REFUND", "DEPOSIT", "DEPOSIT_BACK"]),
+  method: z.enum(["CASH", "CARD", "TRANSFER", "DEPOSIT"]),
+  amount: money("amount"),
+  date: day,
+  note: opt(300),
+});
 
-/** Pick-up: the boat leaves with the customer, after the check. */
-export async function rentalOut(companySlug: string, bookingId: string, _prev: RentalFormState, formData: FormData): Promise<RentalFormState> {
-  const { slug, companyId } = await ctx(companySlug);
-  const parsed = checkSchema.safeParse(Object.fromEntries(formData));
+const heldOf = (payments: { kind: string; method: string; amount: unknown }[]) =>
+  r2(payments.reduce((s, x) => s + (x.kind === "DEPOSIT" ? 1 : x.kind === "DEPOSIT_BACK" || (x.kind === "PAYMENT" && x.method === "DEPOSIT") ? -1 : 0) * Number(x.amount), 0));
+
+/** Money taken or given back at the desk. Kept on the booking only: it is not posted to the books. */
+export async function addRentalPayment(companySlug: string, bookingId: string, _prev: RentalFormState, formData: FormData): Promise<RentalFormState> {
+  const { companyId, user } = await ctx(companySlug);
+  const parsed = paymentSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
-  const n = await prisma.rentalBooking.updateMany({
-    where: { id: bookingId, companyId, status: "CONFIRMED" },
-    data: { status: "OUT", outAt: new Date(), outNote: parsed.data.note, ...(formData.get("depositReceived") === "on" ? { depositReceived: true } : {}) },
+  const p = parsed.data;
+  if (!p.amount) return { error: "Enter the amount." };
+  if (p.date > businessToday()) return { error: "The date cannot be in the future." };
+  if (p.method === "DEPOSIT" && p.kind !== "PAYMENT") return { error: "Only a payment can be taken out of the deposit." };
+  const b = await prisma.rentalBooking.findFirst({ where: { id: bookingId, companyId }, include: { charges: true, payments: true } });
+  if (!b || b.status === "DECLINED") return { error: "This booking cannot take payments." };
+  const bal = balance({
+    total: Number(b.total),
+    extrasTotal: Number(b.extrasTotal),
+    charges: b.charges.map((c) => ({ amount: Number(c.amount) })),
+    payments: b.payments.map((x) => ({ kind: x.kind, method: x.method, amount: Number(x.amount) })),
   });
-  if (!n.count) return { error: "Only a confirmed booking can go out." };
+  const usd = rentalUsd;
+  if ((p.kind === "DEPOSIT_BACK" || p.method === "DEPOSIT") && p.amount > bal.depositHeld + 0.001) return { error: `The desk holds ${usd(bal.depositHeld)} of deposit for this booking.` };
+  if (p.kind === "REFUND" && p.amount > bal.paid + 0.001) return { error: `Only ${usd(bal.paid)} was paid on this booking.` };
+  await prisma.$transaction(async (tx) => {
+    await tx.rentalPayment.create({ data: { companyId, bookingId, kind: p.kind, method: p.method, amount: p.amount, date: d0(p.date), note: p.note, createdById: user.id } });
+    const all = await tx.rentalPayment.findMany({ where: { bookingId }, select: { kind: true, method: true, amount: true } });
+    await tx.rentalBooking.update({ where: { id: bookingId }, data: { depositReceived: heldOf(all) > 0 } });
+  });
   done(companyId);
-  redirect(`/c/${slug}/rentals`);
+  return { saved: true };
 }
 
-/** Return: the boat is back, after the check. */
-export async function rentalReturned(companySlug: string, bookingId: string, _prev: RentalFormState, formData: FormData): Promise<RentalFormState> {
-  const { slug, companyId } = await ctx(companySlug);
-  const parsed = checkSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: parsed.error.issues[0].message };
-  const n = await prisma.rentalBooking.updateMany({ where: { id: bookingId, companyId, status: "OUT" }, data: { status: "RETURNED", returnedAt: new Date(), returnNote: parsed.data.note } });
-  if (!n.count) return { error: "Only a boat that is out can come back." };
+export async function removeRentalPayment(companySlug: string, paymentId: string): Promise<Result> {
+  const { companyId } = await ctx(companySlug);
+  const p = await prisma.rentalPayment.findFirst({ where: { id: paymentId, companyId } });
+  if (!p) return { error: "This payment no longer exists." };
+  await prisma.$transaction(async (tx) => {
+    await tx.rentalPayment.delete({ where: { id: p.id } });
+    const rest = await tx.rentalPayment.findMany({ where: { bookingId: p.bookingId }, select: { kind: true, method: true, amount: true } });
+    await tx.rentalBooking.update({ where: { id: p.bookingId }, data: { depositReceived: heldOf(rest) > 0 } });
+  });
   done(companyId);
-  redirect(`/c/${slug}/rentals`);
+  return {};
+}
+
+// ── Invoice from a booking ──
+
+/** Make the sales invoice of a booking (rental, extras, charges) through the normal invoice path, posted to the books. */
+export async function invoiceRental(companySlug: string, bookingId: string, applyVat: boolean): Promise<Result> {
+  const { slug, companyId, user } = await ctx(companySlug);
+  if (!canAccessModule(user, slug, "invoices")) return { error: "You need access to Invoices to make an invoice." };
+  const b = await prisma.rentalBooking.findFirst({ where: { id: bookingId, companyId }, include: { boat: true, extras: true, charges: true } });
+  if (!b || !["CONFIRMED", "OUT", "RETURNED"].includes(b.status)) return { error: "Only a confirmed, out or returned booking can be invoiced." };
+  if (b.invoiceId) return { error: "This booking is invoiced already." };
+  const when = `${iso(b.startDate)}${b.endDate > b.startDate ? ` to ${iso(b.endDate)}` : ""}${b.slot !== "DAY" && isSlot(b.slot) ? ` (${SLOTS[b.slot].toLowerCase()})` : ""}`;
+  const lines = [
+    { title: `Boat rental: ${b.boat.name}`, description: `${b.number}, ${when}, ${b.days} day${b.days === 1 ? "" : "s"}`, quantity: 1, unitPrice: Number(b.total) },
+    ...b.extras.map((e) => ({ title: e.name, description: e.per === "DAY" ? `${e.quantity} × ${Number(e.price)} a day` : null, quantity: 1, unitPrice: Number(e.amount) })),
+    ...b.charges.map((c) => ({ title: c.label, description: CHARGE_KIND[c.kind as keyof typeof CHARGE_KIND] ?? null, quantity: 1, unitPrice: Number(c.amount) })),
+  ].filter((l) => l.unitPrice > 0);
+  if (!lines.length) return { error: "There is nothing to invoice on this booking." };
+  const customer = b.customerId
+    ? await prisma.customer.findUnique({ where: { id: b.customerId } })
+    : await prisma.customer.findUnique({ where: { id: (await customerNamed(b.customerName, { phone: b.phone, email: b.email })).id } });
+  if (!customer) return { error: "The customer of this booking no longer exists." };
+  const today = d0(businessToday());
+  const invoice = await withNumberRetry(() =>
+    prisma.$transaction(async (tx) => {
+      // the booking row is locked so two clicks cannot make two invoices
+      const [row] = await tx.$queryRaw<{ invoiceId: string | null }[]>`SELECT "invoiceId" FROM "RentalBooking" WHERE id = ${b.id} FOR UPDATE`;
+      if (row?.invoiceId) return null;
+      const inv = await createInvoiceWithLines(tx, {
+        slug,
+        companyId,
+        createdById: user.id,
+        invoiceDate: today,
+        dueDate: today,
+        customer: { id: customer.id, name: customer.name, address: customer.address, email: customer.email, phone: customer.phone, taxNumber: customer.taxNumber, attention: customer.contactName },
+        subject: `Boat rental ${b.number}`,
+        reference: b.number,
+        notes: null,
+        applyVat,
+        lines,
+      });
+      await tx.rentalBooking.update({ where: { id: b.id }, data: { invoiceId: inv.id, customerId: customer.id } });
+      return inv;
+    }, TRANSACTION_OPTIONS),
+  );
+  if (!invoice) return { error: "This booking is invoiced already." };
+  updateTag(salesTags.invoices(companyId));
+  updateTag(ledgerTag(companyId));
+  done(companyId);
+  return { id: invoice.id };
 }
 
 // ── From the website (public, no login) ──
 
-export type RentalRequestState = { error?: string; sent?: boolean; number?: string };
+export type RentalRequestState = { error?: string; sent?: boolean; number?: string; total?: number };
 
 const requestSchema = z.object({
   boatId: z.string().min(1, "Choose a boat"),
   start: day,
   end: day,
+  slot: z.string().optional().transform((v) => (isSlot(v) ? v : "DAY")),
   name: z.string().trim().min(2, "Please enter your name").max(120),
   phone: z.string().trim().min(6, "Please enter your phone number").max(60),
   email: z.string().trim().max(200).optional().transform((v) => v || null).refine((v) => !v || /^\S+@\S+\.\S+$/.test(v), "Please enter a valid email"),
@@ -242,12 +624,15 @@ export async function requestRental(slug: string, _prev: RentalRequestState, for
   if (days > MAX_RENTAL_DAYS) return { error: `For more than ${MAX_RENTAL_DAYS} days, please call us.` };
   const boat = await prisma.rentalBoat.findFirst({ where: { id: d.boatId, companyId: company.id, active: true, published: true } });
   if (!boat) return { error: "This boat is not available any more." };
+  const slot: Slot = days === 1 && boat.halfDayPrice !== null ? d.slot : "DAY";
   const ipHash = await visitorHash();
   if (await tooMany(company.id, ipHash)) return { error: "We received several requests from you already. We'll call you soon." };
+  const { seasons, discounts } = await rules(company.id);
+  const q = quote({ start: d.start, end: d.end, slot, boat: boatPrices(boat), seasons, discounts, extras: await pickedExtras(company.id, formData, true) });
   let number = "";
   try {
     await prisma.$transaction(async (tx) => {
-      await assertFree(tx, boat.id, d.start, d.end);
+      await assertFree(tx, boat.id, d.start, d.end, slot);
       number = await nextNumber(tx, company.id, "RB", d0(d.start).getUTCFullYear());
       await tx.rentalBooking.create({
         data: {
@@ -260,13 +645,16 @@ export async function requestRental(slug: string, _prev: RentalRequestState, for
           startDate: d0(d.start),
           endDate: d0(d.end),
           days,
+          slot,
           dayPrice: boat.dayPrice,
-          total: rentalTotal(days, Number(boat.dayPrice)),
           deposit: boat.deposit,
           source: "WEBSITE",
           customerNote: d.note,
+          ...priced(q),
         },
       });
+      const when = slot === "DAY" ? `${d.start} to ${d.end} (${days} day${days === 1 ? "" : "s"})` : `${d.start}, ${SLOTS[slot].toLowerCase()}`;
+      const extras = q.extras.length ? `\nExtras: ${q.extras.map((e) => `${e.name}${e.quantity > 1 ? ` × ${e.quantity}` : ""}`).join(", ")}` : "";
       await tx.websiteMessage.create({
         data: {
           companyId: company.id,
@@ -274,15 +662,15 @@ export async function requestRental(slug: string, _prev: RentalRequestState, for
           name: d.name,
           email: d.email,
           phone: d.phone,
-          message: `Rental request ${number}: ${boat.name}, ${d.start} to ${d.end} (${days} day${days === 1 ? "" : "s"})${d.note ? `\n\n${d.note}` : ""}`,
+          message: `Rental request ${number}: ${boat.name}, ${when}, quoted $${q.total}${extras}${d.note ? `\n\n${d.note}` : ""}`,
           ipHash,
         },
       });
     }, TRANSACTION_OPTIONS);
   } catch (e) {
-    if (e instanceof Clash) return { error: "Sorry, the boat is already booked on some of these days. Please choose other dates." };
+    if (e instanceof Clash) return { error: "Sorry, the boat is already booked at that time. Please choose other dates." };
     throw e;
   }
   done(company.id);
-  return { sent: true, number };
+  return { sent: true, number, total: q.total };
 }

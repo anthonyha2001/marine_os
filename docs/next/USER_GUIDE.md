@@ -49,7 +49,13 @@ For everyone who uses Marine OS at Xpert Marine and Eliche Radice. In the app, *
 - Turn it on with **Turn on** next to "Boat rentals off" at the top of **Marketing → Website** (the same tick is also in Texts & contact). The app gets **Workshop → Boat rentals** and the website gets a **Rentals** page.
 - **Fleet** tab: add each boat with its price a day and deposit. Untick "Show on the website" to keep a boat for phone bookings only.
 - Website requests appear at the top of **Bookings**: confirm or decline. Only a confirmed booking holds the boat; the app refuses a second booking on the same days.
-- On the day: **Pick-up** (write what you saw: fuel, hull, equipment), tick **Deposit** when you get it, then **Return** with the same check.
+- **Extras and prices** tab: extras (skipper, fuel package, water toys) priced once a booking or each day; seasons (for example Summer, 1 Jul to 31 Aug, +20%); a discount for longer rentals (for example 7 days or more, 10% off); the morning and afternoon hours; the fuel price for each 1/8 missing; the checklist for pick-up and return; the agreement terms. On each boat you can also set a weekend price (Saturday and Sunday) and a half-day price (then customers can book a morning or an afternoon).
+- **Block days** (top right): a boat in service, the owner's week, a haul-out. Nobody can book those days, and the website shows them as booked.
+- Click a booking to open its page: the price line by line, payments and deposit, the checks, the signature, the history, and the buttons **Rental agreement (PDF)**, **WhatsApp the customer**, **Payment or deposit**, **Add a charge** and **Make the invoice**.
+- On the day: **Pick-up**: fuel level, engine hours, tick the checklist, take the deposit, and let the customer sign on the screen with a finger. Then **Return**: fuel and hours again; the fuel charge is suggested from what is missing, the late charge from the days late; add damage or cleaning if needed.
+- **Payment or deposit**: payments, refunds, deposit taken or given back, or a payment taken out of the deposit. This is the desk's record only. To put the money in the books, **Make the invoice** (one sales invoice with the rental, extras and charges) and take the payment on the invoice.
+- **Reports** tab: for the last 30 days, 90 days or 12 months, how much each boat was used, the money booked, what the desk took, and how many website requests became bookings.
+- Customers with a portal link see their rentals under **Rentals** in the portal.
 
 ### Payroll (people with payroll access)
 - **Staff**: one page per employee with salary, this year's pay and length of service.

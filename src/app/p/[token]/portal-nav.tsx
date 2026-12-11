@@ -3,9 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, FileText, Hammer, Home, Menu, MessageCircle, Receipt, Sailboat, ShieldCheck, UserRound, X } from "lucide-react";
+import { Anchor, CalendarDays, FileText, Hammer, Home, Menu, MessageCircle, Receipt, Sailboat, ShieldCheck, UserRound, X } from "lucide-react";
 
-const ITEMS = [
+const ALL_ITEMS = [
   { path: "", label: "Home", icon: Home },
   { path: "/boats", label: "My boats", icon: Sailboat },
   { path: "/work", label: "Work", icon: Hammer },
@@ -14,12 +14,15 @@ const ITEMS = [
   { path: "/offers", label: "Offers", icon: FileText },
   { path: "/appointments", label: "Appointments", icon: CalendarDays },
   { path: "/warranties", label: "Warranties", icon: ShieldCheck },
+  { path: "/rentals", label: "Rentals", icon: Anchor },
   { path: "/profile", label: "My details", icon: UserRound },
 ] as const;
 const PHONE_BAR = 4; // the first four on the phone's bottom bar, the rest under "More"
 
 /** Portal menu: tabs on a computer, a bottom bar on a phone. */
-export function PortalNav({ token, name, unread }: { token: string; name: string; unread: number }) {
+export function PortalNav({ token, name, unread, rentals = false }: { token: string; name: string; unread: number; rentals?: boolean }) {
+  // "Rentals" only for a customer who has rented a boat
+  const ITEMS = ALL_ITEMS.filter((i) => i.path !== "/rentals" || rentals);
   const pathname = usePathname();
   const [more, setMore] = useState(false);
   const base = `/p/${token}`;

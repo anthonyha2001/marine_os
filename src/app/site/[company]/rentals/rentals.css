@@ -27,3 +27,22 @@
   .rn-boat__body .cx-btn, .rn-request .cx-btn { width: 100%; justify-content: center; }
 }
 .cx:not(.cx--er) .er-l2 { font-family: var(--serif); }
+
+/* D-085: the next two weeks on each boat, half days, extras and the live price */
+.rn-days { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 3px; width: 100%; max-width: 420px; margin: 2px 0 6px; }
+.rn-day { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10px; color: color-mix(in srgb, var(--er-ink) 55%, transparent); }
+.rn-day i { display: grid; grid-template-columns: 1fr 1fr; width: 100%; height: 22px; border-radius: 5px; overflow: hidden; background: color-mix(in srgb, var(--er-navy) 8%, transparent); }
+.rn-day i b { display: block; }
+.rn-day i b.is-taken { background: color-mix(in srgb, var(--er-navy) 70%, transparent); }
+.rn-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: color-mix(in srgb, var(--er-ink) 60%, transparent); }
+.rn-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.rn-legend i { width: 12px; height: 12px; border-radius: 3px; background: color-mix(in srgb, var(--er-navy) 8%, transparent); }
+.rn-legend i.is-taken { background: color-mix(in srgb, var(--er-navy) 70%, transparent); }
+.rn-choice { display: flex; flex-wrap: wrap; gap: 8px; }
+.rn-choice label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px; border: 1px solid rgb(203 213 225); border-radius: 12px; background: #fff; font-size: 14px; color: rgb(30 41 59); cursor: pointer; }
+.rn-choice label:has(input:checked) { border-color: var(--site-accent); box-shadow: 0 0 0 3px var(--site-accent-soft); }
+.rn-choice small { color: rgb(100 116 139); }
+.rn-quote { border-radius: 14px; background: rgb(241 245 249); padding: 14px 16px; font-size: 14px; color: rgb(30 41 59); }
+.rn-quote li { display: flex; justify-content: space-between; gap: 16px; padding: 2px 0; }
+.rn-quote .rn-quote__total { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgb(203 213 225); font-weight: 600; font-size: 16px; }
+.rn-quote small { display: block; margin-top: 6px; color: rgb(100 116 139); }

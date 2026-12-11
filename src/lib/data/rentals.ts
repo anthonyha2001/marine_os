@@ -5,7 +5,7 @@ import { DATA_TAG } from "@/lib/cache-tag";
 import { companyIdFor } from "@/lib/data/inventory";
 import { websiteTag } from "@/lib/data/website";
 import type { CompanySlug } from "@/lib/permissions";
-import { HOLDING, type RentalStatus } from "@/lib/rentals";
+import { HOLDING, isSlot, type Discount, type RentalStatus, type Season, type Slot } from "@/lib/rentals";
 
 // Boat rental data (D-083). Everything is cached per company and dropped when a rental changes.
 
@@ -29,11 +29,34 @@ async function loadRentals(companyId: string) {
   "use cache";
   cacheTag(DATA_TAG, rentalsTag(companyId));
   cacheLife("hours");
-  const [boats, bookings] = await Promise.all([
+  const [boats, bookings, extras, blocks, settings] = await Promise.all([
     prisma.rentalBoat.findMany({ where: { companyId }, orderBy: [{ active: "desc" }, { position: "asc" }, { createdAt: "asc" }] }),
-    prisma.rentalBooking.findMany({ where: { companyId }, include: { boat: { select: { id: true, name: true } } }, orderBy: [{ startDate: "asc" }, { createdAt: "asc" }] }),
+    prisma.rentalBooking.findMany({
+      where: { companyId },
+      include: {
+        boat: { select: { id: true, name: true } },
+        extras: { orderBy: { name: "asc" } },
+        charges: { orderBy: { createdAt: "asc" } },
+        payments: { orderBy: [{ date: "asc" }, { createdAt: "asc" }] },
+      },
+      orderBy: [{ startDate: "asc" }, { createdAt: "asc" }],
+    }),
+    prisma.rentalExtra.findMany({ where: { companyId }, orderBy: [{ active: "desc" }, { position: "asc" }, { createdAt: "asc" }] }),
+    prisma.rentalBlock.findMany({ where: { companyId }, include: { boat: { select: { id: true, name: true } } }, orderBy: { startDate: "asc" } }),
+    prisma.rentalSettings.findUnique({ where: { companyId } }),
   ]);
   return {
+    settings: {
+      seasons: (settings?.seasons ?? []) as Season[],
+      discounts: (settings?.discounts ?? []) as Discount[],
+      checklist: (settings?.checklist ?? []) as string[],
+      terms: settings?.terms ?? null,
+      morning: settings?.morning ?? "09:00 - 13:00",
+      afternoon: settings?.afternoon ?? "14:00 - 18:00",
+      fuelEighthPrice: Number(settings?.fuelEighthPrice ?? 0),
+    },
+    extras: extras.map((e) => ({ id: e.id, name: e.name, price: Number(e.price), per: e.per as "BOOKING" | "DAY", published: e.published, active: e.active })),
+    blocks: blocks.map((k) => ({ id: k.id, boat: k.boat, start: iso(k.startDate), end: iso(k.endDate), reason: k.reason })),
     boats: boats.map((b) => ({
       id: b.id,
       name: b.name,
@@ -41,6 +64,8 @@ async function loadRentals(companyId: string) {
       length: b.length,
       guests: b.guests,
       dayPrice: Number(b.dayPrice),
+      halfDayPrice: b.halfDayPrice === null ? null : Number(b.halfDayPrice),
+      weekendPrice: b.weekendPrice === null ? null : Number(b.weekendPrice),
       deposit: Number(b.deposit),
       description: b.description,
       imageId: b.imageId,
@@ -70,7 +95,23 @@ async function loadRentals(companyId: string) {
       outNote: r.outNote,
       returnedAt: r.returnedAt,
       returnNote: r.returnNote,
+      slot: (isSlot(r.slot) ? r.slot : "DAY") as Slot,
+      priceLines: (r.priceLines ?? null) as { label: string; amount: number }[] | null,
+      extrasTotal: Number(r.extrasTotal),
+      outFuel: r.outFuel,
+      outHours: r.outHours === null ? null : Number(r.outHours),
+      outChecks: (r.outChecks ?? null) as { item: string; ok: boolean }[] | null,
+      signed: !!r.outSignature,
+      outSignedBy: r.outSignedBy,
+      backFuel: r.backFuel,
+      backHours: r.backHours === null ? null : Number(r.backHours),
+      backChecks: (r.backChecks ?? null) as { item: string; ok: boolean }[] | null,
+      invoiceId: r.invoiceId,
+      extras: r.extras.map((e) => ({ id: e.id, name: e.name, price: Number(e.price), per: e.per, quantity: e.quantity, amount: Number(e.amount) })),
+      charges: r.charges.map((c) => ({ id: c.id, kind: c.kind, label: c.label, amount: Number(c.amount) })),
+      payments: r.payments.map((p) => ({ id: p.id, kind: p.kind, method: p.method, amount: Number(p.amount), date: iso(p.date), note: p.note })),
       createdAt: r.createdAt,
+      updatedAt: r.updatedAt,
     })),
   };
 }
@@ -81,15 +122,70 @@ export async function listRentals(slug: CompanySlug) {
 export type RentalData = Awaited<ReturnType<typeof loadRentals>>;
 export type RentalBoatRow = RentalData["boats"][number];
 export type RentalBookingRow = RentalData["bookings"][number];
+export type RentalExtraRow = RentalData["extras"][number];
+export type RentalSettingsData = RentalData["settings"];
+
+/** The customer's signature at pick-up (kept out of the cached list: it is a picture). */
+export async function rentalSignature(slug: CompanySlug, bookingId: string) {
+  const companyId = await companyIdFor(slug);
+  const b = await prisma.rentalBooking.findFirst({ where: { id: bookingId, companyId }, select: { outSignature: true } });
+  return b?.outSignature ?? null;
+}
 
 /** What the website shows: bookable boats with the days already taken (no names, no prices paid). */
 export async function publicFleet(slug: CompanySlug, from: string) {
-  const { boats, bookings } = await loadRentals(await companyIdFor(slug));
-  return boats
+  const { boats, bookings, blocks, extras, settings } = await loadRentals(await companyIdFor(slug));
+  const fleet = boats
     .filter((b) => b.active && b.published)
     .map((b) => ({
-      ...b,
-      taken: bookings.filter((r) => r.boat.id === b.id && HOLDING.includes(r.status) && r.end >= from).map((r) => ({ start: r.start, end: r.end })),
+      id: b.id,
+      name: b.name,
+      kind: b.kind,
+      length: b.length,
+      guests: b.guests,
+      dayPrice: b.dayPrice,
+      halfDayPrice: b.halfDayPrice,
+      weekendPrice: b.weekendPrice,
+      deposit: b.deposit,
+      description: b.description,
+      imageId: b.imageId,
+      taken: [
+        ...bookings.filter((r) => r.boat.id === b.id && HOLDING.includes(r.status) && r.end >= from).map((r) => ({ start: r.start, end: r.end, slot: r.slot })),
+        ...blocks.filter((k) => k.boat.id === b.id && k.end >= from).map((k) => ({ start: k.start, end: k.end, slot: "DAY" as Slot })),
+      ],
     }));
+  return {
+    fleet,
+    extras: extras.filter((e) => e.active && e.published).map(({ id, name, price, per }) => ({ id, name, price, per })),
+    rules: { seasons: settings.seasons, discounts: settings.discounts, morning: settings.morning, afternoon: settings.afternoon },
+  };
 }
-export type PublicBoat = Awaited<ReturnType<typeof publicFleet>>[number];
+export type PublicRentals = Awaited<ReturnType<typeof publicFleet>>;
+export type PublicBoat = PublicRentals["fleet"][number];
+
+/** The rentals of one customer, for the customer portal. */
+export async function customerRentals(customerId: string) {
+  const rows = await prisma.rentalBooking.findMany({
+    where: { customerId, status: { notIn: ["DECLINED"] } },
+    include: { boat: { select: { name: true } }, company: { select: { slug: true } }, extras: true, charges: true, payments: true },
+    orderBy: { startDate: "desc" },
+    take: 50,
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    number: r.number,
+    company: r.company.slug as CompanySlug,
+    boat: r.boat.name,
+    start: iso(r.startDate),
+    end: iso(r.endDate),
+    days: r.days,
+    slot: (isSlot(r.slot) ? r.slot : "DAY") as Slot,
+    status: r.status as RentalStatus,
+    total: Number(r.total),
+    extrasTotal: Number(r.extrasTotal),
+    deposit: Number(r.deposit),
+    extras: r.extras.map((e) => ({ name: e.name, amount: Number(e.amount) })),
+    charges: r.charges.map((c) => ({ amount: Number(c.amount), label: c.label })),
+    payments: r.payments.map((p) => ({ kind: p.kind, method: p.method, amount: Number(p.amount) })),
+  }));
+}
