@@ -48,3 +48,11 @@
 .rn-quote li { display: flex; justify-content: space-between; gap: 16px; padding: 2px 0; }
 .rn-quote .rn-quote__total { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgb(203 213 225); font-weight: 600; font-size: 16px; }
 .rn-quote small { display: block; margin-top: 6px; color: rgb(100 116 139); }
+
+/* Booking confirmed: the boat sails in and a tick appears (shared with the customer app, D-090) */
+@keyframes mo-sail { 0% { transform: translateX(-150px) rotate(-4deg); } 70% { transform: translateX(6px) rotate(2deg); } 100% { transform: translateX(0) rotate(0); } }
+@keyframes mo-pop { 0% { transform: scale(0); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
+.mo-sail { display: block; color: #0b7a75; overflow: visible; }
+.mo-sail__boat { animation: mo-sail 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.mo-sail__tick { transform-box: fill-box; transform-origin: 50% 50%; animation: mo-pop 0.35s ease-out 0.75s both; }
+@media (prefers-reduced-motion: reduce) { .mo-sail__boat, .mo-sail__tick { animation: none; } }

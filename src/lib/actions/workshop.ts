@@ -5,6 +5,7 @@ import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma, type Tx } from "@/lib/prisma";
+import { appUrl, notifyCustomer } from "@/lib/push";
 import { toRecycleBin } from "@/lib/recycle-bin";
 import { deleteRefusal } from "@/lib/delete-rules";
 import { requireModule } from "@/lib/auth";
@@ -265,7 +266,7 @@ async function stockOut(tx: Tx, companyId: string, jobId: string) {
  */
 export async function setJobCardStatus(companySlug: string, jobId: string, status: "OPEN" | "IN_PROGRESS" | "ON_HOLD" | "DONE" | "CANCELLED"): Promise<{ error?: string }> {
   const { companyId } = await ctx(companySlug);
-  const job = await prisma.jobCard.findFirst({ where: { id: jobId, companyId }, select: { status: true, invoices: { where: { status: { not: "CANCELLED" } }, select: { id: true } } } });
+  const job = await prisma.jobCard.findFirst({ where: { id: jobId, companyId }, select: { status: true, number: true, customerId: true, invoices: { where: { status: { not: "CANCELLED" } }, select: { id: true } } } });
   if (!job) return { error: "This job card no longer exists." };
   if (status === "CANCELLED" && job.invoices.length) return { error: "This job card has an invoice. Cancel the invoice first." };
   await prisma.$transaction(async (tx) => {
@@ -275,6 +276,8 @@ export async function setJobCardStatus(companySlug: string, jobId: string, statu
     await tx.jobCard.update({ where: { id: jobId }, data: { status, completedAt: status === "DONE" ? today() : null } });
   }, TRANSACTION_OPTIONS);
   refresh(companyId, { stock: true });
+  // D-091: the customer app tells the owner the work is finished
+  if (status === "DONE" && job.status !== "DONE" && job.customerId) await notifyCustomer(job.customerId, "boat", { title: "Your job is ready", body: `${job.number} is finished.`, url: await appUrl(job.customerId, "/work") });
   return {};
 }
 

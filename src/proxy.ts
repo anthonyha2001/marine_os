@@ -12,6 +12,8 @@ export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const site = siteForHost(request.headers.get("host"));
   if (CRAWLER_FILES.includes(pathname)) return NextResponse.next();
+  // Scheduled jobs (D-091) check their own secret.
+  if (pathname.startsWith("/api/cron/")) return NextResponse.next();
   if (site) {
     if (pathname.startsWith("/site-media/") || pathname.startsWith("/_next/") || pathname.startsWith("/logos/") || pathname.startsWith("/icons/")) return NextResponse.next();
     return NextResponse.rewrite(new URL(`/site/${site}${pathname === "/" ? "" : pathname}${search}`, request.url));

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, FileSignature, FileText, MessageCircle, Plus, Receipt } from "lucide-react";
 import { requireModule } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 import { businessToday } from "@/lib/dates";
 import { listRentals, rentalSignature, type RentalBookingRow } from "@/lib/data/rentals";
 import { COMPANIES } from "@/lib/permissions";
@@ -58,7 +59,12 @@ function Check({ title, fuel, hours, checks, note, at }: { title: string; fuel: 
 async function BookingContent({ params, searchParams }: { params: Promise<{ company: string; bookingId: string }>; searchParams: Promise<Search> }) {
   const [{ company, bookingId }, search] = await Promise.all([params, searchParams]);
   const { slug } = await requireModule(company, "workshop");
-  const [{ bookings, settings }, signature] = await Promise.all([listRentals(slug), rentalSignature(slug, bookingId)]);
+  const [{ bookings, settings }, signature, checkin] = await Promise.all([
+    listRentals(slug),
+    rentalSignature(slug, bookingId),
+    // D-091: what the customer gave at check-in in the app
+    prisma.rentalBooking.findUnique({ where: { id: bookingId }, select: { checkinAt: true, guests: true, dayContact: true, preSignature: true, preSignedBy: true, preSignedAt: true, idPhotos: { select: { id: true } } } }),
+  ]);
   const r = bookings.find((b) => b.id === bookingId);
   if (!r) notFound();
   const base = `/c/${slug}/rentals/${r.id}`;
@@ -214,6 +220,35 @@ async function BookingContent({ params, searchParams }: { params: Promise<{ comp
             <p className="border-t border-border px-5 py-2 text-xs text-muted">Kept here for the rental desk, not in the books. The invoice made from this booking is what goes to the accounts.</p>
           </section>
 
+          {checkin && (checkin.checkinAt || checkin.preSignature) && (
+            <section className={`${cardClass} p-5`}>
+              <h2 className="font-semibold text-navy">Check-in from the customer app</h2>
+              {checkin.checkinAt && <p className="text-xs text-muted">{stamp.format(checkin.checkinAt)}</p>}
+              <dl className="mt-3 divide-y divide-border">
+                <Row label="People on board">{checkin.guests ?? "Not given"}</Row>
+                <Row label="Contact on the day">{checkin.dayContact ?? "Not given"}</Row>
+              </dl>
+              {checkin.preSignature && (
+                <div className="mt-3">
+                  <p className="text-sm text-navy">
+                    Agreement signed in the app by {checkin.preSignedBy}
+                    {checkin.preSignedAt ? `, ${stamp.format(checkin.preSignedAt)}` : ""}
+                  </p>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- a signature drawn by the customer */}
+                  <img src={checkin.preSignature} alt={`Signature of ${checkin.preSignedBy ?? "the customer"}`} className="mt-2 h-20 rounded border border-border bg-white" />
+                </div>
+              )}
+              {checkin.idPhotos.length > 0 && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {checkin.idPhotos.map((p, i) => (
+                    <a key={p.id} href={`${base}/id/${p.id}`} target="_blank" rel="noreferrer" className="text-sm font-medium text-brand underline-offset-4 hover:underline">
+                      ID photo {i + 1}
+                    </a>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
           {r.status === "RETURNED" && <Check title="Return check" fuel={r.backFuel} hours={r.backHours} checks={r.backChecks} note={r.returnNote} at={r.returnedAt} />}
           {(r.status === "OUT" || r.status === "RETURNED") && <Check title="Pick-up check" fuel={r.outFuel} hours={r.outHours} checks={r.outChecks} note={r.outNote} at={r.outAt} />}
         </div>

@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { requireModule } from "@/lib/auth";
 import { companyIdFor } from "@/lib/data/inventory";
 import { prisma } from "@/lib/prisma";
+import { appUrl, notifyCustomer } from "@/lib/push";
 
 // Staff answers to customer portal conversations.
 
@@ -15,7 +16,7 @@ export async function replyToCustomer(companySlug: string, threadId: string, _pr
   if (!body) return { error: "Write your answer." };
   if (body.length > 4000) return { error: "That answer is too long." };
   const companyId = await companyIdFor(slug);
-  const thread = await prisma.portalThread.findFirst({ where: { id: threadId, companyId }, select: { id: true } });
+  const thread = await prisma.portalThread.findFirst({ where: { id: threadId, companyId }, select: { id: true, customerId: true, subject: true } });
   if (!thread) return { error: "This conversation no longer exists." };
   const close = formData.get("close") === "1";
   await prisma.portalThread.update({
@@ -28,6 +29,7 @@ export async function replyToCustomer(companySlug: string, threadId: string, _pr
       messages: { create: { fromCustomer: false, authorName: user.name, body } },
     },
   });
+  await notifyCustomer(thread.customerId, "messages", { title: `${user.name} answered`, body: thread.subject || body.slice(0, 120), url: await appUrl(thread.customerId, `/messages/${thread.id}`) });
   refresh();
   return { done: true };
 }

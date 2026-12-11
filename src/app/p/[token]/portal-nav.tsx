@@ -3,30 +3,32 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Anchor, CalendarDays, FileText, Hammer, Home, Menu, MessageCircle, Receipt, Sailboat, ShieldCheck, UserRound, X } from "lucide-react";
+import { CalendarDays, FileText, Hammer, Home, LifeBuoy, Menu, MessageCircle, Receipt, Sailboat, ShieldCheck, Ticket, UserRound, X } from "lucide-react";
 
+// The customer app (D-090): My boat, Rent, Trips and Messages on the phone's bottom bar, the rest under More.
 const ALL_ITEMS = [
-  { path: "", label: "Home", icon: Home },
+  { path: "", label: "My boat", icon: Home },
+  { path: "/rent", label: "Rent", icon: LifeBuoy },
+  { path: "/rentals", label: "Trips", icon: Ticket },
+  { path: "/messages", label: "Messages", icon: MessageCircle },
   { path: "/boats", label: "My boats", icon: Sailboat },
   { path: "/work", label: "Work", icon: Hammer },
   { path: "/invoices", label: "Invoices", icon: Receipt },
-  { path: "/messages", label: "Messages", icon: MessageCircle },
   { path: "/offers", label: "Offers", icon: FileText },
   { path: "/appointments", label: "Appointments", icon: CalendarDays },
   { path: "/warranties", label: "Warranties", icon: ShieldCheck },
-  { path: "/rentals", label: "Rentals", icon: Anchor },
   { path: "/profile", label: "My details", icon: UserRound },
 ] as const;
 const PHONE_BAR = 4; // the first four on the phone's bottom bar, the rest under "More"
 
 /** Portal menu: tabs on a computer, a bottom bar on a phone. */
-export function PortalNav({ token, name, unread, rentals = false }: { token: string; name: string; unread: number; rentals?: boolean }) {
-  // "Rentals" only for a customer who has rented a boat
-  const ITEMS = ALL_ITEMS.filter((i) => i.path !== "/rentals" || rentals);
+export function PortalNav({ token, name, unread }: { token: string; name: string; unread: number }) {
+  const ITEMS = ALL_ITEMS;
   const pathname = usePathname();
   const [more, setMore] = useState(false);
   const base = `/p/${token}`;
-  const active = (path: string) => (path ? pathname.startsWith(base + path) : pathname === base);
+  // "/rent" must not light up on "/rentals"
+  const active = (path: string) => (path ? pathname === base + path || pathname.startsWith(`${base}${path}/`) : pathname === base);
   const badge = (path: string) =>
     path === "/messages" && unread > 0 ? (
       <span className="ml-1 rounded-full bg-danger px-1.5 text-[10px] font-semibold leading-4 text-white">{unread}</span>
@@ -43,7 +45,7 @@ export function PortalNav({ token, name, unread, rentals = false }: { token: str
               key={i.path}
               href={base + i.path}
               aria-current={active(i.path) ? "page" : undefined}
-              className={`flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-3 text-sm font-medium transition ${
+              className={`mo-tab flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-3 text-sm font-medium transition ${
                 active(i.path) ? "border-brand text-navy" : "border-transparent text-muted hover:text-navy"
               }`}
             >
@@ -62,16 +64,16 @@ export function PortalNav({ token, name, unread, rentals = false }: { token: str
               key={i.path}
               href={base + i.path}
               aria-current={active(i.path) ? "page" : undefined}
-              className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${active(i.path) ? "text-brand" : "text-muted"}`}
+              className={`mo-tab mo-press relative flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${active(i.path) ? "text-brand" : "text-muted"}`}
             >
               <i.icon className="size-5" aria-hidden />
               {i.label}
+              {i.path === "/messages" && unread > 0 && <span className="absolute right-[calc(50%-18px)] top-1.5 size-2 rounded-full bg-danger" aria-label={`${unread} unread`} />}
             </Link>
           ))}
           <button type="button" onClick={() => setMore(true)} className={`relative flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${ITEMS.slice(PHONE_BAR).some((i) => active(i.path)) ? "text-brand" : "text-muted"}`}>
             <Menu className="size-5" aria-hidden />
             More
-            {unread > 0 && <span className="absolute right-4 top-1.5 size-2 rounded-full bg-danger" aria-label={`${unread} unread messages`} />}
           </button>
         </div>
       </nav>

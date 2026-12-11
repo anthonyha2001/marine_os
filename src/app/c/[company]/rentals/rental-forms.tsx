@@ -387,7 +387,7 @@ export function NewBookingForm({
 }
 
 /** A canvas the customer signs on with a finger, a pen or the mouse. Gives a PNG data URL (empty until signed). */
-function SignaturePad({ onChange }: { onChange: (dataUrl: string) => void }) {
+export function SignaturePad({ onChange }: { onChange: (dataUrl: string) => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
   const [signed, setSigned] = useState(false);

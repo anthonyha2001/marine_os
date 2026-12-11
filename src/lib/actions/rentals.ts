@@ -5,8 +5,10 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { prisma, type Tx } from "@/lib/prisma";
+import { appUrl, notifyCustomer } from "@/lib/push";
 import { requireModule } from "@/lib/auth";
 import { customerNamed } from "@/lib/customer-record";
+import { portalCustomer } from "@/lib/data/portal";
 import { businessToday } from "@/lib/dates";
 import { companyIdFor } from "@/lib/data/inventory";
 import { ledgerTag } from "@/lib/data/ledger";
@@ -390,6 +392,14 @@ const settingsSchema = z.object({
   instantBook: z.boolean(),
   weekHours: z.array(z.object({ open: z.boolean(), from: z.number().int().min(0).max(1440), to: z.number().int().min(0).max(1440) })).length(7),
   fuelEighthPrice: z.number().min(0).max(100000),
+  // D-091: the customer app
+  meetingPoint: z.string().trim().max(1000).nullable(),
+  mapQuery: z.string().trim().max(300).nullable(),
+  cancelRules: z.string().trim().max(4000).nullable(),
+  whatToBring: z.string().trim().max(2000).nullable(),
+  signAhead: z.boolean(),
+  askIdPhoto: z.boolean(),
+  reminderHour: z.number().int().min(6, "Send the reminder between 06:00 and 22:00").max(22, "Send the reminder between 06:00 and 22:00"),
 });
 
 export async function saveRentalSettings(companySlug: string, _prev: RentalFormState, formData: FormData): Promise<RentalFormState> {
@@ -406,7 +416,8 @@ export async function saveRentalSettings(companySlug: string, _prev: RentalFormS
   const short = parsed.data.weekHours.findIndex((w) => w.open && (w.to - w.from < 60 || w.from % 30 || w.to % 30));
   if (short >= 0) return { error: `${WEEKDAYS[short]}: open at least an hour, on the hour or the half hour.` };
   if (!parsed.data.weekHours.some((w) => w.open)) return { error: "Open at least one day of the week." };
-  const d = { ...parsed.data, terms: parsed.data.terms || null };
+  const blank = (v: string | null) => v || null;
+  const d = { ...parsed.data, terms: blank(parsed.data.terms), meetingPoint: blank(parsed.data.meetingPoint), mapQuery: blank(parsed.data.mapQuery), cancelRules: blank(parsed.data.cancelRules), whatToBring: blank(parsed.data.whatToBring) };
   await prisma.rentalSettings.upsert({ where: { companyId }, create: { companyId, ...d }, update: d });
   done(companyId);
   return { saved: true };
@@ -498,6 +509,8 @@ export async function confirmRental(companySlug: string, bookingId: string): Pro
     throw e;
   }
   done(companyId);
+  const who = b.customerId ?? linked?.id;
+  if (who) await notifyCustomer(who, "trips", { title: "Booking confirmed", body: `${b.number}: the boat is yours. See you on board.`, url: await appUrl(who, `/rentals/${b.id}`) });
   return {};
 }
 
@@ -513,6 +526,8 @@ export async function closeRental(companySlug: string, bookingId: string, move: 
   const n = await prisma.rentalBooking.updateMany({ where: { id: bookingId, companyId, status: { in: m.from } }, data: { status: m.to } });
   if (!n.count) return { error: "This booking changed meanwhile. Reload the page." };
   done(companyId);
+  const b = await prisma.rentalBooking.findUnique({ where: { id: bookingId }, select: { number: true, customerId: true } });
+  if (b?.customerId) await notifyCustomer(b.customerId, "trips", { title: move === "cancel" ? "Booking cancelled" : "Booking not possible", body: `${b.number}: ${move === "cancel" ? "this booking is cancelled" : "we could not take this request"}. Message us for another day.`, url: await appUrl(b.customerId, `/rentals/${bookingId}`) });
   return {};
 }
 
@@ -802,7 +817,9 @@ export async function requestRental(slug: string, _prev: RentalRequestState, for
   if (await tooMany(company.id, ipHash)) return { error: "We received several requests from you already. We'll call you soon." };
   const q = quote({ start: d.start, end: d.end, time: asked.time && { start: asked.time[0], end: asked.time[1] }, boat: prices, seasons, discounts, extras: await pickedExtras(company.id, formData, true) });
   // booked at once: the customer record is made now, as a confirmation by the desk would
-  const linked = instantBook ? await customerNamed(d.name, { phone: d.phone, email: d.email }) : null;
+  // signed in to the customer app (D-090): the booking goes on their account whether or not it is confirmed now
+  const me = await portalCustomer(String(formData.get("portal") ?? ""));
+  const linked = me ?? (instantBook ? await customerNamed(d.name, { phone: d.phone, email: d.email }) : null);
   let number = "";
   try {
     await prisma.$transaction(async (tx) => {
@@ -823,7 +840,8 @@ export async function requestRental(slug: string, _prev: RentalRequestState, for
           dayPrice: boat.dayPrice,
           deposit: boat.deposit,
           source: "WEBSITE",
-          ...(linked ? { status: "CONFIRMED", customerId: linked.id } : {}),
+          ...(linked ? { customerId: linked.id } : {}),
+          ...(instantBook ? { status: "CONFIRMED" } : {}),
           customerNote: d.note,
           ...priced(q),
         },
@@ -837,7 +855,7 @@ export async function requestRental(slug: string, _prev: RentalRequestState, for
           name: d.name,
           email: d.email,
           phone: d.phone,
-          message: `${linked ? "Booked online" : "Rental request"} ${number}: ${boat.name}, ${when}, quoted $${q.total}${extras}${d.note ? `\n\n${d.note}` : ""}`,
+          message: `${instantBook ? "Booked online" : "Rental request"} ${number}: ${boat.name}, ${when}, quoted $${q.total}${extras}${d.note ? `\n\n${d.note}` : ""}`,
           ipHash,
         },
       });
@@ -847,5 +865,5 @@ export async function requestRental(slug: string, _prev: RentalRequestState, for
     throw e;
   }
   done(company.id);
-  return { sent: true, number, total: q.total, booked: !!linked };
+  return { sent: true, number, total: q.total, booked: instantBook };
 }

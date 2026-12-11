@@ -1,6 +1,8 @@
 "use server";
 
 import { randomBytes } from "crypto";
+import bcrypt from "bcryptjs";
+import { rememberOnDevice } from "@/lib/customer-session";
 import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -79,6 +81,8 @@ const createSchema = z.object({
   phone: z.string().trim().min(6, "Enter your phone number").max(60),
   email: z.union([z.literal(""), z.string().trim().email("Check the email address").max(200)]).transform((v) => v || null),
   boat: z.string().trim().max(120).optional().transform((v) => v || null),
+  // the customer app asks for a password (D-090); the website form does not
+  password: z.union([z.literal(""), z.string().min(8, "Use at least 8 characters for the password").max(200)]).optional().transform((v) => v || null),
 });
 
 export async function createMyAccount(slug: string, _prev: AccountState, formData: FormData): Promise<AccountState> {
@@ -99,12 +103,16 @@ export async function createMyAccount(slug: string, _prev: AccountState, formDat
   }
 
   const token = randomBytes(24).toString("base64url");
+  const hash = d.password ? await bcrypt.hash(d.password, 10) : null;
   await prisma.$transaction(async (tx) => {
-    const customer = await tx.customer.create({ data: { name: d.name, phone: d.phone, email: d.email, portalToken: token, notes: "Created from the website (My account)." } });
+    const customer = await tx.customer.create({
+      data: { name: d.name, phone: d.phone, email: d.email, portalToken: token, notes: "Created from the website (My account).", ...(hash ? { passwordHash: hash, passwordSetAt: new Date() } : {}) },
+    });
     if (d.boat) await tx.vessel.create({ data: { name: d.boat, customerId: customer.id } });
     await tx.websiteMessage.create({ data: { companyId: company.id, kind: "CONTACT", name: d.name, phone: d.phone, email: d.email, message: `New customer account created on the website${d.boat ? ` (boat: ${d.boat})` : ""}.`, ipHash } });
   });
   updateTag(salesTags.customers);
   if (d.boat) updateTag(vesselsTag);
+  await rememberOnDevice(token);
   redirect(`/p/${token}?welcome=1`);
 }

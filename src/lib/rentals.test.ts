@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clash, overlaps, rentalDays, rentalTotal } from "./rentals";
+import { checkinWindow, clash, overlaps, rentalDays, rentalTotal, tripIcs } from "./rentals";
 
 test("rental days count the first and last day", () => {
   assert.equal(rentalDays("2026-07-01", "2026-07-01"), 1);
@@ -165,4 +165,21 @@ test("opening hours: the week, a closed weekday, and a date's own hours", () => 
   assert.match(closedDayProblem("2026-12-14", "2026-12-14", r)!, /closed on 2026-12-14/);
   assert.match(closedDayProblem("2026-12-12", "2026-12-14", r)!, /return/);
   assert.equal(closedDayProblem("2026-12-13", "2026-12-16", r), null); // runs over a closed Monday: fine
+});
+
+test("check-in opens three days before the trip and closes after its first day (D-091)", () => {
+  assert.equal(checkinWindow("2027-06-10", "2027-06-06"), "early");
+  assert.equal(checkinWindow("2027-06-10", "2027-06-07"), "open");
+  assert.equal(checkinWindow("2027-06-10", "2027-06-10"), "open");
+  assert.equal(checkinWindow("2027-06-10", "2027-06-11"), "closed");
+});
+
+test("a trip's calendar file uses Beirut times for an hour rental and whole days otherwise (D-091)", () => {
+  const hours = tripIcs({ uid: "a", title: "Boat; trip", start: "2027-06-10", end: "2027-06-10", startMinute: 600, endMinute: 840, url: "https://x/p" });
+  assert.match(hours, /DTSTART;TZID=Asia\/Beirut:20270610T100000/);
+  assert.match(hours, /DTEND;TZID=Asia\/Beirut:20270610T140000/);
+  assert.ok(hours.includes("SUMMARY:Boat\\; trip"), "a semicolon in the title is escaped");
+  const days = tripIcs({ uid: "b", title: "Trip", start: "2027-06-10", end: "2027-06-11", startMinute: null, endMinute: null, url: "https://x/p" });
+  assert.match(days, /DTSTART;VALUE=DATE:20270610/);
+  assert.match(days, /DTEND;VALUE=DATE:20270612/);
 });
