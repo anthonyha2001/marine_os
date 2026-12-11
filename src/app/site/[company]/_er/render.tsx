@@ -316,7 +316,7 @@ export function ErGuide({ site, base }: Ctx) {
     <div className="cx-home">
       <SmallHero eyebrow="Propeller guide" title="How to read a propeller" slug="propeller-guide" />
       <div id="content">
-        <ErBlock block={block("guide", "propellerGuide", { eyebrow: "", title: "" })} ctx={{ site, base, slug: "propeller-guide" }} />
+        <ErBlock block={block("guide", "propellerGuide", { eyebrow: "The basics", title: "Six things to know" })} ctx={{ site, base, slug: "propeller-guide" }} />
         <ErBlock block={block("guide-cta", "cta", { title: "Not sure what your boat needs?", text: "Send us the numbers stamped on your propeller and a photo; we tell you what fits.", primaryLabel: "Ask us", primaryLink: "/contact", secondaryLabel: "Book an appointment", secondaryLink: "/book" })} ctx={{ site, base, slug: "propeller-guide" }} />
       </div>
       <ErScenes />

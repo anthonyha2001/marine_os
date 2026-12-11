@@ -269,6 +269,7 @@ function Products({ d, ctx }: { d: Row; ctx: Ctx }) {
   if (!products.length) return null;
   return (
     <Section tone={d.tone}>
+      {!d.title && <h2 className="sr-only">Products</h2>}
       {Boolean(d.eyebrow || d.title || d.intro || d.buttonLabel) && (
         <div className="er-headrow">
           <Heading eyebrow={d.eyebrow} title={d.title} intro={d.intro} />

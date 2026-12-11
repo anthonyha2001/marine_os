@@ -471,6 +471,6 @@ html:not(.cx-js) .cx--er .cx-final__media img, .cx--er[data-motion="calm"] .cx-f
 .pg__go { margin-top: 20px; background: var(--accent) !important; border-color: var(--accent) !important; color: var(--er-navy) !important; font-weight: 600; padding: 0 28px; }
 .pg__answer { margin: 20px 0 0; padding: 16px 20px; border-radius: 16px; line-height: 1.6; background: color-mix(in srgb, var(--accent) 14%, transparent); animation: pg-in 0.5s var(--ease); }
 .pg__answer--invalid { background: color-mix(in srgb, #c0392b 12%, transparent); }
-.pg__src { margin: 32px 0 0; font-size: 12px; opacity: 0.55; }
+.pg__src { margin: 32px 0 0; font-size: 13px; opacity: 0.8; }
 @media (max-width: 900px) { .pg__grid, .pg__fields { grid-template-columns: 1fr; } .pg__draw { max-width: 340px; } }
 @media (prefers-reduced-motion: reduce) { .pg__prop, .pg__bubbles circle, .pg__pitch path, .pg__panel, .pg__answer { animation: none !important; } }
