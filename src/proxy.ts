@@ -32,6 +32,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Skip Next internals and static files (logos, favicon).
-  matcher: ["/((?!_next/static|_next/image|logos/|icons/|fonts/|favicon.ico|manifest.webmanifest|sw.js).*)"],
+  // Skip Next internals and static files (logos, favicon, the websites' stand-in photographs).
+  matcher: ["/((?!_next/static|_next/image|logos/|icons/|fonts/|site-photos/|favicon.ico|manifest.webmanifest|sw.js).*)"],
 };

@@ -6,6 +6,7 @@ import { getSite } from "@/lib/data/website";
 import { isCompanySlug } from "@/lib/permissions";
 import { SiteHeader } from "./site-header";
 import { ErChrome } from "./_er/chrome";
+import { XmChrome } from "./_xm/chrome";
 import { ACCENT, siteContext, whatsappLink } from "./site";
 
 export async function generateMetadata({ params }: LayoutProps<"/site/[company]">): Promise<Metadata> {
@@ -17,6 +18,7 @@ export async function generateMetadata({ params }: LayoutProps<"/site/[company]"
     description: site.seoDescription,
     openGraph: { title: site.seoTitle, description: site.seoDescription, siteName: site.name, type: "website" },
     icons: { icon: company === "eliche-radice" ? "/icons/favicon-48.png" : site.logo },
+    ...(company === "xpert-marine" ? { other: { "site-kind": "other", "page-type": "service" } } : {}),
   };
 }
 
@@ -53,6 +55,14 @@ async function Shell({ params, children }: { params: Promise<{ company: string }
       <ErChrome site={site} base={base} preview={preview}>
         {children}
       </ErChrome>
+    );
+  }
+
+  if (site.slug === "xpert-marine") {
+    return (
+      <XmChrome site={site} base={base} preview={preview}>
+        {children}
+      </XmChrome>
     );
   }
 

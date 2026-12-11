@@ -17,7 +17,7 @@ export const websiteTag = (companyId: string) => `website:${companyId}`;
 const DEFAULTS: Record<CompanySlug, { tagline: string; heroTitle: string; heroText: string; aboutTitle: string; aboutText: string; highlights: string; services: { title: string; description: string }[] }> = {
   "xpert-marine": {
     tagline: "Engines · Parts · Maintenance",
-    heroTitle: "Marine engines, parts and maintenance you can rely on",
+    heroTitle: "Marine engine service in Lebanon",
     heroText: "Sales, installation and servicing of marine engines, genuine spare parts and full boat maintenance, from our workshop in Lebanon.",
     aboutTitle: "About Xpert Marine",
     aboutText:

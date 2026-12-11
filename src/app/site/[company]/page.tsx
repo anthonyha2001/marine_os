@@ -5,11 +5,13 @@ import { mediaUrl } from "@/lib/data/website";
 import { CtaBand, Highlights, Picture, ProductGrid, SectionTitle, ServiceGrid } from "./blocks";
 import { siteContext } from "./site";
 import { ErPage } from "./_er/render";
+import { XmHome } from "./_xm/home";
 
 async function Home({ params }: { params: Promise<{ company: string }> }) {
   const { site, base, visible } = await siteContext(params);
   if (!visible) return null;
   if (site.slug === "eliche-radice") return <ErPage site={site} base={base} slug="" />;
+  if (site.slug === "xpert-marine") return <XmHome site={site} base={base} />;
   const hero = mediaUrl(site.heroImageId);
   const services = site.services.filter((s) => s.published).slice(0, 6);
   const products = site.showCatalogue ? site.listings.slice(0, 8) : [];

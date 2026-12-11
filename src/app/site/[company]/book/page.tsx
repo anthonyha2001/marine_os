@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { CalendarCheck, Phone } from "lucide-react";
 import { businessToday } from "@/lib/dates";
 import { APPOINTMENT_SLOTS } from "@/lib/data/portal";
@@ -15,6 +16,7 @@ async function Book({ params }: { params: Promise<{ company: string }> }) {
   const { site, base, visible } = await siteContext(params);
   if (!visible) return null;
   if (!site.showBooking) notFound();
+  await connection(); // today's date is read per request, not at prerender
   const tomorrow = new Date(`${businessToday()}T00:00:00Z`);
   tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
   if (site.slug === "eliche-radice") return <ErPage site={site} base={base} slug="book" />;
