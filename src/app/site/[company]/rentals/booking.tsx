@@ -260,7 +260,7 @@ export function BookingForm({ slug, bk, tomorrow, me, fixed, steps, onSent }: { 
             ))}
             <li className="rn-quote__total">
               <span>Total</span>
-              <span>{usd(q.total)}</span>
+              <span key={q.total} className="rn-quote__amt">{usd(q.total)}</span>
             </li>
           </ul>
           {boat.deposit > 0 && <small>Plus a deposit of {usd(boat.deposit)} at pick-up, given back after the return.</small>}

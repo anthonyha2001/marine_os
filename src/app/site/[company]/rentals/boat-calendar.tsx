@@ -274,10 +274,17 @@ function DayHours({ bk }: { bk: Booking }) {
         {bk.time && (
           <>
             <b className="rn-tl__pick" style={{ left: at(bk.time.start), width: `${((bk.time.end - bk.time.start) / span) * 100}%` }} />
-            <svg className="rn-tl__boat" style={{ left: at(bk.time.start) }} viewBox="-12 -12 24 20" width="24" height="20">
-              <path d="M-10 2H8L5 7H-7Z" fill="currentColor" />
-              <path d="M-3 2V-10L5 2Z" fill="var(--site-accent)" />
-            </svg>
+            <span className="rn-tl__float" style={{ left: at((bk.time.start + bk.time.end) / 2) }}>
+              <i className="rn-tl__wake" />
+              <svg className="rn-tl__boat" viewBox="-16 -19 32 27" width="36" height="30">
+                <path d="M0 3V-17" stroke="currentColor" strokeWidth="1.4" />
+                <path d="M1.5 -16L12 1H1.5Z" fill="var(--site-accent)" />
+                <path d="M-1.5 -12L-10 1H-1.5Z" fill="#fff" stroke="currentColor" strokeWidth="0.8" />
+                <path d="M0 -17L5 -15.5L0 -14Z" fill="#e11d48" />
+                <path d="M-15 2H15L10.5 8H-11Z" fill="currentColor" />
+                <path d="M-13 3.6H13" stroke="#fff" strokeWidth="0.9" opacity="0.7" />
+              </svg>
+            </span>
           </>
         )}
         {ticks.map((t, i) => (
