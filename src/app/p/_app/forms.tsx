@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useTransition } from "react";
 import { rememberThisDevice, setCustomerPassword, signInCustomer, signOutCustomer, type PasswordState, type SignInState } from "@/lib/actions/customer-app";
 import { askForMyLink, createMyAccount, type AccountState } from "@/lib/actions/website-account";
+import type { AppInterface } from "@/lib/app-interface";
 import { FormMessage, inputClass, labelClass, primaryButton, secondaryButton } from "@/components/ui";
 import { Propeller } from "./motion";
 
@@ -12,7 +13,7 @@ const big = `${primaryButton} mo-press h-12 w-full text-base`;
 type Typed = { typed?: Record<string, string> };
 const typedOf = (fd: FormData) => Object.fromEntries([...fd.entries()].filter(([k, v]) => typeof v === "string" && k !== "password" && !k.startsWith("$")).map(([k, v]) => [k, v as string]));
 const COMPANY_CHOICE = [
-  { slug: "eliche-radice", name: "Eliche Radice", what: "propellers, boat rental" },
+  { slug: "eliche-radice", name: "Eliche Radice", what: "propellers" },
   { slug: "xpert-marine", name: "Xpert Marine", what: "engines, parts, maintenance" },
 ];
 
@@ -26,10 +27,11 @@ function Busy({ pending, idle, busy }: { pending: boolean; idle: string; busy: s
   );
 }
 
-export function SignInForm() {
+export function SignInForm({ which }: { which?: AppInterface | null }) {
   const [state, action, pending] = useActionState<SignInState & Typed, FormData>(async (prev, fd) => ({ ...(await signInCustomer(prev, fd)), typed: typedOf(fd) }), {});
   return (
     <form action={action} className="space-y-4">
+      {which && <input type="hidden" name="for" value={which} />}
       <label className={labelClass}>
         Phone number or email
         <input name="who" required autoComplete="username" inputMode="email" defaultValue={state.typed?.who} className={`${inputClass} mt-1.5 h-12 text-base`} />
@@ -66,7 +68,8 @@ function CompanyPick({ name = "company", picked }: { name?: string; picked?: str
 }
 
 /** New customer: the account is made at once and the app opens on it. A known phone or email gets the link instead. */
-export function JoinForm() {
+export function JoinForm({ which, company }: { which?: AppInterface | null; company?: string }) {
+  const rent = which === "rent" && !!company; // renters: no boat name and no workshop to choose (D-098)
   const [state, action, pending] = useActionState<AccountState & Typed, FormData>(async (prev, fd) => {
     const slug = String(fd.get("company") ?? "eliche-radice");
     return { ...(await createMyAccount(slug, prev, fd)), typed: typedOf(fd) };
@@ -85,8 +88,9 @@ export function JoinForm() {
           Website <input name="website" tabIndex={-1} autoComplete="off" />
         </label>
       </div>
+      {which && <input type="hidden" name="for" value={which} />}
       <label className={labelClass}>
-        Your name or your company&apos;s *
+        {rent ? "Your name *" : "Your name or your company's *"}
         <input name="name" required maxLength={120} autoComplete="name" defaultValue={t.name} className={`${inputClass} mt-1.5 h-12 text-base`} />
       </label>
       <label className={labelClass}>
@@ -97,15 +101,17 @@ export function JoinForm() {
         Email
         <input name="email" type="email" maxLength={200} autoComplete="email" defaultValue={t.email} className={`${inputClass} mt-1.5 h-12 text-base`} />
       </label>
-      <label className={labelClass}>
-        Your boat&apos;s name (if you have one)
-        <input name="boat" maxLength={120} defaultValue={t.boat} className={`${inputClass} mt-1.5 h-12 text-base`} />
-      </label>
+      {!rent && (
+        <label className={labelClass}>
+          Your boat&apos;s name (you can add it later)
+          <input name="boat" maxLength={120} defaultValue={t.boat} className={`${inputClass} mt-1.5 h-12 text-base`} />
+        </label>
+      )}
       <label className={labelClass}>
         Password * <span className="font-normal text-muted">(at least 8 characters)</span>
         <input name="password" type="password" required minLength={8} autoComplete="new-password" className={`${inputClass} mt-1.5 h-12 text-base`} />
       </label>
-      <CompanyPick picked={t.company} />
+      {rent ? <input type="hidden" name="company" value={company} /> : <CompanyPick picked={t.company} />}
       <FormMessage error={state.error} />
       <button type="submit" disabled={pending} className={big}>
         <Busy pending={pending} idle="Create my account" busy="Creating" />
@@ -115,7 +121,7 @@ export function JoinForm() {
 }
 
 /** Known customer without a password: the team sends their private link (no email or SMS provider is connected). */
-export function AskLinkForm() {
+export function AskLinkForm({ company }: { company?: string }) {
   const [state, action, pending] = useActionState<AccountState & Typed, FormData>(async (prev, fd) => ({ ...(await askForMyLink(String(fd.get("company") ?? "eliche-radice"), prev, fd)), typed: typedOf(fd) }), {});
   if (state.requested)
     return (
@@ -134,7 +140,7 @@ export function AskLinkForm() {
         Phone number or email
         <input name="who" required maxLength={200} defaultValue={state.typed?.who} className={`${inputClass} mt-1.5 h-12 text-base`} />
       </label>
-      <CompanyPick picked={state.typed?.company} />
+      {company ? <input type="hidden" name="company" value={company} /> : <CompanyPick picked={state.typed?.company} />}
       <FormMessage error={state.error} />
       <button type="submit" disabled={pending} className={`${secondaryButton} mo-press h-12 w-full text-base`}>
         <Busy pending={pending} idle="Send me my link" busy="Sending" />

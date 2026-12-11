@@ -85,7 +85,7 @@ async function offlinePage(url) {
         .join("")}</ul>`
     : `<p style="margin:0 0 16px;color:#5b6676">No page is saved on this device yet. Pages you open while online are kept for times like this.</p>`;
   return new Response(
-    `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${url.pathname.startsWith("/p/") ? "My boat" : "Marine OS"} · offline</title>
+    `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${!url.pathname.startsWith("/p/") ? "Marine OS" : /\/rent(als)?(\/|$)/.test(url.pathname) ? "Boat rentals" : "My boat"} · offline</title>
 <body style="margin:0;display:grid;place-items:center;min-height:100vh;font:15px system-ui,sans-serif;background:#f6f7f9;color:#0b1f3a">
 <div style="text-align:center;padding:24px;max-width:28rem;width:100%"><img src="/icons/icon-192.png" width="64" height="64" alt="" style="border-radius:14px">
 <h1 style="font-size:20px;margin:14px 0 6px">You're offline</h1><p style="margin:0 0 14px;color:#5b6676">This page wasn't saved on this device.</p>${list}

@@ -436,7 +436,7 @@ function Portal({ d, ctx }: { d: Row; ctx: Ctx }) {
         <div>
           <Heading eyebrow={d.eyebrow} title={d.title} intro={d.text} />
           <div className="er-btns" data-reveal="">
-            <Button href="/p/start" label="Get the app" base="" />
+            <Button href="/p/start?for=boat" label="Get the app" base="" />
             <Button href="/account" label="Open my account" variant="secondary" base={ctx.base} />
           </div>
           {items.length > 0 && (
@@ -459,7 +459,7 @@ function Portal({ d, ctx }: { d: Row; ctx: Ctx }) {
             // eslint-disable-next-line @next/next/no-img-element
             <img src={photo} alt="" className="w-full rounded-[28px] object-cover" style={{ aspectRatio: "4 / 5" }} />
           ) : (
-            <PhoneShowcase name={ctx.site.name} rentals={ctx.site.showRentals} />
+            <PhoneShowcase name={ctx.site.name} which="boat" />
           )}
         </div>
       </div>

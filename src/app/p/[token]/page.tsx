@@ -1,18 +1,30 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { CalendarDays, FileText, Hammer, MessageCircle, Receipt, Sailboat, Wallet } from "lucide-react";
+import { homeInterface, interfaceHome } from "@/lib/app-interface";
 import { businessToday, dayFormat } from "@/lib/dates";
+import { customerKinds, lastInterface, rentalInvoiceIds } from "@/lib/data/customer-interface";
 import { APPOINTMENT_STATUS, JOB_STAGES, jobStage, portalCustomer, portalHome } from "@/lib/data/portal";
 import { formatMoney, round2 } from "@/lib/money";
 import { COMPANIES } from "@/lib/permissions";
 import { Badge, cardClass, primaryButton, secondaryButton } from "@/components/ui";
-import { Card, CompanyTag, Empty, JobTrack, RowLink } from "./_parts";
+import { Card, CompanyTag, Empty, JobTrack, RowLink, Welcome } from "./_parts";
 
-async function Home({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ welcome?: string }> }) {
+// Home of the My boat interface (D-098). The bare address of an account goes to the interface the records say;
+// "?app=boat" asks for this page whatever they say.
+
+type Search = { welcome?: string; app?: string };
+
+async function Home({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<Search> }) {
   const [{ token }, search] = await Promise.all([params, searchParams]);
   const customer = await portalCustomer(token);
   if (!customer) return null;
-  const data = await portalHome(customer.id);
+  if (search.app !== "boat") {
+    const kinds = await customerKinds(customer.id);
+    if (homeInterface(kinds, await lastInterface()) === "rent") redirect(interfaceHome(token, "rent", kinds.rent));
+  }
+  const [data, rentalInvoices] = await Promise.all([portalHome(customer.id), rentalInvoiceIds(customer.id)]);
   const base = `/p/${token}`;
   const today = businessToday();
   const open = data.invoices.filter((i) => i.balance > 0);
@@ -33,17 +45,13 @@ async function Home({ params, searchParams }: { params: Promise<{ token: string 
 
   return (
     <div className="space-y-6">
-      {search.welcome && (
-        <p role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-success">
-          Welcome! Your account is ready. <strong>Bookmark this page or install the app</strong>: this private link is your key, so keep it to yourself.
-        </p>
-      )}
+      {search.welcome && <Welcome />}
       <div className="rounded-2xl bg-navy px-5 py-6 text-white sm:px-7">
         <p className="text-sm text-white/70">{greeting},</p>
         <h1 className="mt-0.5 text-2xl font-semibold tracking-tight">{customer.contactName || customer.name}</h1>
         <p className="mt-1 text-sm text-white/70">Everything about your boats with {COMPANIES["xpert-marine"].name} and {COMPANIES["eliche-radice"].name}, in one place.</p>
         <div className="mt-5 flex flex-wrap gap-2">
-          <Link href={`${base}/appointments#book`} className={`${primaryButton} bg-white text-navy hover:bg-white/90`}>
+          <Link href={`${base}/appointments#book`} className={`${primaryButton} bg-white! text-navy! hover:bg-white/90!`}>
             <CalendarDays className="size-4" aria-hidden /> Book a service
           </Link>
           <Link href={`${base}/messages/new?topic=QUOTE`} className={`${secondaryButton} border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white`}>
@@ -126,6 +134,7 @@ async function Home({ params, searchParams }: { params: Promise<{ token: string 
                     <span>
                       <span className="block font-medium text-navy">{i.number}</span>
                       <span className="block text-xs text-muted">
+                        {rentalInvoices.includes(i.id) && "Boat rental · "}
                         {COMPANIES[i.company].name} · due {dayFormat.format(i.dueDate)}
                       </span>
                     </span>
@@ -166,7 +175,7 @@ async function Home({ params, searchParams }: { params: Promise<{ token: string 
 export default function PortalHome({ params, searchParams }: PageProps<"/p/[token]">) {
   return (
     <Suspense fallback={<p className="text-muted">Loading…</p>}>
-      <Home params={params} searchParams={searchParams as Promise<{ welcome?: string }>} />
+      <Home params={params} searchParams={searchParams as Promise<Search>} />
     </Suspense>
   );
 }

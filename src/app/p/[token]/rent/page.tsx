@@ -1,8 +1,12 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import { portalCustomer } from "@/lib/data/portal";
 import { AppRent } from "../../_app/rent";
 import { Loading } from "../../_app/motion";
-import { PageHead } from "../_parts";
+import { appMeta } from "../../_app/meta";
+import { PageHead, Welcome } from "../_parts";
+
+export const metadata: Metadata = { ...appMeta("rent"), title: "Rent a boat" };
 
 type Props = PageProps<"/p/[token]/rent">;
 
@@ -14,6 +18,11 @@ async function Rent({ params, searchParams }: Props) {
   const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
   return (
     <>
+      {sp.welcome && (
+        <div className="mb-5">
+          <Welcome />
+        </div>
+      )}
       <PageHead title="Rent a boat" sub="Pick a boat, a day or a few hours. It goes straight into your trips. Nothing is paid online." />
       <AppRent
         base={`/p/${token}/rent`}

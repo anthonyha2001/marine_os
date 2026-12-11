@@ -179,8 +179,11 @@ export function NewThreadForm({
   companies,
   vessels,
   defaults,
+  rent = false,
 }: {
   token: string;
+  /** From the Boat rentals interface: a plain question, without quotes and boats of their own (D-098). */
+  rent?: boolean;
   companies: { slug: string; name: string }[];
   vessels: { id: string; name: string }[];
   defaults: { topic: string; vesselId?: string; subject?: string; company?: string };
@@ -188,7 +191,8 @@ export function NewThreadForm({
   const [state, formAction, pending] = useActionState<PortalState, FormData>(startThread.bind(null, token), {});
   return (
     <form action={formAction} className="space-y-4">
-      <fieldset>
+      {rent && <input type="hidden" name="topic" value="QUESTION" />}
+      <fieldset hidden={rent} disabled={rent}>
         <legend className={labelClass}>I&apos;m writing about *</legend>
         <div className="mt-1.5 flex flex-wrap gap-2">
           {TOPICS.map(([value, label]) => (
@@ -212,7 +216,7 @@ export function NewThreadForm({
             ))}
           </select>
         </label>
-        <label className={labelClass}>
+        <label className={rent ? "hidden" : labelClass}>
           Boat
           <select name="vesselId" defaultValue={vessels.find((v) => v.id === defaults.vesselId)?.id ?? ""} className={inputClass}>
             <option value="">— Not about a boat —</option>
@@ -226,11 +230,11 @@ export function NewThreadForm({
       </div>
       <label className={labelClass}>
         Subject *
-        <input name="subject" required maxLength={140} defaultValue={defaults.subject} placeholder="e.g. Price for a 15x17 stainless propeller" className={inputClass} />
+        <input name="subject" required maxLength={140} defaultValue={defaults.subject} placeholder={rent ? "e.g. Can we leave an hour later?" : "e.g. Price for a 15x17 stainless propeller"} className={inputClass} />
       </label>
       <label className={labelClass}>
         Message *
-        <textarea name="body" required rows={5} maxLength={4000} placeholder="Tell us as much as you can: engine, model, serial number, what you need." className={inputClass} />
+        <textarea name="body" required rows={5} maxLength={4000} placeholder={rent ? "The boat, the day, how many people, what you would like to know." : "Tell us as much as you can: engine, model, serial number, what you need."} className={inputClass} />
       </label>
       <FormMessage error={state.error} />
       <button type="submit" disabled={pending} className={`${primaryButton} w-full sm:w-auto`}>

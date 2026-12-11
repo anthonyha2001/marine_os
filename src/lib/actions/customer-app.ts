@@ -4,6 +4,8 @@ import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { asInterface } from "@/lib/app-interface";
+import { customerHome } from "@/lib/data/customer-interface";
 import { portalCustomer } from "@/lib/data/portal";
 import { forgetOnDevice, rememberOnDevice } from "@/lib/customer-session";
 
@@ -46,7 +48,7 @@ export async function signInCustomer(_prev: SignInState, formData: FormData): Pr
       if (!c.portalToken) return { error: "Your account is closed. Please contact us." };
       await prisma.customer.update({ where: { id: c.id }, data: { signInFails: 0, signInLockedUntil: null } });
       await rememberOnDevice(c.portalToken);
-      redirect(`/p/${c.portalToken}`);
+      redirect(await customerHome(c.portalToken, c.id, asInterface(formData.get("for")))); // the door they came in by (D-098)
     }
   }
   for (const c of found) {

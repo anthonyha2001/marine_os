@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { HandCoins, Landmark, Receipt, ScrollText } from "lucide-react";
 import { businessToday, dayFormat } from "@/lib/dates";
+import { rentalInvoiceIds } from "@/lib/data/customer-interface";
 import { portalCustomer, portalMoney } from "@/lib/data/portal";
 import { formatMoney, round2 } from "@/lib/money";
 import { COMPANIES } from "@/lib/permissions";
@@ -13,7 +14,7 @@ async function Money({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const customer = await portalCustomer(token);
   if (!customer) return null;
-  const { invoices, payments, companies } = await portalMoney(customer.id);
+  const [{ invoices, payments, companies }, rentalInvoices] = await Promise.all([portalMoney(customer.id), rentalInvoiceIds(customer.id)]);
   const base = `/p/${token}`;
   const today = businessToday();
   const due = round2(invoices.reduce((s, i) => s + i.balance, 0));
@@ -55,6 +56,7 @@ async function Money({ params }: { params: Promise<{ token: string }> }) {
                       <span>
                         <span className="block font-medium text-navy">{i.number}</span>
                         <span className="block text-xs text-muted">
+                          {rentalInvoices.includes(i.id) && "Boat rental · "}
                           {COMPANIES[i.company].name} · {dayFormat.format(i.invoiceDate)} · due {dayFormat.format(i.dueDate)}
                         </span>
                       </span>

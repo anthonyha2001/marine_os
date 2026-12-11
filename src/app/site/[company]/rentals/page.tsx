@@ -8,6 +8,8 @@ import { publicFleet } from "@/lib/data/rentals";
 import { siteContext } from "../site";
 import { ER_PHOTOS } from "../_er/photos";
 import { StandIn } from "../_xm/stand-in";
+import { Button, Heading, Section } from "../_er/parts";
+import { PhoneShowcase } from "../_er/phone";
 import { ErScenes } from "../_er/scenes";
 import { XM_VARS } from "../_er/xm-vars";
 import { RentalBoard } from "./board";
@@ -65,6 +67,23 @@ async function Rentals({ params, searchParams }: Props) {
           )}
         </div>
       </section>
+      {/* The renters' own interface of the customer app (D-098) */}
+      {data.fleet.length > 0 && (
+        <Section tone="dark">
+            <div className="er-portal">
+              <div>
+                <Heading title="Already booked? Keep your trip in the app" intro="See when and where, check in before you come, and show your boarding pass at the dock. You can ask for another day or time there too." />
+                <div className="er-btns" data-reveal="">
+                  <Button href="/p/signin?for=rent" label="Open my trips" base="" />
+                  <Button href="/p/join?for=rent" label="Create an account" variant="secondary" base="" />
+                </div>
+              </div>
+              <div className="er-portal__visual" data-er-phone="">
+                <PhoneShowcase name={site.name} which="rent" />
+              </div>
+            </div>
+        </Section>
+      )}
       <ErScenes />
     </div>
   );

@@ -4,6 +4,7 @@ import { MessageCircle, Plus } from "lucide-react";
 import { portalCustomer, portalThreads, THREAD_TOPICS, type ThreadTopic } from "@/lib/data/portal";
 import { COMPANIES } from "@/lib/permissions";
 import { Badge, primaryButton } from "@/components/ui";
+import { currentInterface } from "@/lib/data/customer-interface";
 import { Card, Empty, PageHead } from "../_parts";
 
 const when = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Beirut" });
@@ -12,12 +13,13 @@ async function Messages({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const customer = await portalCustomer(token);
   if (!customer) return null;
-  const threads = await portalThreads(customer.id);
+  const [threads, which] = await Promise.all([portalThreads(customer.id), currentInterface(customer.id)]);
+  const rent = which === "rent";
   return (
     <>
       <PageHead
         title="Messages"
-        sub="Questions, quote requests and claims. Our answers appear here."
+        sub={rent ? "Ask us about a boat or a trip. Our answers appear here." : "Questions, quote requests and claims. Our answers appear here."}
         action={
           <Link href={`/p/${token}/messages/new`} className={primaryButton}>
             <Plus className="size-4" aria-hidden /> New message
@@ -26,7 +28,7 @@ async function Messages({ params }: { params: Promise<{ token: string }> }) {
       />
       <Card title="Conversations" icon={MessageCircle}>
         {threads.length === 0 ? (
-          <Empty>No messages yet. Ask us anything: a price, a part, a problem with your boat.</Empty>
+          <Empty>{rent ? "No messages yet. Ask us anything: a boat, the hours, what to bring." : "No messages yet. Ask us anything: a price, a part, a problem with your boat."}</Empty>
         ) : (
           <ul className="divide-y divide-border">
             {threads.map((t) => (

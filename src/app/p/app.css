@@ -72,3 +72,14 @@
   .mo-ticket, .mo-qr::after, .mo-compass__needle { animation: none !important; }
   .mo-qr::after { display: none; }
 }
+
+/* Two interfaces (D-098): My boat keeps the workshop's navy and blue, Boat rentals takes the sea's teal */
+.app-band { background: #0a1929; color: #fff; }
+.app-band__on { background: #fff; color: #0a1929; }
+[data-app="rent"] { --brand: #0b6f6a; --brand-strong: #07524e; --brand-soft: #def0ee; --focus: color-mix(in srgb, #0b6f6a 35%, transparent); }
+[data-theme="dark"] [data-app="rent"] { --brand: #5cc4bb; --brand-strong: #85d6cf; --brand-soft: #10302e; }
+[data-app="rent"] .app-band { background: #0b6f6a; }
+[data-app="rent"] .app-band__on { color: #07524e; }
+[data-app="rent"] .app-rent { --site-accent: #0b6f6a; --site-accent-soft: rgb(11 111 106 / 0.14); }
+[data-app="rent"] .app-rent .cx-btn { background: #0b6f6a; }
+[data-app="rent"] .app-rent .cx-btn:hover { background: #07524e; }

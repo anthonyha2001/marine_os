@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useState } from "react";
 import { askTripChange, checkInTrip, removePushSubscription, savePushSubscription, type TripState } from "@/lib/actions/customer-trips";
 import { SignaturePad } from "../../c/[company]/rentals/rental-forms";
+import type { AppInterface } from "@/lib/app-interface";
 import { FormMessage, inputClass, labelClass, primaryButton, secondaryButton } from "@/components/ui";
 import { Propeller } from "./motion";
 
@@ -112,9 +113,9 @@ export function ChangeForm({ token, bookingId }: { token: string; bookingId: str
   );
 }
 
-const TOPIC_LIST = [
-  { key: "trips", label: "Trips", text: "Booking confirmed or changed, and a reminder the day before" },
-  { key: "boat", label: "My boat", text: "Workshop job ready, an offer to answer" },
+const TOPIC_LIST: { key: string; label: string; text: string; only?: AppInterface }[] = [
+  { key: "trips", label: "Trips", text: "Booking confirmed or changed, and a reminder the day before", only: "rent" },
+  { key: "boat", label: "My boat", text: "Workshop job ready, an offer to answer", only: "boat" },
   { key: "messages", label: "Messages", text: "A reply from our team" },
 ];
 
@@ -125,7 +126,9 @@ function b64ToBytes(b64: string) {
 }
 
 /** Turn notifications on or off on this device, and choose which ones. */
-export function NotificationsCard({ token, publicKey }: { token: string; publicKey: string }) {
+export function NotificationsCard({ token, publicKey, which }: { token: string; publicKey: string; which?: AppInterface }) {
+  // One interface shows its own choices only; the others stay as they are (D-098).
+  const list = TOPIC_LIST.filter((t) => !which || !t.only || t.only === which);
   const [support, setSupport] = useState<"checking" | "none" | "install" | "ok">("checking");
   const [endpoint, setEndpoint] = useState<string | null>(null);
   const [topics, setTopics] = useState<string[]>(["trips", "boat", "messages"]);
@@ -188,7 +191,7 @@ export function NotificationsCard({ token, publicKey }: { token: string; publicK
   return (
     <div className="space-y-3">
       <ul className="space-y-2">
-        {TOPIC_LIST.map((t) => (
+        {list.map((t) => (
           <li key={t.key}>
             <label className="flex cursor-pointer items-start gap-3">
               <input type="checkbox" checked={topics.includes(t.key)} onChange={() => toggle(t.key)} className="mt-1 size-4 accent-navy" />

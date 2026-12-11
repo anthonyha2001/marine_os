@@ -114,5 +114,6 @@ export async function createMyAccount(slug: string, _prev: AccountState, formDat
   updateTag(salesTags.customers);
   if (d.boat) updateTag(vesselsTag);
   await rememberOnDevice(token);
-  redirect(`/p/${token}?welcome=1`);
+  // The renters' door opens on the boats, every other one on My boat (D-098)
+  redirect(formData.get("for") === "rent" ? `/p/${token}/rent?welcome=1` : `/p/${token}?app=boat&welcome=1`);
 }

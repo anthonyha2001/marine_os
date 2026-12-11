@@ -2,54 +2,94 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Anchor, LogIn, UserPlus } from "lucide-react";
+import { Anchor, Sailboat } from "lucide-react";
 import { InstallApp } from "@/components/install-app";
+import { primaryButton, secondaryButton } from "@/components/ui";
+import { INTERFACE_NAME, asInterface } from "@/lib/app-interface";
+import { customerHome, rentingCompanies } from "@/lib/data/customer-interface";
+import { portalCustomer } from "@/lib/data/portal";
 import { signedInToken } from "@/lib/customer-session";
-import { APP_META } from "../_app/meta";
+import { appMeta } from "../_app/meta";
 import { Loading, Propeller } from "../_app/motion";
 
-// Where the installed customer app opens (D-090): a signed-in customer goes straight to their account.
+// Where the installed customer app opens (D-090). A signed-in customer goes straight to their interface; anyone else
+// picks one of two doors (D-098): the boat they own, or a boat to rent.
 
-export const metadata: Metadata = { ...APP_META, title: "My boat · Eliche Radice & Xpert Marine" };
+type Props = { searchParams: Promise<{ for?: string }> };
 
-const DOORS = [
-  { href: "/p/rent", icon: Anchor, title: "Rent a boat", text: "See the boats, the free days and hours, and book." },
-  { href: "/p/signin", icon: LogIn, title: "Sign in", text: "Your trips, your boat's work, invoices, offers and messages." },
-  { href: "/p/join", icon: UserPlus, title: "Create an account", text: "New to us? It takes a minute." },
-] as const;
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const which = asInterface((await searchParams).for) ?? "boat";
+  return { ...appMeta(which), title: `${INTERFACE_NAME[which]} · Eliche Radice & Xpert Marine` };
+}
 
-async function Start() {
+const wide = "mo-press h-12 flex-1 text-base";
+
+async function Start({ searchParams }: Props) {
+  const wanted = asInterface((await searchParams).for);
   const token = await signedInToken();
-  if (token) redirect(`/p/${token}`);
+  const me = token ? await portalCustomer(token) : null;
+  if (token && me) redirect(await customerHome(token, me.id, wanted));
+  const renting = (await rentingCompanies()).length > 0;
+  if (wanted === "rent" && renting) redirect("/p/rent");
+  if (wanted === "boat") redirect("/p/signin?for=boat");
   return (
-    <div className="mx-auto flex max-w-md flex-col gap-6 px-4 pb-16 pt-10">
+    <div className="mx-auto flex max-w-md flex-col gap-6 px-4 pb-16 pt-10 md:max-w-3xl">
       <div className="flex flex-col items-center gap-3 text-center">
         <Propeller size={56} />
-        <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-navy">Your boat, and a boat for the day</h1>
-        <p className="text-sm text-muted">Eliche Radice and Xpert Marine in one app.</p>
+        <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-navy">{renting ? "Your boat, or one of ours?" : "Everything about your boat"}</h1>
+        <p className="text-sm text-muted">Eliche Radice and Xpert Marine</p>
       </div>
-      <nav className="flex flex-col gap-3" aria-label="Start">
-        {DOORS.map((d) => (
-          <Link key={d.href} href={d.href} className="mo-press flex items-center gap-4 rounded-2xl border border-border bg-surface p-4 shadow-card transition hover:-translate-y-0.5 hover:border-border-strong">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-navy text-white">
-              <d.icon className="size-5" aria-hidden />
-            </span>
-            <span>
-              <span className="block font-semibold text-navy">{d.title}</span>
-              <span className="text-sm text-muted">{d.text}</span>
-            </span>
-          </Link>
-        ))}
-      </nav>
+      <div className={`grid gap-4 ${renting ? "md:grid-cols-2" : "mx-auto w-full max-w-md"}`}>
+        <section data-app="boat" aria-labelledby="door-boat" className="flex flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-card">
+          <div className="app-band flex items-center gap-3 p-5">
+            <Sailboat className="size-7" aria-hidden />
+            <h2 id="door-boat" className="text-xl font-semibold">
+              I have a boat
+            </h2>
+          </div>
+          <div className="flex flex-1 flex-col justify-between gap-5 p-5">
+            <p className="text-sm text-muted">Follow the work on your boat, answer offers, see your invoices and book a service.</p>
+            <div className="flex gap-2">
+              <Link href="/p/signin?for=boat" className={`${primaryButton} ${wide}`}>
+                Sign in
+              </Link>
+              <Link href="/p/join?for=boat" className={`${secondaryButton} ${wide}`}>
+                New account
+              </Link>
+            </div>
+          </div>
+        </section>
+        {renting && (
+          <section data-app="rent" aria-labelledby="door-rent" className="flex flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-card">
+            <div className="app-band flex items-center gap-3 p-5">
+              <Anchor className="size-7" aria-hidden />
+              <h2 id="door-rent" className="text-xl font-semibold">
+                I want to rent a boat
+              </h2>
+            </div>
+            <div className="flex flex-1 flex-col justify-between gap-5 p-5">
+              <p className="text-sm text-muted">See the boats with their free days and hours, book, and keep your trips.</p>
+              <div className="flex gap-2">
+                <Link href="/p/rent" className={`${primaryButton} ${wide}`}>
+                  See the boats
+                </Link>
+                <Link href="/p/signin?for=rent" className={`${secondaryButton} ${wide}`}>
+                  My trips
+                </Link>
+              </div>
+            </div>
+          </section>
+        )}
+      </div>
       <InstallApp title="Install the app" dismissKey="customer-app:install-dismissed" />
     </div>
   );
 }
 
-export default function StartPage() {
+export default function StartPage({ searchParams }: Props) {
   return (
     <Suspense fallback={<Loading />}>
-      <Start />
+      <Start searchParams={searchParams} />
     </Suspense>
   );
 }

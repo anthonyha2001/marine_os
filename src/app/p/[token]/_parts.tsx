@@ -72,3 +72,12 @@ export function RowLink({ href, children }: { href: string; children: React.Reac
     </Link>
   );
 }
+
+/** First visit of a new account, in either interface. */
+export function Welcome() {
+  return (
+    <p role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-success">
+      Welcome! Your account is ready. <strong>Bookmark this page or install the app</strong>: this private link is your key, so keep it to yourself.
+    </p>
+  );
+}

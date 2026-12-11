@@ -3,8 +3,8 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Pause, Play } from "lucide-react";
 
-// The customer app on the website (D-095): a phone that turns through three real screens of the app (the work on
-// your boat, a boarding pass for a rental, messages), every 3.5 s. It stops on hover or focus, has a pause button,
+// The customer app on the website (D-095): a phone that turns through real screens of the app every 3.5 s, for one of
+// its two interfaces (D-098): My boat (work, messages) or Boat rentals (a boarding pass, messages). It stops on hover or focus, has a pause button,
 // and stays on the first screen with reduced motion. The screens copy the app's own layout; no customer data.
 
 const QUERY = "(prefers-reduced-motion: reduce)";
@@ -16,8 +16,8 @@ const watchMotion = (on: () => void) => {
 
 type Screen = { key: string; tab: string };
 
-export function PhoneShowcase({ name, rentals }: { name: string; rentals: boolean }) {
-  const screens: Screen[] = [{ key: "work", tab: "Work" }, ...(rentals ? [{ key: "trip", tab: "Trips" }] : []), { key: "messages", tab: "Messages" }];
+export function PhoneShowcase({ name, which }: { name: string; which: "boat" | "rent" }) {
+  const screens: Screen[] = [which === "rent" ? { key: "trip", tab: "Trips" } : { key: "work", tab: "Work" }, { key: "messages", tab: "Messages" }];
   const [at, setAt] = useState(0);
   const [paused, setPaused] = useState(false);
   const [held, setHeld] = useState(false);
@@ -38,7 +38,7 @@ export function PhoneShowcase({ name, rentals }: { name: string; rentals: boolea
             <div key={sc.key} className={`er-phone__page${i === at ? " is-on" : ""}`}>
               {sc.key === "work" && <Work name={name} />}
               {sc.key === "trip" && <Trip name={name} />}
-              {sc.key === "messages" && <Messages name={name} />}
+              {sc.key === "messages" && <Messages name={name} rent={which === "rent"} />}
             </div>
           ))}
           <nav className="er-phone__tabs">
@@ -126,22 +126,25 @@ function Trip({ name }: { name: string }) {
   );
 }
 
-function Messages({ name }: { name: string }) {
+function Messages({ name, rent }: { name: string; rent: boolean }) {
+  const t = rent
+    ? { me: "Can we leave an hour later?", us: "Yes, we moved your start time. Your trip is updated.", a: ["Trips", "Times & deposit"], b: ["Rent", "Pick another day"] }
+    : { me: "Is my propeller ready?", us: "Balancing today. We tell you here as soon as it is ready.", a: ["Offers", "Accept online"], b: ["Appointments", "Book a visit"] };
   return (
     <>
       <span className="er-phone__hi">{name}</span>
       <span className="er-phone__title">Messages</span>
       <div className="er-chat">
-        <p className="er-chat__me">Is my propeller ready?</p>
-        <p className="er-chat__us">Balancing today. We tell you here as soon as it is ready.</p>
+        <p className="er-chat__me">{t.me}</p>
+        <p className="er-chat__us">{t.us}</p>
         <p className="er-chat__note">Notifications on your phone</p>
       </div>
       <div className="er-phone__row">
         <div className="er-phone__tile">
-          Offers<b>Accept online</b>
+          {t.a[0]}<b>{t.a[1]}</b>
         </div>
         <div className="er-phone__tile">
-          Appointments<b>Book a visit</b>
+          {t.b[0]}<b>{t.b[1]}</b>
         </div>
       </div>
     </>

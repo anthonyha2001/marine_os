@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { currentInterface, rentingCompanies } from "@/lib/data/customer-interface";
 import { portalCustomer, portalVessels } from "@/lib/data/portal";
 import { COMPANIES, isCompanySlug } from "@/lib/permissions";
 import { cardClass } from "@/components/ui";
@@ -12,7 +13,10 @@ async function NewMessage({ params, searchParams }: { params: Promise<{ token: s
   const [{ token }, search] = await Promise.all([params, searchParams]);
   const customer = await portalCustomer(token);
   if (!customer) return null;
-  const vessels = await portalVessels(customer.id);
+  const [vessels, which, renting] = await Promise.all([portalVessels(customer.id), currentInterface(customer.id), rentingCompanies()]);
+  const rentDesks = renting.filter(isCompanySlug);
+  // A link that names a topic or a boat comes from the My boat pages.
+  const rent = which === "rent" && !search.topic && !search.boat && rentDesks.length > 0;
   const topic = search.topic === "QUOTE" || search.topic === "SERVICE" ? search.topic : "QUESTION";
   return (
     <>
@@ -24,11 +28,16 @@ async function NewMessage({ params, searchParams }: { params: Promise<{ token: s
         <div className={`${cardClass} p-5`}>
           <NewThreadForm
             token={token}
-            companies={[
-              { slug: "xpert-marine", name: `${COMPANIES["xpert-marine"].name} — ${COMPANIES["xpert-marine"].tagline}` },
-              { slug: "eliche-radice", name: `${COMPANIES["eliche-radice"].name} — ${COMPANIES["eliche-radice"].tagline}` },
-            ]}
-            vessels={vessels}
+            rent={rent}
+            companies={
+              rent
+                ? rentDesks.map((slug) => ({ slug, name: COMPANIES[slug].name }))
+                : [
+                    { slug: "xpert-marine", name: `${COMPANIES["xpert-marine"].name} — ${COMPANIES["xpert-marine"].tagline}` },
+                    { slug: "eliche-radice", name: `${COMPANIES["eliche-radice"].name} — ${COMPANIES["eliche-radice"].tagline}` },
+                  ]
+            }
+            vessels={rent ? [] : vessels}
             defaults={{ topic, vesselId: search.boat, subject: search.subject, company: search.company && isCompanySlug(search.company) ? search.company : undefined }}
           />
         </div>

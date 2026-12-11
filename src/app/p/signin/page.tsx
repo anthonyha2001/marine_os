@@ -4,41 +4,55 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { cardClass } from "@/components/ui";
 import { signedInToken } from "@/lib/customer-session";
-import { APP_META } from "../_app/meta";
+import { INTERFACE_NAME, asInterface } from "@/lib/app-interface";
+import { rentingCompanies } from "@/lib/data/customer-interface";
+import { appMeta } from "../_app/meta";
+import { Door } from "../_app/door";
 import { AskLinkForm, SignInForm } from "../_app/forms";
 import { Loading } from "../_app/motion";
 
-export const metadata: Metadata = { ...APP_META, title: "Sign in · My boat" };
+type Props = { searchParams: Promise<{ for?: string }> };
 
-async function SignIn() {
-  if (await signedInToken()) redirect("/p/start");
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const which = asInterface((await searchParams).for) ?? "boat";
+  return { ...appMeta(which), title: `Sign in · ${INTERFACE_NAME[which]}` };
+}
+
+async function SignIn({ searchParams }: Props) {
+  const which = asInterface((await searchParams).for);
+  const rent = which === "rent";
+  const q = which ? `?for=${which}` : "";
+  if (await signedInToken()) redirect(`/p/start${q}`);
+  const desk = rent ? (await rentingCompanies())[0] : undefined;
   return (
-    <div className="mx-auto flex max-w-md flex-col gap-6 px-4 pb-16 pt-8">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-navy">Sign in</h1>
-        <p className="mt-1 text-sm text-muted">
-          New here?{" "}
-          <Link href="/p/join" className="font-medium text-brand underline-offset-4 hover:underline">
-            Create an account
-          </Link>
-        </p>
+    <Door which={which}>
+      <div className="mx-auto flex max-w-md flex-col gap-6 px-4 pb-16 pt-8">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-navy">Sign in</h1>
+          <p className="mt-1 text-sm text-muted">
+            New here?{" "}
+            <Link href={`/p/join${q}`} className="font-medium text-brand underline-offset-4 hover:underline">
+              Create an account
+            </Link>
+          </p>
+        </div>
+        <div className={`${cardClass} p-5`}>
+          <SignInForm which={which} />
+        </div>
+        <details className={`${cardClass} p-5`}>
+          <summary className="cursor-pointer text-sm font-semibold text-navy">Already a customer, but no password yet?</summary>
+          <p className="mb-4 mt-2 text-sm text-muted">We send you your private link on WhatsApp. Open it once on this phone, then set a password under My details.</p>
+          <AskLinkForm company={desk} />
+        </details>
       </div>
-      <div className={`${cardClass} p-5`}>
-        <SignInForm />
-      </div>
-      <details className={`${cardClass} p-5`}>
-        <summary className="cursor-pointer text-sm font-semibold text-navy">Already a customer, but no password yet?</summary>
-        <p className="mb-4 mt-2 text-sm text-muted">We send you your private link on WhatsApp. Open it once on this phone, then set a password under My details.</p>
-        <AskLinkForm />
-      </details>
-    </div>
+    </Door>
   );
 }
 
-export default function SignInPage() {
+export default function SignInPage({ searchParams }: Props) {
   return (
     <Suspense fallback={<Loading />}>
-      <SignIn />
+      <SignIn searchParams={searchParams} />
     </Suspense>
   );
 }
