@@ -25,7 +25,8 @@
 .cx ::selection { background: var(--accent); color: #fff; }
 :where(.cx-header, .cx-menu, .cx-footer, .cx-home) a { color: inherit; text-decoration: none; }
 .cx img { display: block; max-width: 100%; }
-.cx-hero__img, .cx-card__img, .cx-about__media img, .cx-final__media img, .cx-process__media img { max-width: none; }
+/* oversized on purpose for the parallax: must beat .cx img above */
+.cx .cx-hero__img, .cx .cx-card__img, .cx .cx-about__media img, .cx .cx-final__media img, .cx .cx-process__media img { max-width: none; }
 .cx em, .cx .cx-serif { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spacing: -0.01em; }
 .cx-wrap { width: 100%; max-width: 1440px; margin: 0 auto; padding: 0 var(--pad); }
 .cx-eyebrow { display: inline-flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 500; letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted); }
