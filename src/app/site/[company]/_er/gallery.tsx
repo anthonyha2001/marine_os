@@ -97,3 +97,71 @@ export function SnapGallery({ items }: { items: Item[] }) {
     </div>
   );
 }
+
+type Pair = { id: string; before: string; after: string; title: string; caption: string | null };
+
+/**
+ * Before and after (D-093): the finished job over the one before it, split by a handle you drag, or move with
+ * the arrow keys (it is a real range input). On first sight the handle eases from the middle to show the trick
+ * once; with reduced motion it stays in the middle.
+ */
+export function BeforeAfter({ pairs }: { pairs: Pair[] }) {
+  if (!pairs.length) return null;
+  return (
+    <div className="ba-grid" data-stagger="">
+      {pairs.map((p) => (
+        <Compare key={p.id} pair={p} />
+      ))}
+    </div>
+  );
+}
+
+function Compare({ pair }: { pair: Pair }) {
+  const box = useRef<HTMLElement>(null);
+  const [at, setAt] = useState(50);
+  const touched = useRef(false);
+  useEffect(() => {
+    const el = box.current;
+    if (!el || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const seen = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting) return;
+        seen.disconnect();
+        const v = { x: 50 };
+        gsap.timeline({ onUpdate: () => !touched.current && setAt(v.x) }).to(v, { x: 28, duration: 0.9, ease: "power2.inOut" }).to(v, { x: 50, duration: 1.1, ease: "power3.out" });
+      },
+      { threshold: 0.6 },
+    );
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, []);
+  return (
+    <figure ref={box} className="ba" style={{ ["--ba" as string]: `${at}%` }}>
+      <div className="ba__frame">
+        {/* eslint-disable-next-line @next/next/no-img-element -- photos served by /site-media */}
+        <img src={pair.after} alt={`${pair.title}, after`} loading="lazy" className="ba__img" />
+        {/* eslint-disable-next-line @next/next/no-img-element -- photos served by /site-media */}
+        <img src={pair.before} alt={`${pair.title}, before`} loading="lazy" className="ba__img ba__before" />
+        <span className="ba__tag ba__tag--before" aria-hidden="true">Before</span>
+        <span className="ba__tag ba__tag--after" aria-hidden="true">After</span>
+        <span className="ba__handle" aria-hidden="true">
+          <i />
+        </span>
+        <input
+          type="range"
+          min={0}
+          max={100}
+          step={1}
+          value={Math.round(at)}
+          onChange={(e) => {
+            touched.current = true;
+            setAt(Number(e.currentTarget.value));
+          }}
+          aria-label={`${pair.title}: slide to compare before and after`}
+          className="ba__range"
+        />
+      </div>
+      <figcaption className="ba__title">{pair.title}</figcaption>
+    </figure>
+  );
+}

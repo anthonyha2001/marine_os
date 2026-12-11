@@ -172,6 +172,7 @@ const galleryItemSchema = z.object({
   title: z.string().trim().min(2, "Give the picture a title").max(120),
   caption: opt(500),
   imageId: z.string().min(1, "Upload a picture"),
+  beforeImageId: opt(40),
 });
 
 export async function saveGalleryItem(companySlug: string, itemId: string | null, _prev: WebsiteFormState, formData: FormData): Promise<WebsiteFormState> {
@@ -179,6 +180,7 @@ export async function saveGalleryItem(companySlug: string, itemId: string | null
   const parsed = galleryItemSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   if (!(await prisma.websiteImage.count({ where: { id: parsed.data.imageId, companyId } }))) return { error: "Upload the picture again." };
+  if (parsed.data.beforeImageId && !(await prisma.websiteImage.count({ where: { id: parsed.data.beforeImageId, companyId } }))) return { error: "Upload the before photo again." };
   if (itemId) {
     await prisma.websiteGalleryItem.updateMany({ where: { id: itemId, companyId }, data: parsed.data });
   } else {

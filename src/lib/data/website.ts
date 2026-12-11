@@ -161,7 +161,7 @@ async function loadSite(slug: CompanySlug, companyId: string) {
       position: x.position,
       isDefault: x.id.startsWith("default-"),
     })),
-    gallery: gallery.map((g) => ({ id: g.id, title: g.title, caption: g.caption, imageId: g.imageId, published: g.published, position: g.position })),
+    gallery: gallery.map((g) => ({ id: g.id, title: g.title, caption: g.caption, imageId: g.imageId, beforeImageId: g.beforeImageId, published: g.published, position: g.position })),
     /** Everything the company sells, with the website settings (for the editor). */
     catalogue,
     /** What visitors see: not hidden, featured first. */

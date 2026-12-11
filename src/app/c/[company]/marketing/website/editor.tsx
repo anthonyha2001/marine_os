@@ -484,7 +484,11 @@ function GalleryForm({ companySlug, item, onDone }: { companySlug: string; item?
   }, {});
   return (
     <form action={action} key={version} className="grid gap-4 sm:grid-cols-[14rem_1fr]">
-      <ImagePicker companySlug={companySlug} name="imageId" initial={item?.imageId ?? null} label="Photo *" aspect="aspect-[4/3]" />
+      <div className="space-y-3">
+        <ImagePicker companySlug={companySlug} name="imageId" initial={item?.imageId ?? null} label="Photo (the finished work) *" aspect="aspect-[4/3]" />
+        <ImagePicker companySlug={companySlug} name="beforeImageId" initial={item?.beforeImageId ?? null} label="Before photo (optional)" aspect="aspect-[4/3]" />
+        <p className="text-xs text-muted">With a before photo, the website shows the job as a before and after slider. Use the same angle for both.</p>
+      </div>
       <div className="space-y-3">
         <label className={labelClass}>
           Title *

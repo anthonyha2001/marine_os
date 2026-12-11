@@ -12,7 +12,7 @@ import { Arrow } from "../_xm/chrome";
 import type { Photo } from "../_xm/photos";
 import { StandIn } from "../_xm/stand-in";
 import { CountUp } from "./motion";
-import { SnapGallery } from "./gallery";
+import { BeforeAfter, SnapGallery } from "./gallery";
 import { Button, Heading, Section, TitleLines, img, list, resolveLink, toneOf, videoSource } from "./parts";
 import { ER_PHOTOS, ER_SERVICE_PHOTOS, bannerPhoto } from "./photos";
 
@@ -369,10 +369,19 @@ function GalleryBlock({ d, ctx }: { d: Row; ctx: Ctx }) {
   const count = Number(d.count) || 0;
   if (count > 0) items = items.slice(0, count);
   if (!items.length) return null;
+  const pairs = items.filter((g) => g.beforeImageId).map((g) => ({ id: g.id, before: img(g.beforeImageId)!, after: img(g.imageId)!, title: g.title, caption: g.caption }));
   return (
     <Section tone={d.tone}>
       <Heading eyebrow={d.eyebrow} title={d.title} intro={d.intro} />
       <SnapGallery items={items.map((g) => ({ src: img(g.imageId)!, title: g.title, caption: g.caption }))} />
+      {pairs.length > 0 && (
+        <div className="ba-head">
+          <span className="er-eyebrow" data-reveal="">
+            Before and after
+          </span>
+          <BeforeAfter pairs={pairs} />
+        </div>
+      )}
       {d.buttonLabel ? (
         <div className="er-btns" style={{ marginTop: 48 }} data-reveal="">
           <Button href={d.buttonLink} label={d.buttonLabel} variant="secondary" base={ctx.base} />

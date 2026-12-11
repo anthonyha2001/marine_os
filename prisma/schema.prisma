@@ -1553,15 +1553,17 @@ model WebsiteService {
 }
 
 model WebsiteGalleryItem {
-  id        String   @id @default(cuid())
-  companyId String
-  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  title     String
-  caption   String?
-  imageId   String
-  position  Int      @default(0)
-  published Boolean  @default(true)
-  createdAt DateTime @default(now())
+  id            String   @id @default(cuid())
+  companyId     String
+  company       Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  title         String
+  caption       String?
+  imageId       String
+  // the same job before the work (D-093); shown as a before/after slider when set
+  beforeImageId String?
+  position      Int      @default(0)
+  published     Boolean  @default(true)
+  createdAt     DateTime @default(now())
 
   @@index([companyId, position])
 }
@@ -1601,9 +1603,9 @@ model WebsiteImage {
 
 // Contact messages, quote requests and booking requests sent from the website.
 model WebsiteMessage {
-  id            String    @id @default(cuid())
+  id            String                @id @default(cuid())
   companyId     String
-  company       Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  company       Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
   kind          String // CONTACT | QUOTE | BOOKING
   name          String
   email         String?
@@ -1612,13 +1614,13 @@ model WebsiteMessage {
   productId     String?
   productName   String?
   appointmentId String?
-  status        String    @default("NEW") // NEW | HANDLED
+  status        String                @default("NEW") // NEW | HANDLED
   handledAt     DateTime?
   handledByName String?
   ipHash        String? // to slow down spam (never the address itself)
   serviceName   String? // the service a quote is about
   photos        WebsiteMessagePhoto[]
-  createdAt     DateTime  @default(now())
+  createdAt     DateTime              @default(now())
 
   @@index([companyId, createdAt])
 }
