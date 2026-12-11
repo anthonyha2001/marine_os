@@ -1,62 +1,77 @@
-import Link from "next/link";
-import { ArrowRight } from "lucide-react";
 import { mediaUrl } from "@/lib/data/website";
+import { Arrow } from "../_xm/chrome";
 
-// Small pieces shared by the Eliche Radice blocks: calm, editorial, professional.
+// Small pieces shared by the Eliche Radice blocks (cinematic direction, D-082). The classes live in
+// ./er-cinema.css; the data- attributes are what the page's scenes (./scenes.tsx) animate.
 
 export type Tone = "light" | "white" | "dark";
-const TONES: Record<Tone, string> = {
-  light: "bg-[var(--er-cream)] text-[var(--er-ink)]",
-  white: "bg-white text-[var(--er-ink)]",
-  dark: "bg-[var(--er-navy)] text-white/75",
-};
 
-export function Section({ tone = "white", className = "", children, id }: { tone?: unknown; className?: string; children: React.ReactNode; id?: string }) {
-  const t = (["light", "white", "dark"].includes(tone as string) ? tone : "white") as Tone;
+export const toneOf = (tone: unknown): Tone => (["light", "white", "dark"].includes(tone as string) ? (tone as Tone) : "white");
+
+export function Section({ tone = "white", className = "", children, id, tight = false }: { tone?: unknown; className?: string; children: React.ReactNode; id?: string; tight?: boolean }) {
+  const t = toneOf(tone);
   return (
-    <section id={id} data-tone={t} className={`group/section relative ${TONES[t]} ${className}`}>
-      <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8 sm:py-24">{children}</div>
+    <section id={id} data-tone={t} className={`group/section er-sec er-sec--${t}${tight ? " er-sec--tight" : ""} ${className}`}>
+      <div className="cx-wrap">{children}</div>
     </section>
   );
 }
 
-export function Heading({ eyebrow, title, intro, center = false }: { eyebrow?: unknown; title?: unknown; intro?: unknown; center?: boolean }) {
+export function Heading({ eyebrow, title, intro, center = false, as = "h2" }: { eyebrow?: unknown; title?: unknown; intro?: unknown; center?: boolean; as?: "h2" | "h1" }) {
   if (!eyebrow && !title && !intro) return null;
+  const H = as;
   return (
-    <div className={`er-reveal mb-12 max-w-2xl ${center ? "mx-auto text-center" : ""}`}>
-      {eyebrow ? <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--er-gold)]">{String(eyebrow)}</p> : null}
-      {title ? (
-        <h2 className="mt-3 whitespace-pre-line font-[family-name:var(--er-heading)] text-3xl leading-tight text-[var(--er-navy)] group-data-[tone=dark]/section:text-white sm:text-4xl">{String(title)}</h2>
+    <div className={`er-head${center ? " er-head--center" : ""}`}>
+      {eyebrow ? (
+        <p className="er-eyebrow" data-reveal="">
+          {String(eyebrow)}
+        </p>
       ) : null}
-      {intro ? <p className="mt-4 text-base leading-relaxed opacity-75 sm:text-lg">{String(intro)}</p> : null}
+      {title ? (
+        <H className="er-h2" data-split="">
+          {String(title)}
+        </H>
+      ) : null}
+      {intro ? (
+        <p className="er-intro" data-reveal="">
+          {String(intro)}
+        </p>
+      ) : null}
     </div>
   );
 }
 
-/** A themed button: solid accent (main) or a quiet outline (second). */
+/** The shell's rolling button: gold (main) or an outline (second). Magnetic on a mouse. */
 export function Button({ href, label, variant = "primary", base }: { href?: unknown; label?: unknown; variant?: "primary" | "secondary"; base: string }) {
   if (!label || !href) return null;
   const to = resolveLink(String(href), base);
-  const cls =
-    variant === "primary"
-      ? "bg-[var(--er-gold)] text-[var(--er-navy)] hover:brightness-95 [[data-buttons=outline]_&]:bg-transparent [[data-buttons=outline]_&]:text-[var(--er-gold)] [[data-buttons=outline]_&]:ring-1 [[data-buttons=outline]_&]:ring-inset [[data-buttons=outline]_&]:ring-[var(--er-gold)]"
-      : "ring-1 ring-inset ring-current/25 hover:ring-current/60";
-  const external = /^(https?:|mailto:|tel:)/.test(to);
-  const inner = (
-    <>
-      {String(label)}
-      <ArrowRight className="size-4 transition-transform duration-300 group-hover/btn:translate-x-0.5" aria-hidden />
-    </>
-  );
-  const className = `group/btn inline-flex items-center gap-2 rounded-[var(--er-radius)] px-6 py-3 text-sm font-semibold transition ${cls}`;
-  return external ? (
-    <a href={to} className={className} target={to.startsWith("http") ? "_blank" : undefined} rel="noopener">
-      {inner}
+  const text = String(label);
+  const external = /^https?:/.test(to);
+  return (
+    <a className={`cx-btn ${variant === "primary" ? "cx-btn--accent" : "cx-btn--ghost"}`} href={to} target={external ? "_blank" : undefined} rel={external ? "noopener" : undefined} data-magnetic="0.3">
+      <span className="cx-roll">
+        <span>{text}</span>
+        <span aria-hidden="true">{text}</span>
+      </span>
+      <span className="cx-btn__ico">
+        <Arrow />
+        <Arrow />
+      </span>
     </a>
-  ) : (
-    <Link href={to} className={className}>
-      {inner}
-    </Link>
+  );
+}
+
+/** A title written with line breaks → one span per line; the last of several lines is set in gold italics. */
+export function TitleLines({ text }: { text: string }) {
+  const lines = text.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+  return (
+    <>
+      {lines.map((l, i) => (
+        <span key={i} className={`er-tl block${lines.length > 1 && i === lines.length - 1 ? " er-l2" : ""}`}>
+          {l}
+        </span>
+      ))}
+    </>
   );
 }
 

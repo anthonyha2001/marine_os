@@ -6,7 +6,7 @@ const DIR = "/site-photos/img";
 
 export type Photo = { src: string; srcSet: string; alt: string; by: string; licence: string; standIn: true };
 
-function photo(id: string, sizes: number[], alt: string, by: string, licence: string): Photo {
+export function photo(id: string, sizes: number[], alt: string, by: string, licence: string): Photo {
   const files = sizes.map((w) => ({ w, file: w === 0 ? `${DIR}/photo-${id}.jpg` : `${DIR}/photo-${id}-${w}.jpg` }));
   const largest = files[files.length - 1];
   return {

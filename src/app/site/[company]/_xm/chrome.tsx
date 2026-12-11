@@ -13,7 +13,7 @@ const FONTS = "https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500
 
 // Before the first paint: the motion guards (loader on the first visit of a session, the curtain after a
 // page jump). A failsafe lets everything go if the scripts never arrive.
-const BOOT = `(function(){var h=document.documentElement;if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;h.classList.add('cx-js');try{var s=sessionStorage;if(s.getItem('cx-nav')){s.removeItem('cx-nav');h.classList.add('cx-entering')}else if(!s.getItem('cx-seen')){s.setItem('cx-seen','1');h.classList.add('cx-loading')}}catch(e){}setTimeout(function(){h.classList.add('cx-safe');h.classList.remove('cx-loading','cx-entering')},6000)})();`;
+export const BOOT = `(function(){var h=document.documentElement;if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;h.classList.add('cx-js');try{var s=sessionStorage;if(s.getItem('cx-nav')){s.removeItem('cx-nav');h.classList.add('cx-entering')}else if(!s.getItem('cx-seen')){s.setItem('cx-seen','1');h.classList.add('cx-loading')}}catch(e){}setTimeout(function(){h.classList.add('cx-safe');h.classList.remove('cx-loading','cx-entering')},6000)})();`;
 
 export const Arrow = () => (
   <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">

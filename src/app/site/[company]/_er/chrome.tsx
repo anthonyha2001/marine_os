@@ -1,10 +1,12 @@
-import Link from "next/link";
 import { Cormorant, DM_Serif_Display, Jost, Manrope, Marcellus, Playfair_Display } from "next/font/google";
-import { Clock, Mail, MapPin, MessageCircle, Phone, UserRound } from "lucide-react";
 import type { SiteData } from "@/lib/data/website";
 import { CORNER_RADIUS } from "@/lib/website-theme";
 import { whatsappLink } from "../site";
-import { MobileMenu, ScrollHeader } from "./motion";
+import { BOOT, CxButton } from "../_xm/chrome";
+import { XmMotion } from "../_xm/motion";
+import { Year } from "../_xm/year";
+import { ER_PHOTOS, erUsesStandIns } from "./photos";
+import "./er-cinema.css";
 
 // The fonts a company can choose in Design. Each is only downloaded when the site uses it.
 const playfair = Playfair_Display({ subsets: ["latin"], variable: "--er-f-playfair", display: "swap" });
@@ -17,11 +19,15 @@ const FONT_VARS = [playfair, cormorant, marcellus, dmserif, manrope, jost].map((
 const HEADING = { playfair: "var(--er-f-playfair)", cormorant: "var(--er-f-cormorant)", marcellus: "var(--er-f-marcellus)", dmserif: "var(--er-f-dmserif)" } as const;
 const BODY = { inter: "var(--font-inter)", manrope: "var(--er-f-manrope)", jost: "var(--er-f-jost)" } as const;
 
-/** The Eliche Radice website frame: theme, glass header, footer with waves, WhatsApp. */
+/**
+ * The Eliche Radice website frame, cinematic direction (D-082): the shared shell of ../_xm (smooth scroll,
+ * cursor, loader, curtain between pages, header that hides going down) in the company's Design theme:
+ * navy ground, gold accent, its display face. The blocks of each page come from the page builder.
+ */
 export function ErChrome({ site, base, preview, children }: { site: SiteData; base: string; preview: boolean; children: React.ReactNode }) {
   const t = site.theme;
-  const nav = site.pages.filter((p) => p.inNav && p.published && p.slug !== "");
-  const link = (slug: string) => `${base}/${slug}`.replace(/\/$/, "") || "/";
+  const home = base || "/";
+  const nav = site.pages.filter((p) => p.inNav && p.published && p.slug !== "").map((p) => ({ href: `${base}/${p.slug}`, label: p.title }));
   const account = `${base}/account`;
   const book = `${base}/book`;
   const wa = whatsappLink(site.whatsapp, `Hello ${site.name}, `);
@@ -32,7 +38,16 @@ export function ErChrome({ site, base, preview, children }: { site: SiteData; ba
       ["LinkedIn", site.linkedin],
     ] as [string, string | null][]
   ).filter(([, url]) => url);
+  const hasContact = Boolean(site.address || site.phone || wa || site.email || site.openingHours.length);
+  const word = site.name.replace(/\s+lebanon$/i, "");
   const style = {
+    "--bg": t.navy,
+    "--bg-2": `color-mix(in srgb, ${t.navy} 92%, white)`,
+    "--accent": t.gold,
+    "--accent-2": `color-mix(in srgb, ${t.gold} 70%, ${t.navy})`,
+    "--paper": t.cream,
+    "--paper-ink": t.ink,
+    "--sans": BODY[t.bodyFont],
     "--er-navy": t.navy,
     "--er-gold": t.gold,
     "--er-cream": t.cream,
@@ -48,126 +63,234 @@ export function ErChrome({ site, base, preview, children }: { site: SiteData; ba
   } as React.CSSProperties;
 
   return (
-    <div className={`er-site ${FONT_VARS} flex min-h-screen flex-col bg-[var(--er-cream)] font-[family-name:var(--er-body)] text-[var(--er-ink)] antialiased`} data-motion={t.motion} data-buttons={t.buttons} style={style}>
-      {preview && (
-        <div className="fixed inset-x-0 bottom-0 z-[70] bg-amber-400 px-4 py-2 text-center text-sm font-medium text-amber-950">
-          Preview: visitors see “coming soon” until you publish it in Marketing → Website.
-        </div>
-      )}
+    <div className={`cx cx--er er-site ${FONT_VARS}`} data-motion={t.motion} data-buttons={t.buttons} style={style}>
+      {t.motion !== "off" && <script dangerouslySetInnerHTML={{ __html: BOOT }} />}
 
-      <ScrollHeader solid={t.header === "solid"}>
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-6 px-5 sm:px-8">
-          <Link href={base || "/"} className="flex shrink-0 items-center gap-3" aria-label={`${site.name}, home`}>
-            <span className="flex size-11 items-center justify-center rounded-full bg-white/95 p-1.5 shadow-lg shadow-black/20 ring-1 ring-[var(--er-gold)]/40 transition group-data-[scrolled]/header:size-10">
-              {/* eslint-disable-next-line @next/next/no-img-element -- the logo is served as-is */}
-              <img src={site.logo} alt="" className="max-h-full w-auto" />
-            </span>
-            <span className="hidden font-[family-name:var(--er-heading)] text-xl tracking-wide text-white sm:block">{site.name}</span>
-          </Link>
-          <nav aria-label="Website" className="hidden items-center gap-1 lg:flex">
-            {nav.map((p) => (
-              <Link key={p.slug} href={link(p.slug)} className="group relative px-3 py-2 text-sm font-medium text-white/80 transition hover:text-white">
-                {p.title}
-                <span className="absolute inset-x-3 -bottom-0.5 h-px origin-left scale-x-0 bg-white/60 transition-transform duration-300 group-hover:scale-x-100" aria-hidden />
-              </Link>
-            ))}
-          </nav>
-          <div className="flex items-center gap-2">
-            <Link href={account} className="hidden items-center gap-2 rounded-[var(--er-radius)] border border-white/25 px-4 py-2.5 text-sm font-medium text-white transition hover:border-[var(--er-gold)] hover:text-[var(--er-gold)] sm:flex">
-              <UserRound className="size-4" aria-hidden /> My account
-            </Link>
-            <Link href={book} className="hidden rounded-[var(--er-radius)] bg-[var(--er-gold)] px-5 py-2.5 text-sm font-semibold text-[var(--er-navy)] transition hover:brightness-95 sm:block">
-              Book
-            </Link>
-            <MobileMenu links={[{ href: base || "/", label: "Home" }, ...nav.map((p) => ({ href: link(p.slug), label: p.title }))]} account={account} book={book} />
+      <a className="cx-skip" href="#top">
+        Skip to content
+      </a>
+
+      <div className="cx-loader" aria-hidden="true">
+        <div className="cx-loader__panel" />
+        <div className="cx-loader__inner">
+          <div className="cx-loader__row">
+            <span>{site.tagline}</span>
+            <span>Lebanon</span>
+          </div>
+          <div>
+            <div className="cx-loader__name">
+              {Array.from(word).map((c, i) => (
+                <span key={i}>{c === " " ? " " : c}</span>
+              ))}
+            </div>
+            <div className="cx-loader__row" style={{ marginTop: 24 }}>
+              <span>Balancing the blades</span>
+              <span className="cx-loader__count">000</span>
+            </div>
           </div>
         </div>
-      </ScrollHeader>
+        <div className="cx-loader__bar" />
+      </div>
 
-      <main className="flex-1">{children}</main>
+      <div className="cx-curtain" aria-hidden="true">
+        <div className="cx-curtain__panel cx-curtain__panel--b" />
+        <div className="cx-curtain__panel" />
+        <div className="cx-curtain__logo">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={site.logo} alt="" />
+        </div>
+      </div>
 
-      <footer className="bg-[var(--er-navy)] text-white/65">
-        <div className="mx-auto grid max-w-6xl gap-12 px-5 pb-10 pt-16 sm:px-8 md:grid-cols-[1.5fr_1fr_1fr]">
-          <div>
-            <div className="flex items-center gap-3">
-              <span className="flex size-14 items-center justify-center rounded-full bg-white p-2 ring-1 ring-[var(--er-gold)]/40">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={site.logo} alt="" className="max-h-full w-auto" />
+      <div className="cx-scrollbar" aria-hidden="true" />
+
+      <header className="cx-header">
+        <div className="cx-wrap cx-header__bar">
+          <a className="cx-logo" href={home} aria-label={`${site.name}, home`}>
+            <span className="er-logo">
+              {/* eslint-disable-next-line @next/next/no-img-element -- the company's own logo file */}
+              <img src={site.logo} alt="" />
+            </span>
+            <span className="er-logo__name">{site.name}</span>
+          </a>
+          <nav className="cx-nav" aria-label="Main">
+            {nav.map((n) => (
+              <a key={n.href} className="cx-link" href={n.href}>
+                <span className="cx-roll">
+                  <span>{n.label}</span>
+                  <span aria-hidden="true">{n.label}</span>
+                </span>
+              </a>
+            ))}
+          </nav>
+          <div className="cx-header__actions">
+            <a className="cx-link" href={account}>
+              <span className="cx-roll">
+                <span>My account</span>
+                <span aria-hidden="true">My account</span>
               </span>
-              <span className="font-[family-name:var(--er-heading)] text-2xl text-white">{site.name}</span>
+            </a>
+            <CxButton href={book} variant="accent">
+              Book
+            </CxButton>
+            <button className="cx-burger" type="button" aria-expanded="false" aria-label="Open the menu" aria-controls="cx-menu">
+              <span />
+              <span />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div className="cx-menu" id="cx-menu">
+        <ul>
+          <li>
+            <a href={home}>Home</a>
+          </li>
+          {nav.map((n) => (
+            <li key={n.href}>
+              <a href={n.href}>{n.label}</a>
+            </li>
+          ))}
+          <li>
+            <a href={account}>My account</a>
+          </li>
+        </ul>
+        <div className="cx-menu__foot">
+          {site.phone && <a href={`tel:${site.phone.replace(/\s/g, "")}`}>{site.phone}</a>}
+          {site.email && <a href={`mailto:${site.email}`}>{site.email}</a>}
+          <CxButton href={book} variant="accent" magnetic={false}>
+            Book an appointment
+          </CxButton>
+        </div>
+      </div>
+
+      <main id="top" className="cx-main">
+        {children}
+      </main>
+
+      <footer className="cx-footer">
+        <div className="cx-wrap">
+          <div className="cx-footer__top">
+            <div>
+              <p className="cx-footer__lede">
+                Propellers, shafts and running gear, <em>measured and balanced.</em>
+              </p>
+              <CxButton href={book}>Book an appointment</CxButton>
             </div>
-            <p className="mt-5 max-w-sm leading-relaxed">{site.tagline}</p>
-            {social.length > 0 && (
-              <div className="mt-6 flex flex-wrap gap-2">
-                {social.map(([label, url]) => (
-                  <a key={label} href={url!} target="_blank" rel="noopener" className="rounded-full border border-white/15 px-4 py-1.5 text-sm transition hover:border-[var(--er-gold)] hover:text-[var(--er-gold)]">
-                    {label}
-                  </a>
+            <div>
+              <h3>Explore</h3>
+              <ul>
+                {nav.map((n) => (
+                  <li key={n.href}>
+                    <a className="cx-link" href={n.href}>
+                      {n.label}
+                    </a>
+                  </li>
                 ))}
+              </ul>
+            </div>
+            <div>
+              <h3>Customers</h3>
+              <ul>
+                <li>
+                  <a className="cx-link" href={account}>
+                    My account
+                  </a>
+                </li>
+                <li>
+                  <a className="cx-link" href={book}>
+                    Book an appointment
+                  </a>
+                </li>
+                {social.map(([label, url]) => (
+                  <li key={label}>
+                    <a className="cx-link" href={url!} target="_blank" rel="noopener">
+                      {label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            {hasContact && (
+              <div>
+                <h3>Contact</h3>
+                <ul>
+                  {site.address && <li className="cx-footer__muted">{site.address}</li>}
+                  {site.phone && (
+                    <li>
+                      <a className="cx-link" href={`tel:${site.phone.replace(/\s/g, "")}`}>
+                        {site.phone}
+                      </a>
+                    </li>
+                  )}
+                  {wa && (
+                    <li>
+                      <a className="cx-link" href={wa} target="_blank" rel="noopener">
+                        WhatsApp
+                      </a>
+                    </li>
+                  )}
+                  {site.email && (
+                    <li>
+                      <a className="cx-link" href={`mailto:${site.email}`}>
+                        {site.email}
+                      </a>
+                    </li>
+                  )}
+                  {site.openingHours.map((h) => (
+                    <li key={h} className="cx-footer__muted">
+                      {h}
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
           </div>
-          <div>
-            <p className="text-sm font-semibold text-white">Explore</p>
-            <ul className="mt-5 space-y-2.5">
-              {nav.map((p) => (
-                <li key={p.slug}>
-                  <Link href={link(p.slug)} className="transition hover:text-white">
-                    {p.title}
-                  </Link>
-                </li>
-              ))}
-              <li>
-                <Link href={account} className="transition hover:text-white">
-                  My account
-                </Link>
-              </li>
-            </ul>
+          <div className="cx-footer__word" aria-hidden="true">
+            {Array.from(word).map((c, i) => (
+              <span key={i}>{c === " " ? " " : c}</span>
+            ))}
           </div>
-          <div>
-            <p className="text-sm font-semibold text-white">Contact</p>
-            <ul className="mt-5 space-y-3 text-sm">
-              {site.phone && (
-                <li className="flex gap-2.5">
-                  <Phone className="mt-0.5 size-4 shrink-0 text-[var(--er-gold)]" aria-hidden />
-                  <a href={`tel:${site.phone}`} className="hover:text-white">
-                    {site.phone}
-                  </a>
-                </li>
-              )}
-              {site.email && (
-                <li className="flex gap-2.5">
-                  <Mail className="mt-0.5 size-4 shrink-0 text-[var(--er-gold)]" aria-hidden />
-                  <a href={`mailto:${site.email}`} className="break-all hover:text-white">
-                    {site.email}
-                  </a>
-                </li>
-              )}
-              {site.address && (
-                <li className="flex gap-2.5">
-                  <MapPin className="mt-0.5 size-4 shrink-0 text-[var(--er-gold)]" aria-hidden />
-                  <span className="whitespace-pre-line">{site.address}</span>
-                </li>
-              )}
-              {site.openingHours.length > 0 && (
-                <li className="flex gap-2.5">
-                  <Clock className="mt-0.5 size-4 shrink-0 text-[var(--er-gold)]" aria-hidden />
-                  <span>{site.openingHours.join(" · ")}</span>
-                </li>
-              )}
-            </ul>
+          <div className="cx-footer__legal">
+            <span>
+              &copy; <Year /> {site.name}
+            </span>
+            {erUsesStandIns(site) && (
+              <details>
+                <summary>Photographs via Wikimedia Commons</summary>
+                <p>
+                  {Object.values(ER_PHOTOS)
+                    .map((p) => `${p.alt} by ${p.by} (${p.licence})`)
+                    .join("; ")}
+                  .
+                </p>
+              </details>
+            )}
+            <button className="cx-top" type="button" aria-label="Back to the top">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
           </div>
         </div>
-        <p className="border-t border-white/10 px-5 py-6 text-center text-xs text-white/40">
-          © {new Date().getFullYear()} {site.name}
-        </p>
       </footer>
 
       {wa && (
-        <a href={wa} target="_blank" rel="noopener" aria-label="Chat on WhatsApp" className="fixed bottom-6 right-6 z-40 flex size-13 items-center justify-center rounded-full bg-[#25d366] text-white shadow-lg shadow-black/20 transition hover:brightness-95">
-          <MessageCircle className="size-6" aria-hidden />
+        <a className="cx-wa" href={wa} target="_blank" rel="noopener" aria-label="Chat on WhatsApp">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3a.5.5 0 0 0 0-.4l-.8-1.9c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.7-1.2 2.2 2.2 0 0 0 .2-1.2c-.1-.1-.3-.2-.5-.3Z" />
+          </svg>
         </a>
       )}
+
+      <div className="cx-cursor" aria-hidden="true">
+        <div className="cx-cursor__ring">
+          <span className="cx-cursor__label" />
+        </div>
+        <div className="cx-cursor__dot" />
+      </div>
+
+      {preview && <p className="cx-preview">Preview for staff: this website is not published yet. Visitors see &ldquo;coming soon&rdquo;.</p>}
+      <XmMotion />
     </div>
   );
 }

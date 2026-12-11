@@ -20,7 +20,7 @@ const EXPO = "expo.out";
 export function XmMotion() {
   useEffect(() => {
     const html = document.documentElement;
-    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches || !!$('[data-motion="off"]');
     const fine = matchMedia("(pointer: fine)").matches;
     const off: (() => void)[] = [];
     const on = <K extends keyof WindowEventMap>(t: Window | Document | Element, type: K | string, fn: EventListener, opts?: AddEventListenerOptions) => {

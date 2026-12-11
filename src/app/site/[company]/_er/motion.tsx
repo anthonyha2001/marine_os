@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { usePathname } from "next/navigation";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 
 /** A number that counts up when it scrolls into view. */
@@ -38,26 +37,6 @@ export function CountUp({ value, suffix = "" }: { value: number; suffix?: string
       {shown.toLocaleString("en-US")}
       {suffix}
     </span>
-  );
-}
-
-/** Header that turns into frosted glass once the page scrolls. */
-export function ScrollHeader({ children, solid }: { children: React.ReactNode; solid: boolean }) {
-  const [scrolled, setScrolled] = useState(false);
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-  const glass = scrolled || solid;
-  return (
-    <header
-      data-scrolled={glass ? "" : undefined}
-      className={`group/header fixed inset-x-0 top-0 z-50 transition-all duration-500 ${glass ? "border-b border-white/10 bg-[color-mix(in_srgb,var(--er-navy)_82%,transparent)] py-2 shadow-[0_10px_40px_-20px_rgb(0_0_0/0.6)] backdrop-blur-xl" : "py-4"}`}
-    >
-      {children}
-    </header>
   );
 }
 
@@ -117,46 +96,5 @@ export function Lightbox({ items }: { items: { src: string; title: string; capti
         </div>
       )}
     </>
-  );
-}
-
-/** Mobile menu: full-screen navy sheet. */
-export function MobileMenu({ links, account, book }: { links: { href: string; label: string }[]; account: string; book: string }) {
-  const [open, setOpen] = useState(false);
-  const pathname = usePathname();
-  const [at, setAt] = useState(pathname);
-  if (at !== pathname) {
-    setAt(pathname);
-    setOpen(false);
-  }
-  return (
-    <div className="lg:hidden">
-      <button type="button" onClick={() => setOpen(true)} aria-label="Open the menu" className="flex size-11 flex-col items-center justify-center gap-1.5 rounded-full border border-white/20 text-white">
-        <span className="h-0.5 w-5 bg-current" />
-        <span className="h-0.5 w-5 bg-current" />
-      </button>
-      {open && (
-        <div className="fixed inset-0 z-[60] flex flex-col bg-[var(--er-navy)] px-6 py-6 text-white" role="dialog" aria-label="Menu">
-          <button type="button" onClick={() => setOpen(false)} aria-label="Close the menu" className="ml-auto rounded-full border border-white/20 p-2.5">
-            <X className="size-5" />
-          </button>
-          <nav className="mt-8 flex flex-1 flex-col gap-2">
-            {links.map((l, i) => (
-              <a key={l.href} href={l.href} className="er-reveal font-[family-name:var(--er-heading)] text-4xl" data-shown="" style={{ "--er-delay": `${i * 60}ms` } as React.CSSProperties}>
-                {l.label}
-              </a>
-            ))}
-          </nav>
-          <div className="grid gap-3">
-            <a href={book} className="rounded-[var(--er-radius)] bg-[var(--er-gold)] px-6 py-4 text-center font-semibold text-[var(--er-navy)]">
-              Book an appointment
-            </a>
-            <a href={account} className="rounded-[var(--er-radius)] border border-white/25 px-6 py-4 text-center font-semibold">
-              My account
-            </a>
-          </div>
-        </div>
-      )}
-    </div>
   );
 }

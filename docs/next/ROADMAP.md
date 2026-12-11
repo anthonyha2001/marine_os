@@ -131,9 +131,11 @@ Keep working through internet and power cuts. Today the app is installable but s
 
 - GSAP scroll and text effects, page morph, reduced-motion fallbacks, motion lab.
 
-## Phase 15: Xpert Marine website rebuilt with the motion kit
+## Phase 15: Xpert Marine website rebuilt, cinematic direction (done 2026-12-11, D-081)
 
-## Phase 16: Eliche Radice website rebuilt with the motion kit
+- Scroll scenes, cursor, loader and page curtain; rules in docs/next/WEBSITE_GUIDELINES.md. The phase-14 motion lab was replaced.
+
+## Phase 16: Eliche Radice website rebuilt in the cinematic direction (done 2026-12-11, D-082)
 
 ## Phase 17: Boat rental in the app (needs the owner to approve 3 new tables and a "Boat rentals" tick on the website settings)
 
