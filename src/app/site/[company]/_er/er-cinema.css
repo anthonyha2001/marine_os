@@ -411,3 +411,19 @@ html:not(.cx-js) .cx--er .cx-final__media img, .cx--er[data-motion="calm"] .cx-f
 .er-show__pause svg { width: 16px; height: 16px; }
 .er-phone__glow { pointer-events: none; }
 .er-show__ctrl { position: relative; z-index: 1; }
+
+/* Shop search and filters (D-096) */
+.er-shopbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-bottom: 40px; }
+.er-shopbar__search { position: relative; flex: 1 1 280px; max-width: 420px; }
+.er-shopbar__search svg { position: absolute; left: 18px; top: 50%; width: 18px; height: 18px; margin-top: -9px; opacity: 0.5; pointer-events: none; }
+.er-shopbar__search input { width: 100%; min-height: 48px; padding: 0 18px 0 48px; border-radius: 999px; border: 1px solid color-mix(in srgb, currentColor 18%, transparent); background: #fff; color: var(--er-ink); font-size: 15px; outline: none; transition: border-color 0.3s var(--ease), box-shadow 0.3s var(--ease); }
+.er-shopbar__search input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 20%, transparent); }
+.er-shopbar__cats { display: flex; flex-wrap: wrap; gap: 8px; }
+.er-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid color-mix(in srgb, currentColor 18%, transparent); background: transparent; color: inherit; font-size: 14px; cursor: pointer; transition: background 0.3s var(--ease), color 0.3s var(--ease), transform 0.2s var(--ease); }
+.er-chip:hover { background: color-mix(in srgb, currentColor 6%, transparent); }
+.er-chip:active { transform: scale(0.97); }
+.er-chip[aria-pressed="true"] { background: var(--er-navy); border-color: var(--er-navy); color: #fff; }
+.er-chip svg { width: 14px; height: 14px; }
+.er-shopbar__order select { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid color-mix(in srgb, currentColor 18%, transparent); background: #fff; color: var(--er-ink); font-size: 14px; }
+.er-shopbar__count { margin: 0 0 0 auto; font-size: 13px; opacity: 0.6; }
+.er-shopbar__none { display: grid; justify-items: start; gap: 16px; padding: 48px 0; font-size: 17px; }

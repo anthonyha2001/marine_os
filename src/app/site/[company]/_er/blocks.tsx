@@ -14,6 +14,7 @@ import { StandIn } from "../_xm/stand-in";
 import { CountUp } from "./motion";
 import { BeforeAfter, SnapGallery } from "./gallery";
 import { PhoneShowcase } from "./phone";
+import { ShopGrid } from "./shop";
 import { Button, Heading, Section, TitleLines, img, list, resolveLink, toneOf, videoSource } from "./parts";
 import { ER_PHOTOS, ER_SERVICE_PHOTOS, bannerPhoto } from "./photos";
 
@@ -270,35 +271,11 @@ function Products({ d, ctx }: { d: Row; ctx: Ctx }) {
           ) : null}
         </div>
       )}
-      <div className="er-products" data-stagger="">
-        {products.map((p) => {
-          const photo = img(p.imageId) ?? p.imageUrl;
-          return (
-            <Link key={p.productId} href={`${ctx.base}/catalogue/${p.code}`} className="er-product" data-cursor="Quote">
-              <div className="er-product__media">
-                {photo ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={photo} alt={p.name} loading="lazy" />
-                ) : (
-                  <span className="er-product__ref" aria-hidden="true">
-                    {p.code}
-                  </span>
-                )}
-                {p.featured && <span className="er-product__tag">Featured</span>}
-              </div>
-              <div className="er-product__foot">
-                <span className="min-w-0">
-                  <span className="er-product__name block truncate">{p.name}</span>
-                  <span className="er-product__code">Ref. {p.code} · Price on request</span>
-                </span>
-                <span className="er-product__go" aria-hidden="true">
-                  <Arrow />
-                </span>
-              </div>
-            </Link>
-          );
-        })}
-      </div>
+      <ShopGrid
+        base={ctx.base}
+        filters={count === 0 && products.length >= 6}
+        items={products.map((p) => ({ productId: p.productId, code: p.code, name: p.name, description: p.description, category: p.category, featured: p.featured, photo: img(p.imageId) ?? p.imageUrl }))}
+      />
     </Section>
   );
 }

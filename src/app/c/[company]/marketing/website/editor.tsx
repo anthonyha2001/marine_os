@@ -406,7 +406,7 @@ function ProductRow({ companySlug, p }: { companySlug: string; p: SiteData["cata
         <div className="min-w-0 flex-1">
           <p className="font-medium text-navy">{p.name}</p>
           <p className="text-xs text-muted">
-            #{p.code} {p.hidden ? "· hidden from the website" : p.featured ? "· featured" : ""}
+            #{p.code} {p.category ? `· ${p.category} ` : ""}{p.hidden ? "· hidden from the website" : p.featured ? "· featured" : ""}
           </p>
         </div>
         <button type="button" disabled={pending} onClick={() => flag("featured", !p.featured)} title={p.featured ? "Remove from featured" : "Feature on the home page"} className={`rounded-md p-2 ${p.featured ? "text-amber-500" : "text-slate-300 hover:text-amber-500"}`} aria-pressed={p.featured} aria-label={`Feature ${p.name}`}>
@@ -434,6 +434,10 @@ function ProductRow({ companySlug, p }: { companySlug: string; p: SiteData["cata
               Website description
               <textarea name="description" rows={4} maxLength={2000} defaultValue={p.ownDescription ?? ""} placeholder={p.description ?? "What it is, what it fits, why choose it…"} className={inputClass} />
             </label>
+            <label className={labelClass}>
+              Shop category (optional)
+              <input name="category" maxLength={40} defaultValue={p.category ?? ""} list={`shop-categories-${companySlug}`} placeholder="e.g. Propellers, Shafts, Anodes" className={inputClass} />
+            </label>
             <FormMessage error={state.error} />
             <button type="submit" disabled={saving} className={primaryButton}>
               {saving ? "Saving…" : "Save"}
@@ -457,6 +461,11 @@ export function ProductsEditor({ companySlug, products }: { companySlug: string;
         on the home page, or hide what you don&apos;t want online. No prices are shown.
       </p>
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search products" aria-label="Search products" className={`${inputClass} max-w-sm`} />
+      <datalist id={`shop-categories-${companySlug}`}>
+        {[...new Set(products.map((p) => p.category).filter((c): c is string => !!c))].sort().map((c) => (
+          <option key={c} value={c} />
+        ))}
+      </datalist>
       {shown.length === 0 ? (
         <p className={`${cardClass} p-8 text-center text-sm text-muted`}>{products.length ? "No product matches." : "No products yet. Products appear here once this company buys them or has them in stock."}</p>
       ) : (

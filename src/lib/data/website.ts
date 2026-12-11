@@ -103,6 +103,7 @@ async function loadSite(slug: CompanySlug, companyId: string) {
       ownDescription: o?.description ?? null,
       imageId: o?.imageId ?? null,
       imageUrl: p.imageUrl,
+      category: o?.category ?? null,
       featured: o?.featured ?? false,
       hidden: o?.hidden ?? false,
     };

@@ -221,7 +221,7 @@ export async function setListingFlag(companySlug: string, productId: string, fla
   return {};
 }
 
-const listingSchema = z.object({ description: opt(2000), imageId: opt(40) });
+const listingSchema = z.object({ description: opt(2000), imageId: opt(40), category: z.string().trim().max(40).optional().transform((v) => (v ? v.replace(/\s+/g, " ") : null)) });
 
 export async function saveListing(companySlug: string, productId: string, _prev: WebsiteFormState, formData: FormData): Promise<WebsiteFormState> {
   const { companyId } = await ctx(companySlug);
