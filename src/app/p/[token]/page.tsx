@@ -54,10 +54,10 @@ async function Home({ params, searchParams }: { params: Promise<{ token: string 
           <Link href={`${base}/appointments#book`} className={`${primaryButton} bg-white! text-navy! hover:bg-white/90!`}>
             <CalendarDays className="size-4" aria-hidden /> Book a service
           </Link>
-          <Link href={`${base}/messages/new?topic=QUOTE`} className={`${secondaryButton} border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white`}>
+          <Link href={`${base}/messages/new?topic=QUOTE`} className={`${secondaryButton} border-white/25! bg-white/10! text-white! hover:border-white/50! hover:bg-white/20! hover:text-white!`}>
             <FileText className="size-4" aria-hidden /> Ask for a quote
           </Link>
-          <Link href={`${base}/messages/new`} className={`${secondaryButton} border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white`}>
+          <Link href={`${base}/messages/new`} className={`${secondaryButton} border-white/25! bg-white/10! text-white! hover:border-white/50! hover:bg-white/20! hover:text-white!`}>
             <MessageCircle className="size-4" aria-hidden /> Ask a question
           </Link>
         </div>
