@@ -3,6 +3,7 @@
 import { Minus, Plus, RotateCcw, UserRound } from "lucide-react";
 import { hourSteps, type BoatSearch, type SearchBoat } from "@/lib/rental-search";
 import { rentalUsd } from "@/lib/rentals";
+import { DatePick } from "./date-pick";
 
 // The search bar above the boats (D-101): a day, guests, the price per hour, the kind of boat and an order, like the
 // boat-rental apps (Samboat, Click&Boat, Docklyne). Its small motions come from the sea: a sonar ping on the count
@@ -11,9 +12,9 @@ import { rentalUsd } from "@/lib/rentals";
 const MAX_GUESTS = 30;
 export const emptySearch: BoatSearch = { day: "", guests: 0, maxHour: null, kind: null, order: "suggested" };
 
-type Props = { boats: SearchBoat[]; search: BoatSearch; setSearch: (s: BoatSearch) => void; shown: number; tomorrow: string };
+type Props = { boats: SearchBoat[]; search: BoatSearch; setSearch: (s: BoatSearch) => void; shown: number; tomorrow: string; isOpen: (day: string) => boolean };
 
-export function BoatSearchBar({ boats, search, setSearch, shown, tomorrow }: Props) {
+export function BoatSearchBar({ boats, search, setSearch, shown, tomorrow, isOpen }: Props) {
   const set = (p: Partial<BoatSearch>) => setSearch({ ...search, ...p });
   const steps = hourSteps(boats);
   const kinds = [...new Set(boats.map((b) => b.kind).filter((k): k is string => !!k))];
@@ -25,10 +26,9 @@ export function BoatSearchBar({ boats, search, setSearch, shown, tomorrow }: Pro
   return (
     <div className="rn-search" role="search" aria-label="Find a boat">
       <div className="rn-search__row">
-        <label className="rn-search__f">
-          <span>Day</span>
-          <input type="date" min={tomorrow} value={search.day ?? ""} onChange={(e) => set({ day: e.target.value })} />
-        </label>
+        <div className="rn-search__f">
+          <DatePick label="Day" value={search.day ?? ""} onChange={(day) => set({ day })} min={tomorrow} placeholder="Any day" clearable dayState={(d) => (isOpen(d) ? undefined : "closed")} />
+        </div>
 
         <div className="rn-search__f">
           <span id="rn-guests">Guests</span>

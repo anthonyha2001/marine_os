@@ -128,3 +128,51 @@
   .rn-people svg, .rn-sonar::before, .rn-sonar::after, .rn-boat--in, .rn-free--all-day::after, .rn-buoy:active::-webkit-slider-thumb { animation: none !important; }
   .rn-reset:hover svg { transform: none; }
 }
+
+/* ---------- Day picker (D-102) ---------- */
+.rn-date { position: relative; display: grid; gap: 6px; }
+.rn-date__label { font-size: 13px; font-weight: 500; color: rgb(15 23 42 / 0.7); }
+.rn-request .rn-date__label { font-size: 14px; color: #334155; }
+.rn-date__field { position: relative; }
+.rn-date__btn { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 0 40px 0 12px; border: 1px solid rgb(15 23 42 / 0.18); border-radius: 12px; background: #fff; font: inherit; font-size: 15px; color: rgb(15 23 42 / 0.55); text-align: left; cursor: pointer; transition: border-color 0.2s, box-shadow 0.2s; }
+.rn-date__btn.has-value { color: var(--er-ink, #0f172a); font-weight: 600; }
+.rn-date__btn svg { width: 18px; height: 18px; flex: none; color: var(--site-accent); }
+.rn-date__btn:hover, .rn-date__btn[aria-expanded="true"] { border-color: var(--site-accent); }
+.rn-date__btn:focus-visible, .rn-date__btn[aria-expanded="true"] { outline: none; box-shadow: 0 0 0 4px var(--site-accent-soft); }
+.rn-date__clear { position: absolute; right: 2px; top: 50%; translate: 0 -50%; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 10px; background: transparent; color: rgb(15 23 42 / 0.55); cursor: pointer; }
+.rn-date__clear:hover { color: var(--er-ink, #0f172a); }
+.rn-date__clear svg { width: 16px; height: 16px; }
+
+/* The month drops open like a chart unrolled on the table */
+.rn-cal { position: absolute; z-index: 40; top: calc(100% + 8px); left: 0; width: 320px; padding: 14px; border-radius: 20px; background: #fff; color: var(--er-ink, #0f172a); box-shadow: 0 2px 0 rgb(10 25 41 / 0.04), 0 30px 60px -20px rgb(10 25 41 / 0.45); transform-origin: 24px 0; animation: rn-unroll 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes rn-unroll { from { opacity: 0; transform: translateY(-6px) scaleY(0.9); } to { opacity: 1; transform: none; } }
+.rn-cal__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.rn-cal__head strong { font-size: 15px; }
+.rn-cal__head button { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 10px; background: transparent; color: inherit; cursor: pointer; }
+.rn-cal__head button:hover:not(:disabled) { background: var(--site-accent-soft); }
+.rn-cal__head button:disabled { opacity: 0.25; cursor: default; }
+.rn-cal__head svg { width: 18px; height: 18px; }
+.rn-cal__grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.rn-cal__wk { display: grid; place-items: center; height: 28px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; color: rgb(15 23 42 / 0.45); }
+.rn-cal__day { position: relative; display: grid; place-items: center; height: 40px; border: 0; border-radius: 12px; background: transparent; font: inherit; font-size: 14px; font-weight: 500; color: inherit; cursor: pointer; transition: background 0.15s, transform 0.12s ease-out; }
+.rn-cal__day:hover:not(:disabled) { background: var(--site-accent-soft); }
+.rn-cal__day:active:not(:disabled) { transform: scale(0.9); }
+.rn-cal__day:disabled { cursor: default; color: rgb(15 23 42 / 0.25); }
+.rn-cal__day.is-taken { text-decoration: line-through; color: rgb(180 35 24 / 0.55); }
+.rn-cal__day[aria-pressed="true"] { background: var(--site-accent); color: #fff; font-weight: 700; }
+/* the chosen day: a drop falls in and a ring spreads on the water */
+.rn-cal__day[aria-pressed="true"]::after { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 2px solid var(--site-accent); animation: rn-ping 0.7s ease-out both; pointer-events: none; }
+.rn-cal__key { display: flex; gap: 14px; margin: 10px 0 0; font-size: 12px; color: rgb(15 23 42 / 0.6); }
+.rn-cal__key span { display: inline-flex; align-items: center; gap: 6px; }
+.rn-cal__key i { width: 14px; height: 2px; background: rgb(15 23 42 / 0.25); }
+.rn-cal__key i.is-taken { background: rgb(180 35 24 / 0.55); }
+
+@media (max-width: 600px) {
+  /* a sheet from the bottom of the screen: never cut off at the edge */
+  .rn-cal { position: fixed; top: auto; left: 0; right: 0; bottom: 0; width: auto; border-radius: 22px 22px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); box-shadow: 0 -20px 60px -10px rgb(10 25 41 / 0.45); transform-origin: 50% 100%; animation-name: rn-sheet; }
+  .rn-cal__day { height: 44px; }
+}
+@keyframes rn-sheet { from { transform: translateY(100%); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .rn-cal, .rn-cal__day[aria-pressed="true"]::after { animation: none !important; }
+}

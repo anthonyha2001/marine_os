@@ -4,6 +4,7 @@ import { useActionState, useRef, useState } from "react";
 import { Sailboat } from "lucide-react";
 import { freeOn, searchBoats, type BoatSearch } from "@/lib/rental-search";
 import { BoatSearchBar, emptySearch } from "./search";
+import { DatePick, type DayState } from "./date-pick";
 import { requestRental, type RentalRequestState } from "@/lib/actions/rentals";
 import type { PublicRentals } from "@/lib/data/rentals";
 import { MAX_RENTAL_DAYS, byTheHour, clash, closedDayProblem, hoursOn, freeStarts, hm, hourChoices, hoursPrice, minutesOf, quote, rentalDays, rentalUsd, timeOf } from "@/lib/rentals";
@@ -42,6 +43,12 @@ export function RentalBoard({ slug, data, tomorrow, boat: firstBoat, me }: { slu
   const [search, setSearch] = useState<BoatSearch>(emptySearch);
   const searchRules = { openFrom: rules.openFrom, openTo: rules.openTo, week: rules.week, dates: rules.dates };
   const shown = searchBoats(boats, search, searchRules);
+  // In the booking calendar: closed days, and days this boat cannot be had (by the hour, a day with free hours is fine)
+  const boatDay = (d: string): DayState => {
+    if (!boat) return undefined;
+    const f = freeOn(boat, d, searchRules);
+    return f === "closed" ? "closed" : f === "taken" || (f === "some-hours" && mode !== "HOURS") ? "taken" : undefined;
+  };
   const boat = boats.find((b) => b.id === boatId);
   const usual = { from: rules.openFrom, to: rules.openTo };
   const open = (start && hoursOn(start, rules)) || { from: 0, to: 0 };
@@ -77,7 +84,7 @@ export function RentalBoard({ slug, data, tomorrow, boat: firstBoat, me }: { slu
 
   return (
     <>
-      {boats.length > 0 && <BoatSearchBar boats={boats} search={search} setSearch={setSearch} shown={shown.length} tomorrow={tomorrow} />}
+      {boats.length > 0 && <BoatSearchBar boats={boats} search={search} setSearch={setSearch} shown={shown.length} tomorrow={tomorrow} isOpen={(d) => !!hoursOn(d, rules)} />}
       {shown.length === 0 && (
         <div className="rn-none">
           <SailIn />
@@ -224,28 +231,21 @@ export function RentalBoard({ slug, data, tomorrow, boat: firstBoat, me }: { slu
               </fieldset>
             )}
             <div className="grid gap-4 sm:grid-cols-2">
-              <label className={label}>
-                {hourly ? "Day *" : "First day *"}
-                <input
-                  name="start"
-                  type="date"
-                  required
-                  min={tomorrow}
-                  value={start}
-                  onChange={(e) => {
-                    setStart(e.target.value);
-                    if (!end || e.target.value > end) setEnd(e.target.value);
-                  }}
-                  className={field}
-                />
-              </label>
+              <DatePick
+                label={hourly ? "Day *" : "First day *"}
+                name="start"
+                min={tomorrow}
+                value={start}
+                dayState={boatDay}
+                onChange={(d) => {
+                  setStart(d);
+                  if (!end || d > end) setEnd(d);
+                }}
+              />
               {hourly ? (
                 <input type="hidden" name="end" value={start} />
               ) : (
-                <label className={label}>
-                  Last day *
-                  <input name="end" type="date" required min={start || tomorrow} value={end} onChange={(e) => setEnd(e.target.value)} className={field} />
-                </label>
+                <DatePick label="Last day *" name="end" min={start || tomorrow} value={end} onChange={setEnd} dayState={boatDay} />
               )}
             </div>
             {hourly && (
