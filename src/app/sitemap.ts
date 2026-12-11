@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { connection } from "next/server";
 import { getSite } from "@/lib/data/website";
+import { publicBoats } from "@/lib/data/rentals";
 import { COMPANIES, isCompanySlug } from "@/lib/permissions";
 import { emptyCollection } from "./site/[company]/_er/empty";
 import { siteUrl } from "./site/[company]/seo";
@@ -28,6 +29,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     if (site.slug === "eliche-radice") paths.add("propeller-guide");
     for (const path of paths) out.push({ url: siteUrl(company, path), changeFrequency: "weekly", priority: path === "" ? 1 : 0.7 });
     if (site.slug === "eliche-radice") for (const sv of site.services) if (sv.published) out.push({ url: siteUrl(company, `services/${sv.slug}`), changeFrequency: "monthly", priority: 0.6 });
+    // D-103: each boat's own page
+    if (site.showRentals) for (const b of await publicBoats(company)) out.push({ url: siteUrl(company, `rentals/${b.id}`), changeFrequency: "weekly", priority: 0.6 });
     if (site.showCatalogue) for (const l of site.listings) out.push({ url: siteUrl(company, `catalogue/${encodeURIComponent(l.code)}`), changeFrequency: "monthly", priority: 0.4 });
   }
   return out;

@@ -29,7 +29,7 @@ type Props = { params: Promise<{ company: string }>; searchParams: Promise<{ boa
 
 async function Rentals({ params, searchParams }: Props) {
   await connection(); // "taken" and "tomorrow" depend on today, read per request (before the session check too)
-  const { site, visible } = await siteContext(params);
+  const { site, base, visible } = await siteContext(params);
   if (!visible) return null;
   if (!site.showRentals) notFound();
   const today = businessToday();
@@ -59,7 +59,7 @@ async function Rentals({ params, searchParams }: Props) {
       <section className="er-sec er-sec--light">
         <div className="cx-wrap">
           {data.fleet.length ? (
-            <RentalBoard slug={site.slug} data={data} tomorrow={tomorrow} boat={boat} />
+            <RentalBoard slug={site.slug} data={data} tomorrow={tomorrow} boat={boat} boatBase={`${base}/rentals`} />
           ) : (
             <div className="er-head">
               <h2 className="er-h2">The fleet is on its way</h2>

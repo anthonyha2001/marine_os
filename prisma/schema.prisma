@@ -66,6 +66,7 @@ model Company {
   rentalBlocks     RentalBlock[]
   rentalPayments   RentalPayment[]
   rentalSettings   RentalSettings?
+  rentalReviews    RentalReview[]
   payrollSettings  PayrollSettings?
   offerClauses     OfferClause[]
   posSettings      PosSettings?
@@ -126,38 +127,38 @@ model User {
 // Customers are shared by both companies; offers belong to one company.
 
 model Customer {
-  id          String   @id @default(cuid())
-  name        String   @unique
-  contactName String?
-  email       String?
-  phone       String?
-  address     String?
-  taxNumber   String?
-  notes       String?
-  pdfLanguage String   @default("EN") // EN | EN_AR (bilingual documents)
-  portalToken String?  @unique // private link to the customer portal
+  id                String    @id @default(cuid())
+  name              String    @unique
+  contactName       String?
+  email             String?
+  phone             String?
+  address           String?
+  taxNumber         String?
+  notes             String?
+  pdfLanguage       String    @default("EN") // EN | EN_AR (bilingual documents)
+  portalToken       String?   @unique // private link to the customer portal
   passwordHash      String? // customer app sign-in (optional; the private link still works)
   passwordSetAt     DateTime?
   signInFails       Int       @default(0)
   signInLockedUntil DateTime?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
-  serials        ProductSerial[]
-  cheques        Cheque[]
-  offers         Offer[]
-  letters        Letter[]
-  invoices       Invoice[]
-  receipts       CustomerReceipt[]
-  creditNotes    CreditNote[]
-  journalLines   JournalLine[]
-  posSales       PosSale[]
-  vessels        Vessel[]
-  jobCards       JobCard[]
-  warranties     Warranty[]
-  appointments   Appointment[]
-  rentalBookings RentalBooking[]
-  portalThreads  PortalThread[]
+  serials           ProductSerial[]
+  cheques           Cheque[]
+  offers            Offer[]
+  letters           Letter[]
+  invoices          Invoice[]
+  receipts          CustomerReceipt[]
+  creditNotes       CreditNote[]
+  journalLines      JournalLine[]
+  posSales          PosSale[]
+  vessels           Vessel[]
+  jobCards          JobCard[]
+  warranties        Warranty[]
+  appointments      Appointment[]
+  rentalBookings    RentalBooking[]
+  portalThreads     PortalThread[]
   pushSubscriptions PushSubscription[]
 }
 
@@ -1732,11 +1733,13 @@ model RentalBoat {
   deposit      Decimal         @default(0) @db.Decimal(12, 2)
   description  String?
   imageId      String? // a website picture (WebsiteImage id)
+  photoIds     String[]        @default([]) // D-103: more pictures for the boat's page, in order (WebsiteImage ids)
   published    Boolean         @default(true) // shown on the website
   active       Boolean         @default(true) // off: kept for history, not bookable
   position     Int             @default(0)
   bookings     RentalBooking[]
   blocks       RentalBlock[]
+  reviews      RentalReview[]
   createdAt    DateTime        @default(now())
   updatedAt    DateTime        @updatedAt
 
@@ -1797,6 +1800,7 @@ model RentalBooking {
   preSignedAt     DateTime?
   reminderSentAt  DateTime?
   idPhotos        RentalIdPhoto[]
+  review          RentalReview?
   extras          RentalBookingExtra[]
   charges         RentalCharge[]
   payments        RentalPayment[]
@@ -1951,4 +1955,33 @@ model PushSubscription {
   createdAt  DateTime @default(now())
 
   @@index([customerId])
+}
+
+/// D-103: a customer's review of a finished rental (status RETURNED), written in the customer app, one per booking,
+/// shown on the boat's page. The company can answer it publicly, or hide it (abuse, personal data) with a reason.
+model RentalReview {
+  id           String        @id @default(cuid())
+  companyId    String
+  company      Company       @relation(fields: [companyId], references: [id])
+  boatId       String
+  boat         RentalBoat    @relation(fields: [boatId], references: [id], onDelete: Cascade)
+  bookingId    String        @unique
+  booking      RentalBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  customerId   String?
+  name         String // as shown: first name and the initial of the last
+  rating       Int // 1 to 5
+  accuracy     Int? // the boat was as on its page, 1 to 5
+  condition    Int? // clean and in good order, 1 to 5
+  team         Int? // the welcome and the help, 1 to 5
+  text         String?
+  tripDate     DateTime      @db.Date
+  hidden       Boolean       @default(false)
+  hiddenReason String?
+  reply        String?
+  repliedAt    DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@index([boatId, hidden])
+  @@index([companyId, createdAt])
 }

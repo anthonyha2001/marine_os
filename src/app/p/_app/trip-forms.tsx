@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
-import { askTripChange, checkInTrip, removePushSubscription, savePushSubscription, type TripState } from "@/lib/actions/customer-trips";
+import { askTripChange, checkInTrip, removePushSubscription, reviewTrip, savePushSubscription, type TripState } from "@/lib/actions/customer-trips";
+import { REVIEW_PARTS } from "@/lib/rental-reviews";
 import { SignaturePad } from "../../c/[company]/rentals/rental-forms";
 import type { AppInterface } from "@/lib/app-interface";
 import { FormMessage, inputClass, labelClass, primaryButton, secondaryButton } from "@/components/ui";
@@ -214,5 +215,67 @@ export function NotificationsCard({ token, publicKey, which }: { token: string; 
         </button>
       )}
     </div>
+  );
+}
+
+const SAY = ["", "Poor", "Not great", "Fine", "Good", "Excellent"];
+
+/** D-103: stars to tap (a radio group underneath, so a keyboard and a screen reader work too). The picked star bobs like a buoy and rings the water. */
+function StarPick({ name, label, big, required }: { name: string; label: string; big?: boolean; required?: boolean }) {
+  const [value, setValue] = useState(0);
+  const [hover, setHover] = useState(0);
+  const lit = hover || value;
+  return (
+    <fieldset className="rv-pick">
+      <legend className={big ? "text-sm font-medium text-navy" : "text-sm text-navy"}>
+        {label}
+        {required ? " *" : ""}
+      </legend>
+      <div className="mt-1 flex items-center gap-1" onMouseLeave={() => setHover(0)}>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <label key={n} className={`rv-star ${n <= lit ? "is-lit" : ""} ${n === value ? "is-picked" : ""} ${big ? "rv-star--big" : ""}`} onMouseEnter={() => setHover(n)}>
+            <input type="radio" name={name} value={n} checked={value === n} onChange={() => setValue(n)} required={required && n === 1} className="sr-only" />
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3-4.6-4.4 6.3-.9z" />
+            </svg>
+            <span className="sr-only">
+              {n} star{n === 1 ? "" : "s"}, {SAY[n]}
+            </span>
+          </label>
+        ))}
+        <span className="ml-2 min-w-20 text-sm text-muted" aria-hidden="true">
+          {SAY[lit]}
+        </span>
+      </div>
+    </fieldset>
+  );
+}
+
+export function ReviewForm({ token, bookingId }: { token: string; bookingId: string }) {
+  const [state, action, pending] = useActionState<TripState, FormData>(reviewTrip.bind(null, token, bookingId), {});
+  if (state.done)
+    return (
+      <p role="status" className="rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-900">
+        Thank you. Your review is on the boat&apos;s page.
+      </p>
+    );
+  return (
+    <form action={action} className="space-y-4">
+      <StarPick name="rating" label="Your trip overall" big required />
+      <div className="grid gap-3 rounded-xl bg-surface-2 p-3 sm:grid-cols-3">
+        {REVIEW_PARTS.map((p) => (
+          <StarPick key={p.key} name={p.key} label={p.ask} />
+        ))}
+      </div>
+      <label className={labelClass}>
+        A few words <span className="font-normal text-muted">(if you like)</span>
+        <textarea name="text" rows={4} maxLength={1500} placeholder="What did you enjoy? Anything the next renters should know?" className={`${inputClass} mt-1.5`} />
+      </label>
+      <p className="text-xs text-muted">Shown under your first name and initial. Please leave out phone numbers and other people&apos;s names. Once sent, it can&apos;t be changed.</p>
+      <FormMessage error={state.error} />
+      <button type="submit" disabled={pending} className={`${primaryButton} mo-press`}>
+        {pending ? "Sending…" : "Send my review"}
+      </button>
+    </form>
   );
 }

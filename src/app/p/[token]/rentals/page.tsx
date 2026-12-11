@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { Anchor, ChevronRight } from "lucide-react";
+import { Anchor, ChevronRight, Star } from "lucide-react";
+import { reviewOpen } from "@/lib/rental-reviews";
 import { businessToday } from "@/lib/dates";
 import { portalCustomer } from "@/lib/data/portal";
 import { customerRentals } from "@/lib/data/rentals";
@@ -51,7 +52,7 @@ function NextTrip({ r, token, today }: { r: TripRow; token: string; today: strin
   );
 }
 
-function TripCard({ r, token }: { r: TripRow; token: string }) {
+function TripCard({ r, token, today }: { r: TripRow; token: string; today: string }) {
   const bal = balance({ total: r.total, extrasTotal: r.extrasTotal, charges: r.charges, payments: r.payments });
   const live = ["CONFIRMED", "OUT", "RETURNED"].includes(r.status);
   return (
@@ -90,6 +91,11 @@ function TripCard({ r, token }: { r: TripRow; token: string }) {
         </div>
       </dl>
       {r.charges.length > 0 && <p className="mt-3 rounded-lg bg-surface-2 p-3 text-xs text-slate-700">Charges after the return: {r.charges.map((c) => `${c.label} ${usd(c.amount)}`).join(", ")}</p>}
+      {!r.reviewed && reviewOpen(r, today) && (
+        <p className="mt-3 flex items-center gap-2 border-t border-border pt-3 text-sm font-medium text-brand">
+          <Star className="size-4 fill-amber-400 text-amber-400" aria-hidden /> How was it? Rate your trip
+        </p>
+      )}
     </Link>
   );
 }
@@ -138,7 +144,7 @@ async function Rentals({ params }: { params: Promise<{ token: string }> }) {
               <h2 className="mb-3 text-base font-semibold text-navy">{g.title}</h2>
               <div className="grid gap-4 md:grid-cols-2">
                 {g.list.map((r) => (
-                  <TripCard key={r.id} r={r} token={token} />
+                  <TripCard key={r.id} r={r} token={token} today={today} />
                 ))}
               </div>
             </section>

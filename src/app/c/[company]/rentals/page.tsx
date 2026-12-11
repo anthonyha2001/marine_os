@@ -16,6 +16,7 @@ import { BlockForm, ExtraForm, SettingsForm } from "./rental-setup";
 import { DayCell, RentalCalendar } from "./calendar";
 import { DateHoursForm } from "./day-lock";
 import { DockToday } from "./dock";
+import { RentalReviews } from "./reviews";
 
 // Boat rental (D-083, D-085, D-086): requests, an availability board with hours and closed days, a month calendar
 // to close and open days, the fleet, extras and price rules, and a report of use and revenue per boat.
@@ -36,6 +37,7 @@ const TABS = [
   ["fleet", "Fleet"],
   ["setup", "Extras and prices"],
   ["reports", "Reports"],
+  ["reviews", "Reviews"],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 
@@ -80,7 +82,7 @@ async function RentalsContent({ params, searchParams }: { params: Promise<{ comp
   const { slug } = await requireModule(company, "workshop");
   const base = `/c/${slug}/rentals`;
   const today = businessToday();
-  const [enabled, { boats, bookings, extras, blocks, settings }] = await Promise.all([rentalsEnabled(slug), listRentals(slug)]);
+  const [enabled, { boats, bookings, extras, blocks, settings, reviews }] = await Promise.all([rentalsEnabled(slug), listRentals(slug)]);
   const tab: Tab = TABS.some(([k]) => k === search.tab) ? (search.tab as Tab) : "bookings";
   const from = search.from && /^\d{4}-\d{2}-\d{2}$/.test(search.from) ? search.from : today;
   const days = Array.from({ length: BOARD_DAYS }, (_, i) => addDays(from, i));
@@ -179,6 +181,7 @@ async function RentalsContent({ params, searchParams }: { params: Promise<{ comp
           >
             {label}
             {key === "fleet" && ` (${boats.length})`}
+            {key === "reviews" && reviews.length > 0 && ` (${reviews.length})`}
           </Link>
         ))}
       </nav>
@@ -348,6 +351,14 @@ async function RentalsContent({ params, searchParams }: { params: Promise<{ comp
                         {b.packages.length > 0 && <span className="text-muted"> · {b.packages.map((p) => `${p.hours} h ${usd(p.price)}`).join(", ")}</span>}
                         {b.deposit > 0 && <span className="text-muted"> · deposit {usd(b.deposit)}</span>}
                       </p>
+                      <p className="mt-1 text-xs text-muted">
+                        {(() => {
+                          const photos = (b.imageId ? 1 : 0) + b.photoIds.length;
+                          const mine = reviews.filter((v) => v.boatId === b.id && !v.hidden);
+                          const stars = mine.length ? `${(mine.reduce((s, v) => s + v.rating, 0) / mine.length).toFixed(1)} stars from ${mine.length} review${mine.length === 1 ? "" : "s"}` : "No reviews yet";
+                          return `${photos ? `${photos} photo${photos === 1 ? "" : "s"}` : "No photo yet"} · ${stars}`;
+                        })()}
+                      </p>
                       <Link href={`${base}?tab=fleet&boat=${b.id}`} scroll={false} className={`${secondaryButtonSm} mt-3`}>
                         Edit
                       </Link>
@@ -400,6 +411,8 @@ async function RentalsContent({ params, searchParams }: { params: Promise<{ comp
       {tab === "calendar" && <RentalCalendar slug={slug} base={base} month={month} boatId={calBoat} boats={active} bookings={bookings} blocks={blocks} today={today} hours={openRules} />}
 
       {tab === "dock" && <DockToday bookings={bookings} today={today} base={base} />}
+
+      {tab === "reviews" && <RentalReviews slug={slug} base={base} reviews={reviews} boats={boats.map((b) => ({ id: b.id, name: b.name }))} />}
 
       {tab === "reports" && <Reports base={base} boats={boats} bookings={bookings} today={today} period={search.period} />}
 

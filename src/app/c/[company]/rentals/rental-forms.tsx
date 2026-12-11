@@ -77,7 +77,8 @@ export function BoatForm({ companySlug, boat }: { companySlug: string; boat?: Re
         Description (shown on the website)
         <textarea name="description" rows={3} maxLength={2000} defaultValue={boat?.description ?? ""} className={inputClass} />
       </label>
-      <ImagePicker companySlug={companySlug} name="imageId" initial={boat?.imageId ?? null} label="Photo" aspect="aspect-[16/10]" />
+      <ImagePicker companySlug={companySlug} name="imageId" initial={boat?.imageId ?? null} label="Main photo (on the boat's card)" aspect="aspect-[16/10]" />
+      <MorePhotos companySlug={companySlug} initial={boat?.photoIds ?? []} />
       <div className="flex flex-wrap gap-6 text-sm">
         <label className="flex items-center gap-2">
           <input type="checkbox" name="published" defaultChecked={boat?.published ?? true} className="size-4 accent-brand" /> Show on the website
@@ -89,6 +90,30 @@ export function BoatForm({ companySlug, boat }: { companySlug: string; boat?: Re
       <FormMessage error={state.error} />
       <Submit pending={pending} label={boat ? "Save the boat" : "Add the boat"} />
     </form>
+  );
+}
+
+/** D-103: more pictures for the boat's own page (deck, cabin, the boat under way), in order, up to 12. */
+function MorePhotos({ companySlug, initial }: { companySlug: string; initial: string[] }) {
+  // Each slot keeps its own key so removing one does not reset the others; one empty slot to add the next.
+  const [slots, setSlots] = useState(() => [...initial.map((id, i) => ({ key: i, id: id as string | null })), { key: initial.length, id: null }]);
+  const set = (key: number, id: string | null) =>
+    setSlots((all) => {
+      // a removed photo leaves no gap: the filled ones close up and one empty slot stays at the end
+      const filled = all.map((s) => (s.key === key ? { ...s, id } : s)).filter((s) => s.id);
+      const nextKey = Math.max(-1, ...all.map((s) => s.key)) + 1;
+      return filled.length < 12 ? [...filled, { key: nextKey, id: null }] : filled;
+    });
+  return (
+    <fieldset className="rounded-lg border border-border p-3">
+      <legend className="px-1 text-sm font-medium text-navy">More photos (on the boat&apos;s page)</legend>
+      <p className="text-xs text-muted">The deck, the cabin, the boat under way. Shown after the main photo, in this order. Up to 12.</p>
+      <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {slots.map((s, i) => (
+          <ImagePicker key={s.key} companySlug={companySlug} name="photo" initial={s.id} label={s.id ? `Photo ${i + 2}` : "Add one"} aspect="aspect-[4/3]" onChange={(id) => set(s.key, id)} />
+        ))}
+      </div>
+    </fieldset>
   );
 }
 

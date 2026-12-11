@@ -12,9 +12,18 @@ import { DatePick } from "./date-pick";
 const MAX_GUESTS = 30;
 export const emptySearch: BoatSearch = { day: "", guests: 0, maxHour: null, kind: null, order: "suggested" };
 
-type Props = { boats: SearchBoat[]; search: BoatSearch; setSearch: (s: BoatSearch) => void; shown: number; tomorrow: string; isOpen: (day: string) => boolean };
+type Props = {
+  boats: SearchBoat[];
+  search: BoatSearch;
+  setSearch: (s: BoatSearch) => void;
+  shown: number;
+  tomorrow: string;
+  isOpen: (day: string) => boolean;
+  /** D-103: boats saved on this device, and whether only they are shown */
+  saved?: { count: number; only: boolean; setOnly: (v: boolean) => void };
+};
 
-export function BoatSearchBar({ boats, search, setSearch, shown, tomorrow, isOpen }: Props) {
+export function BoatSearchBar({ boats, search, setSearch, shown, tomorrow, isOpen, saved }: Props) {
   const set = (p: Partial<BoatSearch>) => setSearch({ ...search, ...p });
   const steps = hourSteps(boats);
   const kinds = [...new Set(boats.map((b) => b.kind).filter((k): k is string => !!k))];
@@ -22,7 +31,7 @@ export function BoatSearchBar({ boats, search, setSearch, shown, tomorrow, isOpe
   const guests = search.guests ?? 0;
   const active = !!search.day || guests > 0 || search.maxHour != null || !!search.kind || (search.order ?? "suggested") !== "suggested";
   // A new key each time the result changes replays the ping.
-  const ping = `${search.day}|${guests}|${search.maxHour}|${search.kind}|${shown}`;
+  const ping = `${search.day}|${guests}|${search.maxHour}|${search.kind}|${saved?.only}|${shown}`;
   return (
     <div className="rn-search" role="search" aria-label="Find a boat">
       <div className="rn-search__row">
@@ -96,9 +105,25 @@ export function BoatSearchBar({ boats, search, setSearch, shown, tomorrow, isOpe
           <span key={ping} className="rn-sonar" aria-hidden="true" />
           {shown} {shown === 1 ? "boat" : "boats"}
           {search.day ? " free that day" : ""}
+          {saved?.only ? ", saved" : ""}
         </p>
-        {active && (
-          <button type="button" className="rn-reset" onClick={() => setSearch(emptySearch)}>
+        {saved && (saved.count > 0 || saved.only) && (
+          <button type="button" className="rn-chip rn-chip--saved" aria-pressed={saved.only} onClick={() => saved.setOnly(!saved.only)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 20.5s-7.5-4.6-9.3-9.3C1.4 7.7 3.6 4.5 7 4.5c2 0 3.5 1.1 5 3 1.5-1.9 3-3 5-3 3.4 0 5.6 3.2 4.3 6.7-1.8 4.7-9.3 9.3-9.3 9.3z" />
+            </svg>
+            Saved ({saved.count})
+          </button>
+        )}
+        {(active || saved?.only) && (
+          <button
+            type="button"
+            className="rn-reset"
+            onClick={() => {
+              setSearch(emptySearch);
+              saved?.setOnly(false);
+            }}
+          >
             <RotateCcw aria-hidden /> Clear
           </button>
         )}

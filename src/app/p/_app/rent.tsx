@@ -2,7 +2,9 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { businessToday } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
-import { publicFleet } from "@/lib/data/rentals";
+import { notFound } from "next/navigation";
+import { publicBoatPage, publicFleet, rentalBoatCompany } from "@/lib/data/rentals";
+import { BoatPage } from "../../site/[company]/rentals/boat-page";
 import { COMPANIES, isCompanySlug, type CompanySlug } from "@/lib/permissions";
 import { RentalBoard, type RentalMe } from "../../site/[company]/rentals/board";
 import { Anchored } from "./motion";
@@ -37,7 +39,34 @@ export async function AppRent({ base, company, boat, me }: { base: string; compa
           ))}
         </nav>
       )}
-      <RentalBoard key={chosen.slug} slug={chosen.slug} data={chosen.data} tomorrow={tomorrow} boat={boat} me={me} />
+      <RentalBoard key={chosen.slug} slug={chosen.slug} data={chosen.data} tomorrow={tomorrow} boat={boat} me={me} boatBase={base} />
+    </div>
+  );
+}
+
+/** D-103: one boat's page in the app (the same page as on the website), from its company's fleet. */
+export async function AppBoat({ base, boatId, day, me }: { base: string; boatId: string; day?: string; me?: RentalMe }) {
+  await connection();
+  const slug = await rentalBoatCompany(boatId);
+  if (!slug || !isCompanySlug(slug)) notFound();
+  const open = await prisma.websiteSettings.findFirst({ where: { company: { slug }, showRentals: true }, select: { id: true } });
+  if (!open) notFound();
+  const today = businessToday();
+  const tomorrow = new Date(Date.parse(`${today}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
+  const page = await publicBoatPage(slug, boatId, today);
+  if (!page) notFound();
+  return (
+    <div className={`app-rent ${me ? "app-rent--tabs" : ""}`}>
+      <BoatPage
+        slug={slug}
+        page={page}
+        tomorrow={tomorrow}
+        me={me}
+        listHref={`${base}?company=${slug}`}
+        boatBase={base}
+        day={day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : undefined}
+        companyName={COMPANIES[slug as CompanySlug].name}
+      />
     </div>
   );
 }

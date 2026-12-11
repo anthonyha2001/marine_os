@@ -8,6 +8,7 @@ import { businessToday } from "@/lib/dates";
 import { portalCustomer } from "@/lib/data/portal";
 import { rentalsTag } from "@/lib/data/rentals";
 import { checkinWindow } from "@/lib/rentals";
+import { reviewOpen, shownName, starsOf } from "@/lib/rental-reviews";
 import type { PushTopic } from "@/lib/push";
 
 // Trips in the customer app (D-091): check-in before the day, a change or cancel request (a message to the
@@ -130,4 +131,44 @@ export async function removePushSubscription(portalToken: string, endpoint: stri
   if (!customer) return { error: "This link is no longer valid." };
   await prisma.pushSubscription.deleteMany({ where: { endpoint, customerId: customer.id } });
   return {};
+}
+
+const reviewSchema = z.object({
+  text: z.string().trim().max(1500, "Keep it under 1,500 characters.").optional().transform((v) => v || null),
+});
+
+/** D-103: the customer's review of a finished trip. Once per booking, from the return until 30 days after. */
+export async function reviewTrip(portalToken: string, bookingId: string, _prev: TripState, formData: FormData): Promise<TripState> {
+  const mine = await myTrip(portalToken, bookingId);
+  if (!mine) return { error: "This trip is not on your account." };
+  const { customer, booking } = mine;
+  if (!reviewOpen({ status: booking.status, end: iso(booking.endDate) }, businessToday()))
+    return { error: booking.status === "RETURNED" ? "Reviews close 30 days after the trip." : "You can review the trip once the boat is back." };
+  const rating = starsOf(formData.get("rating"));
+  if (!rating) return { error: "Tap the stars to rate the trip." };
+  const parsed = reviewSchema.safeParse({ text: formData.get("text") ?? undefined });
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  try {
+    await prisma.rentalReview.create({
+      data: {
+        companyId: booking.companyId,
+        boatId: booking.boatId,
+        bookingId: booking.id,
+        customerId: customer.id,
+        name: shownName(customer.name),
+        rating,
+        accuracy: starsOf(formData.get("accuracy")),
+        condition: starsOf(formData.get("condition")),
+        team: starsOf(formData.get("team")),
+        text: parsed.data.text,
+        tripDate: booking.startDate,
+      },
+    });
+  } catch (e) {
+    if ((e as { code?: string }).code === "P2002") return { error: "You already reviewed this trip. Thank you." };
+    throw e;
+  }
+  updateTag(rentalsTag(booking.companyId));
+  refresh();
+  return { done: true };
 }

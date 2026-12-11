@@ -5,6 +5,7 @@ import { DATA_TAG } from "@/lib/cache-tag";
 import { companyIdFor } from "@/lib/data/inventory";
 import { websiteTag } from "@/lib/data/website";
 import type { CompanySlug } from "@/lib/permissions";
+import { summarize } from "@/lib/rental-reviews";
 import { HOLDING, looksLikeTest, weekOf, type DayHours, type Discount, type HourPackage, type RentalStatus, type Season } from "@/lib/rentals";
 
 // Boat rental data (D-083). Everything is cached per company and dropped when a rental changes.
@@ -29,7 +30,7 @@ async function loadRentals(companyId: string) {
   "use cache";
   cacheTag(DATA_TAG, rentalsTag(companyId));
   cacheLife("hours");
-  const [boats, bookings, extras, blocks, settings] = await Promise.all([
+  const [boats, bookings, extras, blocks, settings, reviews] = await Promise.all([
     prisma.rentalBoat.findMany({ where: { companyId }, orderBy: [{ active: "desc" }, { position: "asc" }, { createdAt: "asc" }] }),
     prisma.rentalBooking.findMany({
       where: { companyId },
@@ -44,6 +45,7 @@ async function loadRentals(companyId: string) {
     prisma.rentalExtra.findMany({ where: { companyId }, orderBy: [{ active: "desc" }, { position: "asc" }, { createdAt: "asc" }] }),
     prisma.rentalBlock.findMany({ where: { companyId }, include: { boat: { select: { id: true, name: true } } }, orderBy: { startDate: "asc" } }),
     prisma.rentalSettings.findUnique({ where: { companyId } }),
+    prisma.rentalReview.findMany({ where: { companyId }, include: { booking: { select: { number: true } } }, orderBy: { createdAt: "desc" } }),
   ]);
   return {
     settings: {
@@ -66,6 +68,25 @@ async function loadRentals(companyId: string) {
       askIdPhoto: settings?.askIdPhoto ?? false,
       reminderHour: settings?.reminderHour ?? 18,
     },
+    // D-103: every review, hidden ones too (the staff list); the website and app show only the others
+    reviews: reviews.map((v) => ({
+      id: v.id,
+      boatId: v.boatId,
+      bookingId: v.bookingId,
+      number: v.booking.number,
+      name: v.name,
+      rating: v.rating,
+      accuracy: v.accuracy,
+      condition: v.condition,
+      team: v.team,
+      text: v.text,
+      tripDate: iso(v.tripDate),
+      hidden: v.hidden,
+      hiddenReason: v.hiddenReason,
+      reply: v.reply,
+      repliedAt: v.repliedAt,
+      createdAt: v.createdAt,
+    })),
     extras: extras.map((e) => ({ id: e.id, name: e.name, price: Number(e.price), per: e.per as "BOOKING" | "DAY", published: e.published, active: e.active })),
     blocks: blocks.map((k) => ({ id: k.id, boat: k.boat, start: iso(k.startDate), end: iso(k.endDate), reason: k.reason })),
     boats: boats.map((b) => ({
@@ -82,6 +103,7 @@ async function loadRentals(companyId: string) {
       deposit: Number(b.deposit),
       description: b.description,
       imageId: b.imageId,
+      photoIds: b.photoIds,
       published: b.published,
       active: b.active,
     })),
@@ -156,7 +178,8 @@ export async function rentalSignature(slug: CompanySlug, bookingId: string) {
 
 /** What the website shows: bookable boats with the days already taken (no names, no prices paid). */
 export async function publicFleet(slug: CompanySlug, from: string) {
-  const { boats, bookings, blocks, extras, settings } = await loadRentals(await companyIdFor(slug));
+  const { boats, bookings, blocks, extras, settings, reviews } = await loadRentals(await companyIdFor(slug));
+  const shown = reviews.filter((v) => !v.hidden);
   const fleet = boats
     .filter((b) => b.active && b.published && !looksLikeTest(b.name))
     .map((b) => ({
@@ -173,6 +196,9 @@ export async function publicFleet(slug: CompanySlug, from: string) {
       deposit: b.deposit,
       description: b.description,
       imageId: b.imageId,
+      // D-103: the main picture first, then the others, each once
+      photos: [...new Set([b.imageId, ...b.photoIds].filter((x): x is string => !!x))],
+      rating: (({ average, count }) => ({ average, count }))(summarize(shown.filter((v) => v.boatId === b.id))),
       taken: [
         ...bookings.filter((r) => r.boat.id === b.id && HOLDING.includes(r.status) && r.end >= from).map((r) => ({ start: r.start, end: r.end, startMinute: r.startMinute, endMinute: r.endMinute })),
         ...blocks.filter((k) => (!k.boat || k.boat.id === b.id) && k.end >= from).map((k) => ({ start: k.start, end: k.end, startMinute: null, endMinute: null })),
@@ -185,13 +211,38 @@ export async function publicFleet(slug: CompanySlug, from: string) {
   };
 }
 export type PublicRentals = Awaited<ReturnType<typeof publicFleet>>;
+
+/** D-103: one boat's own page: the fleet data (for booking), its shown reviews, and what to know before booking. */
+export async function publicBoatPage(slug: CompanySlug, boatId: string, from: string) {
+  const [data, all] = await Promise.all([publicFleet(slug, from), loadRentals(await companyIdFor(slug))]);
+  const boat = data.fleet.find((b) => b.id === boatId);
+  if (!boat) return null;
+  const reviews = all.reviews
+    .filter((v) => v.boatId === boatId && !v.hidden)
+    .map(({ id, name, rating, accuracy, condition, team, text, tripDate, reply }) => ({ id, name, rating, accuracy, condition, team, text, tripDate, reply }));
+  const s = all.settings;
+  return {
+    data,
+    boat,
+    reviews,
+    summary: summarize(reviews),
+    info: { meetingPoint: s.meetingPoint, mapQuery: s.mapQuery, cancelRules: s.cancelRules, whatToBring: s.whatToBring },
+  };
+}
+export type PublicBoatPage = NonNullable<Awaited<ReturnType<typeof publicBoatPage>>>;
+
+/** D-103: which company a rental boat belongs to (the app's boat page is opened by the boat alone). */
+export async function rentalBoatCompany(boatId: string): Promise<CompanySlug | null> {
+  const b = await prisma.rentalBoat.findUnique({ where: { id: boatId }, select: { company: { select: { slug: true } } } });
+  return (b?.company.slug as CompanySlug | undefined) ?? null;
+}
 export type PublicBoat = PublicRentals["fleet"][number];
 
 /** The rentals of one customer, for the customer portal. */
 export async function customerRentals(customerId: string) {
   const rows = await prisma.rentalBooking.findMany({
     where: { customerId, status: { notIn: ["DECLINED"] } },
-    include: { boat: { select: { name: true } }, company: { select: { slug: true } }, extras: true, charges: true, payments: true },
+    include: { boat: { select: { name: true } }, company: { select: { slug: true } }, extras: true, charges: true, payments: true, review: { select: { id: true } } },
     orderBy: { startDate: "desc" },
     take: 50,
   });
@@ -212,6 +263,7 @@ export async function customerRentals(customerId: string) {
     extras: r.extras.map((e) => ({ name: e.name, amount: Number(e.amount) })),
     charges: r.charges.map((c) => ({ amount: Number(c.amount), label: c.label })),
     payments: r.payments.map((p) => ({ kind: p.kind, method: p.method, amount: Number(p.amount) })),
+    reviewed: !!r.review,
   }));
 }
 
@@ -226,6 +278,7 @@ export async function customerTrip(customerId: string, bookingId: string) {
       charges: true,
       payments: true,
       _count: { select: { idPhotos: true } },
+      review: { select: { rating: true, accuracy: true, condition: true, team: true, text: true, reply: true, hidden: true, createdAt: true } },
     },
   });
   if (!r) return null;
@@ -254,6 +307,8 @@ export async function customerTrip(customerId: string, bookingId: string) {
     dayContact: r.dayContact,
     signed: Boolean(r.preSignature || r.outSignature),
     idPhotos: r._count.idPhotos,
+    boatId: r.boatId,
+    review: r.review, // D-103
     rules: {
       meetingPoint: rules?.meetingPoint ?? null,
       mapQuery: rules?.mapQuery ?? null,

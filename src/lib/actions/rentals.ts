@@ -211,7 +211,11 @@ export async function saveRentalBoat(companySlug: string, boatId: string | null,
   const { slug, companyId } = await ctx(companySlug);
   const parsed = boatSchema.safeParse({ ...Object.fromEntries(formData), deposit: formData.get("deposit") || "0" });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
-  const data = { ...parsed.data, published: formData.get("published") === "on", active: formData.get("active") === "on" };
+  // D-103: more pictures, in order; only the company's own website pictures are kept
+  const asked = [...new Set(formData.getAll("photo").map(String).filter((id) => /^[a-z0-9]{10,40}$/i.test(id)))].slice(0, 12);
+  const own = asked.length ? new Set((await prisma.websiteImage.findMany({ where: { id: { in: asked }, companyId }, select: { id: true } })).map((x) => x.id)) : new Set<string>();
+  const photoIds = asked.filter((id) => own.has(id) && id !== parsed.data.imageId);
+  const data = { ...parsed.data, photoIds, published: formData.get("published") === "on", active: formData.get("active") === "on" };
   if (boatId) {
     const found = await prisma.rentalBoat.updateMany({ where: { id: boatId, companyId }, data });
     if (!found.count) return { error: "This boat no longer exists." };
@@ -866,4 +870,29 @@ export async function requestRental(slug: string, _prev: RentalRequestState, for
   }
   done(company.id);
   return { sent: true, number, total: q.total, booked: instantBook };
+}
+
+// ── Reviews (D-103) ──
+
+/** Answer a review publicly (shown under it on the boat's page); empty removes the answer. */
+export async function replyRentalReview(companySlug: string, reviewId: string, reply: string): Promise<Result> {
+  const { companyId } = await ctx(companySlug);
+  const text = reply.trim();
+  if (text.length > 1000) return { error: "Keep the answer under 1,000 characters." };
+  const n = await prisma.rentalReview.updateMany({ where: { id: reviewId, companyId }, data: { reply: text || null, repliedAt: text ? new Date() : null } });
+  if (!n.count) return { error: "This review no longer exists." };
+  done(companyId);
+  return {};
+}
+
+/** Hide a review from the website and the app (abuse, personal data), with the reason; or show it again. */
+export async function hideRentalReview(companySlug: string, reviewId: string, hidden: boolean, reason: string): Promise<Result> {
+  const { companyId } = await ctx(companySlug);
+  const why = reason.trim();
+  if (hidden && why.length < 3) return { error: "Say why it is hidden." };
+  if (why.length > 200) return { error: "Keep the reason under 200 characters." };
+  const n = await prisma.rentalReview.updateMany({ where: { id: reviewId, companyId }, data: { hidden, hiddenReason: hidden ? why : null } });
+  if (!n.count) return { error: "This review no longer exists." };
+  done(companyId);
+  return {};
 }

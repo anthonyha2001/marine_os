@@ -83,3 +83,16 @@
 [data-app="rent"] .app-rent { --site-accent: #0b6f6a; --site-accent-soft: rgb(11 111 106 / 0.14); }
 [data-app="rent"] .app-rent .cx-btn { background: #0b6f6a; }
 [data-app="rent"] .app-rent .cx-btn:hover { background: #07524e; }
+
+/* D-103: review stars. A lit star is gold; the picked one bobs like a buoy and a ring spreads on the water. */
+.rv-star { position: relative; display: inline-flex; cursor: pointer; padding: 4px; border-radius: 999px; }
+.rv-star svg { width: 26px; height: 26px; fill: transparent; stroke: #cbd5e1; stroke-width: 1.6; stroke-linejoin: round; transition: fill .18s ease, stroke .18s ease, transform .18s ease; }
+.rv-star--big svg { width: 36px; height: 36px; }
+.rv-star.is-lit svg { fill: #fbbf24; stroke: #f59e0b; }
+.rv-star:hover svg { transform: translateY(-2px); }
+.rv-star:active svg { transform: scale(.9); }
+.rv-star:has(input:focus-visible) { outline: 2px solid var(--color-brand, #0b5ea8); outline-offset: 1px; }
+.rv-star.is-picked svg { animation: mo-bob .7s ease-out; }
+.rv-star.is-picked::after { content: ""; position: absolute; inset: 50% auto auto 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 999px; border: 2px solid #f59e0b; opacity: 0; animation: rv-ring .7s ease-out; pointer-events: none; }
+@keyframes rv-ring { 0% { opacity: .7; transform: scale(1); } 100% { opacity: 0; transform: scale(5); } }
+@media (prefers-reduced-motion: reduce) { .rv-star svg, .rv-star.is-picked svg, .rv-star.is-picked::after { animation: none; transition: none; } }

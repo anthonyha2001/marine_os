@@ -13,7 +13,9 @@ import { COMPANIES } from "@/lib/permissions";
 import { RENTAL_STATUS, RENTAL_TONE, balance, checkinWindow, rentalUsd as usd, rentalWhen, timeOf } from "@/lib/rentals";
 import { APP_META } from "../../../_app/meta";
 import { Loading } from "../../../_app/motion";
-import { ChangeForm, CheckInForm } from "../../../_app/trip-forms";
+import { ChangeForm, CheckInForm, ReviewForm } from "../../../_app/trip-forms";
+import { REVIEW_PARTS, reviewOpen, reviewUntil } from "@/lib/rental-reviews";
+import { StarRow } from "../../../_app/stars";
 
 // One trip in the customer app (D-091): when and where, what it costs, check-in, the boarding pass for the dock,
 // and a change or cancel request. Parts the company has not written (meeting point, rules) are left out.
@@ -172,6 +174,37 @@ async function Trip({ params }: { params: Promise<{ token: string; bookingId: st
           </Link>
         )}
       </Section>
+
+      {/* D-103: once the boat is back, a review (one per trip, for 30 days); after, what was sent */}
+      {trip.review ? (
+        <Section title="Your review">
+          <StarRow value={trip.review.rating} />
+          {REVIEW_PARTS.some((p) => trip.review![p.key] != null) && (
+            <p className="mt-1 text-xs text-muted">
+              {REVIEW_PARTS.filter((p) => trip.review![p.key] != null)
+                .map((p) => `${p.label} ${trip.review![p.key]}/5`)
+                .join(" · ")}
+            </p>
+          )}
+          {trip.review.text && <p className="mt-2 whitespace-pre-line text-sm text-navy">{trip.review.text}</p>}
+          {trip.review.reply && (
+            <div className="mt-3 rounded-lg border-l-2 border-brand bg-surface-2 px-3 py-2 text-sm">
+              <p className="text-xs font-medium text-muted">{COMPANIES[trip.company].name} answered</p>
+              <p className="whitespace-pre-line text-navy">{trip.review.reply}</p>
+            </div>
+          )}
+          <p className="mt-3 text-xs text-muted">{trip.review.hidden ? "Not shown on the boat's page." : "Shown on the boat's page under your first name and initial. Thank you."}</p>
+        </Section>
+      ) : (
+        reviewOpen(trip, today) && (
+          <Section title="How was your trip?">
+            <p className="mb-4 text-sm text-muted">
+              Your review goes on {trip.boat.name}&apos;s page, under your first name and initial, to help the next renters. Open until {day(reviewUntil(trip.end))}.
+            </p>
+            <ReviewForm token={token} bookingId={trip.id} />
+          </Section>
+        )
+      )}
 
       {(trip.status === "REQUESTED" || trip.status === "CONFIRMED") && (
         <Section title="Change or cancel">
