@@ -11,6 +11,7 @@ import { isOpenCheque, listCheques } from "@/lib/data/cheques";
 import { listAppointments } from "@/lib/data/appointments";
 import { isActiveJob, listJobCards, listWarranties, warrantyState } from "@/lib/data/workshop";
 import { threadCounts } from "@/lib/data/portal-inbox";
+import { listRentals } from "@/lib/data/rentals";
 import { formatMoney, round2 } from "@/lib/money";
 import { canAccessModule, type CompanySlug } from "@/lib/permissions";
 
@@ -109,6 +110,12 @@ export async function noticesFor(user: SessionUser, slug: CompanySlug): Promise<
   const lateJobs = jobs.filter((j) => isActiveJob(j.status) && j.dueDate && iso(j.dueDate) < todayIso);
   if (lateJobs.length) {
     notices.push({ label: `${plural(lateJobs.length, "job card")} late`, detail: "Past the promised date", href: `${base}/workshop`, tone: "amber" });
+  }
+  // D-105: rental reviews of the last two weeks that have no answer yet
+  if (can("workshop")) {
+    const { reviews } = await listRentals(slug);
+    const fresh = reviews.filter((v) => !v.hidden && !v.reply && today.getTime() - new Date(v.createdAt).getTime() < 14 * DAY);
+    if (fresh.length) notices.push({ label: `${plural(fresh.length, "new rental review")}`, detail: `${fresh.filter((v) => v.rating <= 3).length ? "Some are 3 stars or less: worth an answer" : "Thank the customers with an answer"}`, href: `${base}/rentals?tab=reviews`, tone: fresh.some((v) => v.rating <= 3) ? "amber" : "blue" });
   }
   const expiringWarranties = warranties.filter((w) => warrantyState(w, todayIso) === "EXPIRING");
   if (expiringWarranties.length) {

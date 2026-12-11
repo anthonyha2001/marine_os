@@ -136,6 +136,7 @@ export function SettingsForm({ companySlug, settings }: { companySlug: string; s
     signAhead: settings.signAhead,
     askIdPhoto: settings.askIdPhoto,
     reminderHour: String(settings.reminderHour),
+    seaSpot: settings.seaLat != null && settings.seaLng != null ? `${settings.seaLat}, ${settings.seaLng}` : "",
   });
   const appText = (k: "meetingPoint" | "mapQuery" | "cancelRules" | "whatToBring") => ({ value: app[k], onChange: (e: { target: { value: string } }) => setApp((a) => ({ ...a, [k]: e.target.value })) });
   useEffect(() => {
@@ -161,6 +162,7 @@ export function SettingsForm({ companySlug, settings }: { companySlug: string; s
     signAhead: app.signAhead,
     askIdPhoto: app.askIdPhoto,
     reminderHour: Number(app.reminderHour) || 18,
+    seaSpot: app.seaSpot.trim() || null,
   });
   const addItem = () => {
     const t = item.trim();
@@ -304,6 +306,13 @@ export function SettingsForm({ companySlug, settings }: { companySlug: string; s
           <label className={labelClass}>
             Address for the Directions button
             <input {...appText("mapQuery")} maxLength={300} placeholder="Name or address as you would type it in Google Maps" className={inputClass} />
+          </label>
+          <label className={labelClass}>
+            Sea forecast spot
+            <input value={app.seaSpot} onChange={(e) => setApp((a) => ({ ...a, seaSpot: e.target.value }))} maxLength={60} placeholder="e.g. 33.8938, 35.5018" inputMode="decimal" className={inputClass} />
+            <span className="mt-1 block text-xs font-normal text-muted">
+              Where the boats go out. In Google Maps, right-click the spot and click the numbers to copy them. Then the boat pages and trips show the wind, waves and sky for the next 7 days (Open-Meteo). Empty: no forecast.
+            </span>
           </label>
           <label className={labelClass}>
             Change and cancel rules

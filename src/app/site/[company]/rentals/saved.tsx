@@ -1,13 +1,16 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { setSavedBoat, syncSavedBoats } from "@/lib/actions/saved-boats";
 
-// Saved boats (D-103), the wishlist of the boat-rental apps (Airbnb's heart): kept on this device only, so it works
-// without an account. The same list on the website and in the app opened in the same browser. No server, no data sent.
+// Saved boats (D-103), the wishlist of the boat-rental apps (Airbnb's heart): kept on this device, so it works
+// without an account. Signed in to the app (D-105), the list is also kept on the account and follows the customer.
 
 const KEY = "mos-saved-boats";
 const EVENT = "mos-saved-boats";
 const NONE: string[] = [];
+const SYNCED = "mos-saved-boats-synced";
+let account: string | null = null; // the signed-in customer's app token, while a page with SavedSync is open
 let cache: { raw: string | null; list: string[] } = { raw: null, list: NONE };
 
 function read(): string[] {
@@ -50,6 +53,7 @@ export function useSaved() {
       return false;
     }
     window.dispatchEvent(new Event(EVENT));
+    if (account) void setSavedBoat(account, id, !now.includes(id)).catch(() => undefined); // the device keeps it either way
     return true;
   };
   return { saved, toggle, has: (id: string) => saved.includes(id) };
@@ -85,4 +89,40 @@ export function SaveHeart({ id, name, className = "" }: { id: string; name: stri
       )}
     </button>
   );
+}
+
+function write(list: string[]) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(list));
+  } catch {
+    return;
+  }
+  window.dispatchEvent(new Event(EVENT));
+}
+
+/** D-105: signed in to the app, keep the device's saved boats and the account's the same. Renders nothing. */
+export function SavedSync({ token }: { token: string }) {
+  useEffect(() => {
+    account = token;
+    let mark = "";
+    try {
+      mark = localStorage.getItem(SYNCED) ?? "";
+    } catch {
+      return; // no storage: the account list is still kept by each heart
+    }
+    const me = token.slice(0, 10); // enough to know the account, the token itself stays out of storage
+    let gone = false;
+    syncSavedBoats(token, read(), mark !== me)
+      .then((list) => {
+        if (gone || !list) return;
+        write(list);
+        localStorage.setItem(SYNCED, me);
+      })
+      .catch(() => undefined);
+    return () => {
+      gone = true;
+      account = null;
+    };
+  }, [token]);
+  return null;
 }

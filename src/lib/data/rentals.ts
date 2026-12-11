@@ -6,6 +6,7 @@ import { companyIdFor } from "@/lib/data/inventory";
 import { websiteTag } from "@/lib/data/website";
 import type { CompanySlug } from "@/lib/permissions";
 import { summarize } from "@/lib/rental-reviews";
+import { seaForecast } from "@/lib/data/forecast";
 import { HOLDING, looksLikeTest, weekOf, type DayHours, type Discount, type HourPackage, type RentalStatus, type Season } from "@/lib/rentals";
 
 // Boat rental data (D-083). Everything is cached per company and dropped when a rental changes.
@@ -67,6 +68,8 @@ async function loadRentals(companyId: string) {
       signAhead: settings?.signAhead ?? false,
       askIdPhoto: settings?.askIdPhoto ?? false,
       reminderHour: settings?.reminderHour ?? 18,
+      seaLat: settings?.seaLat ?? null, // D-105
+      seaLng: settings?.seaLng ?? null,
     },
     // D-103: every review, hidden ones too (the staff list); the website and app show only the others
     reviews: reviews.map((v) => ({
@@ -227,6 +230,7 @@ export async function publicBoatPage(slug: CompanySlug, boatId: string, from: st
     reviews,
     summary: summarize(reviews),
     info: { meetingPoint: s.meetingPoint, mapQuery: s.mapQuery, cancelRules: s.cancelRules, whatToBring: s.whatToBring },
+    forecast: await seaForecast(s.seaLat, s.seaLng), // D-105: null without a spot or when the forecast can't be had
   };
 }
 export type PublicBoatPage = NonNullable<Awaited<ReturnType<typeof publicBoatPage>>>;
@@ -273,7 +277,7 @@ export async function customerTrip(customerId: string, bookingId: string) {
     where: { id: bookingId, customerId },
     include: {
       boat: { select: { name: true, kind: true, length: true, guests: true } },
-      company: { select: { slug: true, rentalSettings: { select: { meetingPoint: true, mapQuery: true, cancelRules: true, whatToBring: true, signAhead: true, askIdPhoto: true } } } },
+      company: { select: { slug: true, rentalSettings: { select: { meetingPoint: true, mapQuery: true, cancelRules: true, whatToBring: true, signAhead: true, askIdPhoto: true, seaLat: true, seaLng: true } } } },
       extras: true,
       charges: true,
       payments: true,
@@ -316,6 +320,8 @@ export async function customerTrip(customerId: string, bookingId: string) {
       whatToBring: rules?.whatToBring ?? null,
       signAhead: rules?.signAhead ?? false,
       askIdPhoto: rules?.askIdPhoto ?? false,
+      seaLat: rules?.seaLat ?? null,
+      seaLng: rules?.seaLng ?? null,
     },
   };
 }

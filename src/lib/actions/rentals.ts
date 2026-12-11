@@ -1,5 +1,6 @@
 "use server";
 
+import { randomBytes } from "node:crypto";
 import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -9,6 +10,7 @@ import { appUrl, notifyCustomer } from "@/lib/push";
 import { requireModule } from "@/lib/auth";
 import { customerNamed } from "@/lib/customer-record";
 import { portalCustomer } from "@/lib/data/portal";
+import { parseCoordinates } from "@/lib/sea";
 import { businessToday } from "@/lib/dates";
 import { companyIdFor } from "@/lib/data/inventory";
 import { ledgerTag } from "@/lib/data/ledger";
@@ -404,6 +406,8 @@ const settingsSchema = z.object({
   signAhead: z.boolean(),
   askIdPhoto: z.boolean(),
   reminderHour: z.number().int().min(6, "Send the reminder between 06:00 and 22:00").max(22, "Send the reminder between 06:00 and 22:00"),
+  // D-105: the sea forecast spot, as Google Maps copies it ("33.8938, 35.5018"); empty: no forecast
+  seaSpot: z.string().trim().max(60).nullable(),
 });
 
 export async function saveRentalSettings(companySlug: string, _prev: RentalFormState, formData: FormData): Promise<RentalFormState> {
@@ -421,7 +425,11 @@ export async function saveRentalSettings(companySlug: string, _prev: RentalFormS
   if (short >= 0) return { error: `${WEEKDAYS[short]}: open at least an hour, on the hour or the half hour.` };
   if (!parsed.data.weekHours.some((w) => w.open)) return { error: "Open at least one day of the week." };
   const blank = (v: string | null) => v || null;
-  const d = { ...parsed.data, terms: blank(parsed.data.terms), meetingPoint: blank(parsed.data.meetingPoint), mapQuery: blank(parsed.data.mapQuery), cancelRules: blank(parsed.data.cancelRules), whatToBring: blank(parsed.data.whatToBring) };
+  const spot = parsed.data.seaSpot ? parseCoordinates(parsed.data.seaSpot) : null;
+  if (parsed.data.seaSpot && !spot) return { error: "The forecast spot should be two numbers, as Google Maps copies them: 33.8938, 35.5018." };
+  const { seaSpot: _spot, ...rest } = parsed.data;
+  void _spot;
+  const d = { ...rest, seaLat: spot?.lat ?? null, seaLng: spot?.lng ?? null, terms: blank(rest.terms), meetingPoint: blank(rest.meetingPoint), mapQuery: blank(rest.mapQuery), cancelRules: blank(rest.cancelRules), whatToBring: blank(rest.whatToBring) };
   await prisma.rentalSettings.upsert({ where: { companyId }, create: { companyId, ...d }, update: d });
   done(companyId);
   return { saved: true };
@@ -895,4 +903,17 @@ export async function hideRentalReview(companySlug: string, reviewId: string, hi
   if (!n.count) return { error: "This review no longer exists." };
   done(companyId);
   return {};
+}
+
+// ── Calendar feed (D-105) ──
+
+/** The secret of a boat's calendar feed, made the first time; `fresh` makes a new one (the old address stops). */
+export async function rentalCalendarToken(companySlug: string, boatId: string, fresh: boolean): Promise<Result & { token?: string }> {
+  const { companyId } = await ctx(companySlug);
+  const boat = await prisma.rentalBoat.findFirst({ where: { id: boatId, companyId }, select: { id: true, calendarToken: true } });
+  if (!boat) return { error: "This boat no longer exists." };
+  if (boat.calendarToken && !fresh) return { token: boat.calendarToken };
+  const token = randomBytes(24).toString("base64url");
+  await prisma.rentalBoat.update({ where: { id: boat.id }, data: { calendarToken: token } });
+  return { token };
 }

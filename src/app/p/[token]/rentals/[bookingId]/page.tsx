@@ -16,6 +16,9 @@ import { Loading } from "../../../_app/motion";
 import { ChangeForm, CheckInForm, ReviewForm } from "../../../_app/trip-forms";
 import { REVIEW_PARTS, reviewOpen, reviewUntil } from "@/lib/rental-reviews";
 import { StarRow } from "../../../_app/stars";
+import { seaForecast } from "@/lib/data/forecast";
+import { SeaDayCard } from "../../../../site/[company]/rentals/sea";
+import "../../../../site/[company]/rentals/rentals.css";
 
 // One trip in the customer app (D-091): when and where, what it costs, check-in, the boarding pass for the dock,
 // and a change or cancel request. Parts the company has not written (meeting point, rules) are left out.
@@ -26,9 +29,9 @@ const fmt = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", 
 const day = (s: string) => fmt.format(new Date(`${s}T00:00:00Z`));
 const STATUS = { ...RENTAL_STATUS, REQUESTED: "Waiting for our call" } as const;
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, children, id }: { title: string; children: React.ReactNode; id?: string }) {
   return (
-    <section className={`${cardClass} p-5`}>
+    <section id={id} className={`${cardClass} scroll-mt-24 p-5`}>
       <h2 className="mb-3 text-base font-semibold text-navy">{title}</h2>
       {children}
     </section>
@@ -51,6 +54,8 @@ async function Trip({ params }: { params: Promise<{ token: string; bookingId: st
   // The dock staff scan this with their phone: it opens the booking in Marine OS (they are signed in there; nobody else gets in).
   const qr = showPass ? await QRCode.toString(`${proto}://${host}/c/${trip.company}/rentals/${trip.id}`, { type: "svg", margin: 1, color: { dark: "#0a1929", light: "#ffffff" } }) : null;
   const r = trip.rules;
+  // D-105: the sea on the day of the trip, once it is within the 7-day forecast
+  const sea = live && trip.start >= today ? ((await seaForecast(r.seaLat, r.seaLng))?.find((d) => d.date === trip.start) ?? null) : null;
   return (
     <div className="space-y-4">
       <Link href={`/p/${token}/rentals`} className="mo-press inline-flex items-center gap-1 text-sm font-medium text-brand">
@@ -106,6 +111,12 @@ async function Trip({ params }: { params: Promise<{ token: string; bookingId: st
           )}
         </div>
       </Section>
+
+      {sea && (
+        <Section title="The sea on your day">
+          <SeaDayCard d={sea} />
+        </Section>
+      )}
 
       {trip.status === "CONFIRMED" && (
         <Section title="Check-in">
@@ -197,7 +208,7 @@ async function Trip({ params }: { params: Promise<{ token: string; bookingId: st
         </Section>
       ) : (
         reviewOpen(trip, today) && (
-          <Section title="How was your trip?">
+          <Section title="How was your trip?" id="review">
             <p className="mb-4 text-sm text-muted">
               Your review goes on {trip.boat.name}&apos;s page, under your first name and initial, to help the next renters. Open until {day(reviewUntil(trip.end))}.
             </p>

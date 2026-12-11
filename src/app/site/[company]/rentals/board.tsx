@@ -6,7 +6,7 @@ import { Clock, Sailboat, Star } from "lucide-react";
 import { freeOn, searchBoats, type BoatSearch } from "@/lib/rental-search";
 import { BoatSearchBar, emptySearch } from "./search";
 import { SailIn, show, type RentalMe } from "./booking";
-import { SaveHeart, useSaved } from "./saved";
+import { SaveHeart, SavedSync, useSaved } from "./saved";
 import type { PublicRentals } from "@/lib/data/rentals";
 import { byTheHour, clash, hoursOn, hm, rentalUsd, timeOf } from "@/lib/rentals";
 
@@ -20,7 +20,7 @@ const STRIP = 14;
 
 export type { RentalMe };
 
-export function RentalBoard({ data, tomorrow, boatBase }: { data: PublicRentals; tomorrow: string; boatBase: string }) {
+export function RentalBoard({ data, tomorrow, boatBase, account }: { data: PublicRentals; tomorrow: string; boatBase: string; account?: string }) {
   const { fleet: boats, rules } = data;
   const searchRules = { openFrom: rules.openFrom, openTo: rules.openTo, week: rules.week, dates: rules.dates };
   const held = (b: (typeof boats)[number]) => b.taken.map((t) => ({ ...t, status: "CONFIRMED" }));
@@ -35,6 +35,7 @@ export function RentalBoard({ data, tomorrow, boatBase }: { data: PublicRentals;
 
   return (
     <>
+      {account && <SavedSync token={account} />}
       {boats.length > 0 && <BoatSearchBar boats={boats} search={search} setSearch={setSearch} shown={shown.length} tomorrow={tomorrow} isOpen={(d) => !!hoursOn(d, rules)} saved={{ count: mine.length, only: savedOnly, setOnly: setSavedOnly }} />}
       {shown.length === 0 && (
         <div className="rn-none">

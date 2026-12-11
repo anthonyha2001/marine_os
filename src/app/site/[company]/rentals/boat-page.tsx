@@ -9,7 +9,8 @@ import { REVIEW_PARTS } from "@/lib/rental-reviews";
 import type { PublicBoatPage } from "@/lib/data/rentals";
 import { BookingForm, useBooking, type RentalMe } from "./booking";
 import { BoatCalendar } from "./boat-calendar";
-import { SaveHeart } from "./saved";
+import { SaveHeart, SavedSync } from "./saved";
+import { SeaWeek } from "./sea";
 
 // One boat's own page (D-103), on the website and in the customer app: built like the listing pages of Airbnb,
 // Click&Boat and Samboat. Photos first, then what the boat is, its prices and rules, the calendar with hours, what to
@@ -26,7 +27,7 @@ const photo = (id: string) => `/site-media/${id}`;
 type Props = { slug: string; page: PublicBoatPage; tomorrow: string; me?: RentalMe; listHref: string; boatBase: string; day?: string; companyName: string };
 
 export function BoatPage({ slug, page, tomorrow, me, listHref, boatBase, day, companyName }: Props) {
-  const { boat, data, reviews, summary, info } = page;
+  const { boat, data, reviews, summary, info, forecast } = page;
   const okDay = day && day >= tomorrow ? freeOn(boat, day, { openFrom: data.rules.openFrom, openTo: data.rules.openTo, week: data.rules.week, dates: data.rules.dates }) : null;
   const bk = useBooking(data, boat.id, okDay === "all-day" ? { day } : okDay === "some-hours" && byTheHour(boat) ? { day, mode: "HOURS" } : undefined);
   const [viewer, setViewer] = useState<number | null>(null);
@@ -43,6 +44,7 @@ export function BoatPage({ slug, page, tomorrow, me, listHref, boatBase, day, co
 
   return (
     <div className="rn-page">
+      {me && <SavedSync token={me.token} />}
       {/* Top: where we are, the name, the facts in one line, share and save; then the photos */}
       <section className="rn-top" aria-labelledby="rn-boat-title">
         <div className="cx-wrap">
@@ -191,6 +193,13 @@ export function BoatPage({ slug, page, tomorrow, me, listHref, boatBase, day, co
               <h2>When it is free</h2>
               <BoatCalendar bk={bk} tomorrow={tomorrow} />
             </div>
+
+            {forecast && forecast.length > 0 && (
+              <div className="rn-part">
+                <h2>The sea this week</h2>
+                <SeaWeek days={forecast} pick={bk.start} />
+              </div>
+            )}
 
             <div className="rn-part">
               <h2>Good to know</h2>

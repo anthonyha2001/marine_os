@@ -29,6 +29,7 @@ async function Rent({ params, searchParams }: Props) {
         base={`/p/${token}/rent`}
         company={one(sp.company) ?? (await appBrand()) ?? undefined}
         boat={one(sp.boat)}
+        account={token}
       />
     </>
   );

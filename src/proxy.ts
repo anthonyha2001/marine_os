@@ -15,6 +15,8 @@ export async function proxy(request: NextRequest) {
   if (CRAWLER_FILES.includes(pathname)) return NextResponse.next();
   // Scheduled jobs (D-091) check their own secret.
   if (pathname.startsWith("/api/cron/")) return NextResponse.next();
+  // D-105: a boat's calendar feed; calendar apps can't log in, the long secret in the address is the key
+  if (pathname.startsWith("/api/rentals/calendar/")) return NextResponse.next();
   if (site) {
     if (pathname.startsWith("/site-media/") || pathname.startsWith("/_next/") || pathname.startsWith("/logos/") || pathname.startsWith("/icons/")) return NextResponse.next();
     return NextResponse.rewrite(new URL(`/site/${site}${pathname === "/" ? "" : pathname}${search}`, request.url));

@@ -13,7 +13,7 @@ import "../../site/[company]/rentals/rentals.css";
 // Rent in the customer app (D-090): the boats of every company that has rentals turned on, booked with the
 // website's own form and rules. Signed in, the form is filled in and the booking goes on the customer's account.
 
-export async function AppRent({ base, company, boat }: { base: string; company?: string; boat?: string }) {
+export async function AppRent({ base, company, boat, account }: { base: string; company?: string; boat?: string; account?: string }) {
   await connection(); // free days and "tomorrow" depend on today
   const open = (await prisma.websiteSettings.findMany({ where: { showRentals: true }, select: { company: { select: { slug: true } } } }))
     .map((s) => s.company.slug)
@@ -41,7 +41,7 @@ export async function AppRent({ base, company, boat }: { base: string; company?:
           ))}
         </nav>
       )}
-      <RentalBoard key={chosen.slug} data={chosen.data} tomorrow={tomorrow} boatBase={base} />
+      <RentalBoard key={chosen.slug} data={chosen.data} tomorrow={tomorrow} boatBase={base} account={account} />
     </div>
   );
 }

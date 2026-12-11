@@ -17,6 +17,7 @@ import { DayCell, RentalCalendar } from "./calendar";
 import { DateHoursForm } from "./day-lock";
 import { DockToday } from "./dock";
 import { RentalReviews } from "./reviews";
+import { CalendarFeed } from "./calendar-feed";
 
 // Boat rental (D-083, D-085, D-086): requests, an availability board with hours and closed days, a month calendar
 // to close and open days, the fleet, extras and price rules, and a report of use and revenue per boat.
@@ -359,9 +360,12 @@ async function RentalsContent({ params, searchParams }: { params: Promise<{ comp
                           return `${photos ? `${photos} photo${photos === 1 ? "" : "s"}` : "No photo yet"} · ${stars}`;
                         })()}
                       </p>
-                      <Link href={`${base}?tab=fleet&boat=${b.id}`} scroll={false} className={`${secondaryButtonSm} mt-3`}>
-                        Edit
-                      </Link>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <Link href={`${base}?tab=fleet&boat=${b.id}`} scroll={false} className={secondaryButtonSm}>
+                          Edit
+                        </Link>
+                        <CalendarFeed slug={slug} boatId={b.id} boatName={b.name} />
+                      </div>
                     </div>
                   </li>
                 );
