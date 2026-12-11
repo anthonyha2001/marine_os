@@ -198,7 +198,23 @@ export function XmMotion() {
     }
 
     // inner pages: blocks rise as they arrive (styles only, so nothing React owns is rebuilt)
+    // React marks a node it has hydrated with a "__reactFiber" key: wait for the page's own nodes before
+    // touching their styles, or React finds attributes it did not render.
+    const hydrated = (el: Element | null) => !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber"));
     if (!isHome) {
+      let tries = 0;
+      const start = () => {
+        if (!alive) return;
+        if (!hydrated(document.querySelector(".cx-main > *")) && tries++ < 120) return void requestAnimationFrame(start);
+        innerReveals();
+      };
+      requestAnimationFrame(start);
+    }
+    let alive = true;
+    off.push(() => {
+      alive = false;
+    });
+    function innerReveals() {
       const ctx2 = gsap.context(() => {
         $$(".cx-main h1, .cx-main h2, .cx-main section > div > *").forEach((el) => {
           if (el.getBoundingClientRect().top < innerHeight * 0.9) return;

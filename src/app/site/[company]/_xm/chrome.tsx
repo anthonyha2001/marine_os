@@ -50,7 +50,6 @@ export function xmLinks(site: SiteData, base: string) {
     catalogue: site.showCatalogue && site.listings.length ? `${base}/catalogue` : null,
     gallery: site.showGallery && site.gallery.some((g) => g.published && g.imageId) ? `${base}/gallery` : null,
     contact: `${base}/contact`,
-    account: `${base}/account`,
   };
 }
 
@@ -130,9 +129,6 @@ export function XmChrome({ site, base, preview, children }: { site: SiteData; ba
             ))}
           </nav>
           <div className="cx-header__actions">
-            <a className="cx-link" href={l.account}>
-              My account
-            </a>
             <CxButton href={l.book} variant="accent">
               {l.bookLabel}
             </CxButton>
@@ -154,9 +150,6 @@ export function XmChrome({ site, base, preview, children }: { site: SiteData; ba
               <a href={n.href}>{n.label}</a>
             </li>
           ))}
-          <li>
-            <a href={l.account}>My account</a>
-          </li>
         </ul>
         <div className="cx-menu__foot">
           {site.phone && <a href={`tel:${site.phone.replace(/\s/g, "")}`}>{site.phone}</a>}
@@ -202,13 +195,9 @@ export function XmChrome({ site, base, preview, children }: { site: SiteData; ba
                     </a>
                   </li>
                 ))}
-                <li>
-                  <a className="cx-link" href={l.account}>
-                    My account
-                  </a>
-                </li>
               </ul>
             </div>
+            {(site.address || site.phone || wa || site.email || site.openingHours.length > 0) && (
             <div>
               <h3>Contact</h3>
               <ul>
@@ -241,6 +230,7 @@ export function XmChrome({ site, base, preview, children }: { site: SiteData; ba
                 ))}
               </ul>
             </div>
+            )}
           </div>
           <div className="cx-footer__word" aria-hidden="true">
             {Array.from(word.replace(/\s+/g, "")).map((c, i) => (

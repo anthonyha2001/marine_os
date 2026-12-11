@@ -25,7 +25,7 @@ export function XmHome({ site, base }: { site: SiteData; base: string }) {
   const l = xmLinks(site, base);
   const hero = slot(mediaUrl(site.heroImageId), site.heroTitle, XM_PHOTOS.hero);
   const about = slot(mediaUrl(site.aboutImageId), site.aboutTitle, XM_PHOTOS.about);
-  const close = slot(null, "", XM_PHOTOS.close);
+  const close = slot(null, "", XM_PHOTOS.steps[2]);
   const services = site.services.filter((s) => s.published).slice(0, 6);
   const shots = services.map((s, i) => slot(mediaUrl(s.imageId), s.title, XM_PHOTOS.services[i % XM_PHOTOS.services.length]));
   const words = site.heroTitle.trim().split(/\s+/);
@@ -36,7 +36,7 @@ export function XmHome({ site, base }: { site: SiteData; base: string }) {
     { title: "Repair and handover", text: "The work is done with genuine parts. You get the boat back with the invoice and the warranty on our work.", photo: XM_PHOTOS.steps[2] },
   ];
   const coast = [
-    { p: XM_PHOTOS.steps[2], speed: 1.2 },
+    { p: XM_PHOTOS.services[1], speed: 1.2 },
     { p: XM_PHOTOS.about, speed: 0.6 },
     { p: XM_PHOTOS.services[3], speed: 1.6 },
     { p: XM_PHOTOS.close, speed: 0.9 },
