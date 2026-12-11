@@ -8,6 +8,7 @@ import { SiteHeader } from "./site-header";
 import { ErChrome } from "./_er/chrome";
 import { XmChrome } from "./_xm/chrome";
 import { ACCENT, siteContext, whatsappLink } from "./site";
+import { businessData } from "./seo";
 
 export async function generateMetadata({ params }: LayoutProps<"/site/[company]">): Promise<Metadata> {
   const { company } = await params;
@@ -20,6 +21,11 @@ export async function generateMetadata({ params }: LayoutProps<"/site/[company]"
     icons: { icon: company === "eliche-radice" ? "/icons/favicon-48.png" : site.logo },
     ...(company === "xpert-marine" ? { other: { "site-kind": "other", "page-type": "service" } } : {}),
   };
+}
+
+/** schema.org facts about the business, for search results (D-089). "<" is escaped so no text can close the tag. */
+function BusinessData({ site }: { site: Parameters<typeof businessData>[0] }) {
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(businessData(site)).replace(/</g, "\\u003c") }} />;
 }
 
 async function Shell({ params, children }: { params: Promise<{ company: string }>; children: React.ReactNode }) {
@@ -53,6 +59,7 @@ async function Shell({ params, children }: { params: Promise<{ company: string }
   if (site.slug === "eliche-radice") {
     return (
       <ErChrome site={site} base={base} preview={preview}>
+        <BusinessData site={site} />
         {children}
       </ErChrome>
     );
@@ -61,6 +68,7 @@ async function Shell({ params, children }: { params: Promise<{ company: string }
   if (site.slug === "xpert-marine") {
     return (
       <XmChrome site={site} base={base} preview={preview}>
+        <BusinessData site={site} />
         {children}
       </XmChrome>
     );

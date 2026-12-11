@@ -1,10 +1,13 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { sitePageMetadata } from "../seo";
 import { CtaBand, Picture, SectionTitle } from "../blocks";
 import { siteContext } from "../site";
 import { ErPage } from "../_er/render";
 
-export const metadata: Metadata = { title: "About us" };
+export async function generateMetadata({ params }: { params: Promise<{ company: string }> }): Promise<Metadata> {
+  return sitePageMetadata((await params).company, "about", { title: "About us" });
+}
 
 async function About({ params }: { params: Promise<{ company: string }> }) {
   const { site, base, visible } = await siteContext(params);

@@ -49,8 +49,10 @@ export function XmHome({ site, base }: { site: SiteData; base: string }) {
       {/* ---------- hero ---------- */}
       <section className="cx-hero" aria-labelledby="hero-h">
         <div className="cx-hero__media">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="cx-hero__img" src={hero.src} srcSet={hero.srcSet} sizes="(orientation: portrait) 160vh, 100vw" alt={hero.alt} fetchPriority="high" />
+          <picture>
+            {hero.portrait && <source media="(orientation: portrait)" srcSet={hero.portrait} sizes="90vh" type="image/webp" />}
+            <img className="cx-hero__img" src={hero.src} srcSet={hero.srcSet} sizes="(orientation: portrait) 160vh, 100vw" alt={hero.alt} fetchPriority="high" />
+          </picture>
           <div className="cx-hero__shade" />
           <div className="cx-hero__grain" />
         </div>
@@ -293,8 +295,10 @@ export function XmHome({ site, base }: { site: SiteData; base: string }) {
       {/* ---------- final ---------- */}
       <section className="cx-final" aria-labelledby="final-h">
         <div className="cx-final__media">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={close.src} srcSet={close.srcSet} sizes="(orientation: portrait) 160vh, 100vw" alt={close.alt} loading="lazy" />
+          <picture>
+            {close.portrait && <source media="(orientation: portrait)" srcSet={close.portrait} sizes="90vh" type="image/webp" />}
+            <img src={close.src} srcSet={close.srcSet} sizes="(orientation: portrait) 160vh, 100vw" alt={close.alt} loading="lazy" />
+          </picture>
         </div>
         <div className="cx-final__content">
           <div className="cx-wrap">

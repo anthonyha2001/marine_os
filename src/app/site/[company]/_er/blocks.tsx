@@ -10,6 +10,7 @@ import { BookingForm, ContactForm } from "../forms";
 import { whatsappLink } from "../site";
 import { Arrow } from "../_xm/chrome";
 import type { Photo } from "../_xm/photos";
+import { StandIn } from "../_xm/stand-in";
 import { CountUp } from "./motion";
 import { SnapGallery } from "./gallery";
 import { Button, Heading, Section, TitleLines, img, list, resolveLink, toneOf, videoSource } from "./parts";
@@ -31,8 +32,7 @@ function Picture({ own, fallback, className, sizes = "(orientation: portrait) 16
     // eslint-disable-next-line @next/next/no-img-element -- photos served by /site-media
     <img src={own} alt={alt} className={className} loading={priority ? "eager" : "lazy"} decoding="async" />
   ) : (
-    // eslint-disable-next-line @next/next/no-img-element -- licensed stand-in, served from /site-photos
-    <img src={fallback.src} srcSet={fallback.srcSet} sizes={sizes} alt={alt || fallback.alt} className={className} loading={priority ? "eager" : "lazy"} decoding="async" fetchPriority={priority ? "high" : undefined} />
+    <StandIn photo={fallback} sizes={sizes} alt={alt || fallback.alt} className={className} priority={priority} fullScreen={sizes.includes("orientation: portrait")} />
   );
 }
 

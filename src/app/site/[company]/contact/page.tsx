@@ -1,12 +1,15 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { sitePageMetadata } from "../seo";
 import { Clock, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
 import { PageHero } from "../blocks";
 import { ContactForm } from "../forms";
 import { siteContext, whatsappLink } from "../site";
 import { ErPage } from "../_er/render";
 
-export const metadata: Metadata = { title: "Contact" };
+export async function generateMetadata({ params }: { params: Promise<{ company: string }> }): Promise<Metadata> {
+  return sitePageMetadata((await params).company, "contact", { title: "Contact" });
+}
 
 async function Contact({ params }: { params: Promise<{ company: string }> }) {
   const { site, base, visible } = await siteContext(params);

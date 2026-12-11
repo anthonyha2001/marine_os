@@ -1,12 +1,15 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { sitePageMetadata } from "../seo";
 import { notFound } from "next/navigation";
 import { Search } from "lucide-react";
 import { CtaBand, PageHero, ProductGrid } from "../blocks";
 import { siteContext } from "../site";
 import { ErPage } from "../_er/render";
 
-export const metadata: Metadata = { title: "Catalogue" };
+export async function generateMetadata({ params }: { params: Promise<{ company: string }> }): Promise<Metadata> {
+  return sitePageMetadata((await params).company, "catalogue", { title: "Catalogue" });
+}
 
 async function Catalogue({ params, searchParams }: { params: Promise<{ company: string }>; searchParams: Promise<{ q?: string }> }) {
   const [{ site, base, visible }, { q = "" }] = await Promise.all([siteContext(params), searchParams]);

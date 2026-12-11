@@ -102,7 +102,7 @@ export function ErChrome({ site, base, preview, children }: { site: SiteData; ba
         <div className="cx-curtain__panel" />
         <div className="cx-curtain__logo">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={site.logo} alt="" />
+          <img src={site.logo} alt="" width={1151} height={400} />
         </div>
       </div>
 
@@ -113,7 +113,7 @@ export function ErChrome({ site, base, preview, children }: { site: SiteData; ba
           <a className="cx-logo" href={home} aria-label={`${site.name}, home`}>
             <span className="er-logo">
               {/* eslint-disable-next-line @next/next/no-img-element -- the company's own logo file */}
-              <img src={site.logo} alt="" />
+              <img src={site.logo} alt="" width={1151} height={400} />
             </span>
             <span className="er-logo__name">{site.name}</span>
           </a>

@@ -1,10 +1,13 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { sitePageMetadata } from "../seo";
 import { notFound } from "next/navigation";
 import { siteContext } from "../site";
 import { ErAccount } from "../_er/render";
 
-export const metadata: Metadata = { title: "My account" };
+export async function generateMetadata({ params }: { params: Promise<{ company: string }> }): Promise<Metadata> {
+  return sitePageMetadata((await params).company, "account", { title: "My account", description: "Your boats, work in progress, invoices and messages in one place: sign in or create your account." });
+}
 
 async function Account({ params }: { params: Promise<{ company: string }> }) {
   const { site, base, visible } = await siteContext(params);

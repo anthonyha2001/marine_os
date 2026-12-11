@@ -1,0 +1,3 @@
+// Generated (D-089): the portrait crops (3:4, WebP) made for each stand-in photograph, by width. Phones held
+// upright show only the middle of a wide photo, so they load these instead of the whole landscape file.
+export const PORTRAIT_CROPS: Record<string, number[]> = {"f111626724":[480],"f121619627":[480,720,960],"f139223808":[480,720,960],"f145867406":[480,720,960],"f17669021":[480],"f179235571":[480,720],"f186390721":[480,720,960],"f19187318":[480],"f30154457":[480,720,960],"f31622000":[480,720,960],"f35800025":[480,720,960],"f44986353":[480],"f496447":[480],"f50850971":[480,720,960],"f73825882":[480,720,960],"f8688463":[480,720,960],"f91996030":[480,720,960]};

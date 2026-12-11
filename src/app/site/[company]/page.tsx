@@ -6,6 +6,11 @@ import { CtaBand, Highlights, Picture, ProductGrid, SectionTitle, ServiceGrid } 
 import { siteContext } from "./site";
 import { ErPage } from "./_er/render";
 import { XmHome } from "./_xm/home";
+import { sitePageMetadata } from "./seo";
+
+export async function generateMetadata({ params }: { params: Promise<{ company: string }> }) {
+  return sitePageMetadata((await params).company, "");
+}
 
 async function Home({ params }: { params: Promise<{ company: string }> }) {
   const { site, base, visible } = await siteContext(params);

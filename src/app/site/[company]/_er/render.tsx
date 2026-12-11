@@ -8,6 +8,7 @@ import { ErBlock } from "./blocks";
 import { AccountForms } from "./account-forms";
 import { Button, Heading, Section, img } from "./parts";
 import { bannerPhoto } from "./photos";
+import { StandIn } from "../_xm/stand-in";
 import { ErScenes } from "./scenes";
 import { emptyCollection } from "./empty";
 
@@ -75,8 +76,7 @@ function SmallHero({ eyebrow, title, slug }: { eyebrow: string; title: string; s
   return (
     <section className="er-banner er-banner--short" data-er-banner="" aria-labelledby="er-banner-title">
       <div className="er-banner__media">
-        {/* eslint-disable-next-line @next/next/no-img-element -- licensed stand-in */}
-        <img className="er-banner__img" src={p.src} srcSet={p.srcSet} sizes="(orientation: portrait) 160vh, 100vw" alt={p.alt} fetchPriority="high" />
+        <StandIn photo={p} className="er-banner__img" sizes="(orientation: portrait) 160vh, 100vw" priority fullScreen />
         <div className="er-banner__shade" />
       </div>
       <div className="er-banner__content">

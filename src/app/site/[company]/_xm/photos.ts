@@ -2,16 +2,25 @@
 // Wikimedia Commons with the design skill's photo search, each shown only where the company has not
 // uploaded its own picture in Marketing → Website, and credited in the footer while it shows.
 
+import { PORTRAIT_CROPS } from "./photo-crops";
+
 const DIR = "/site-photos/img";
 
-export type Photo = { src: string; srcSet: string; alt: string; by: string; licence: string; standIn: true };
+/**
+ * src and srcSet are WebP (D-089: about half the JPEG weight); jpg is the largest JPEG, for link previews;
+ * portrait is a srcSet of 3:4 crops for phones held upright (see photo-crops.ts), empty when there are none.
+ */
+export type Photo = { src: string; srcSet: string; jpg: string; portrait: string; alt: string; by: string; licence: string; standIn: true };
 
 export function photo(id: string, sizes: number[], alt: string, by: string, licence: string): Photo {
   const files = sizes.map((w) => ({ w, file: w === 0 ? `${DIR}/photo-${id}.jpg` : `${DIR}/photo-${id}-${w}.jpg` }));
   const largest = files[files.length - 1];
+  const webp = (f: string) => f.replace(/\.jpg$/, ".webp");
   return {
-    src: largest.file,
-    srcSet: files.map((f) => `${f.file} ${f.w === 0 ? 1280 : f.w}w`).join(", "),
+    src: webp(largest.file),
+    srcSet: files.map((f) => `${webp(f.file)} ${f.w === 0 ? 1280 : f.w}w`).join(", "),
+    jpg: largest.file,
+    portrait: (PORTRAIT_CROPS[id] ?? []).map((w) => `${DIR}/photo-${id}-p${w}.webp ${w}w`).join(", "),
     alt,
     by,
     licence,
@@ -37,9 +46,9 @@ export const XM_PHOTOS = {
 };
 
 /** One picture slot: the company's own upload when there is one, else the stand-in. */
-export type Slot = { src: string; srcSet?: string; alt: string; standIn: boolean; credit?: string };
+export type Slot = { src: string; srcSet?: string; portrait?: string; alt: string; standIn: boolean; credit?: string };
 
 export function slot(own: string | null, ownAlt: string, fallback: Photo): Slot {
   if (own) return { src: own, alt: ownAlt, standIn: false };
-  return { src: fallback.src, srcSet: fallback.srcSet, alt: fallback.alt, standIn: true, credit: `${fallback.alt.split(",")[0]}: ${fallback.by}, ${fallback.licence}` };
+  return { src: fallback.src, srcSet: fallback.srcSet, portrait: fallback.portrait, alt: fallback.alt, standIn: true, credit: `${fallback.alt.split(",")[0]}: ${fallback.by}, ${fallback.licence}` };
 }

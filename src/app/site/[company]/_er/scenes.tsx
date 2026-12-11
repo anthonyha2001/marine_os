@@ -42,23 +42,33 @@ export function ErScenes() {
     const intro = gsap.timeline({ paused: true });
     let alive = true;
 
-    document.fonts.ready.then(() => {
+    // D-089: the scenes are set up in short steps with a pause between them, so a phone stays responsive while
+    // they are made (one long block was over a second of frozen page); what they do is unchanged.
+    const step = () => new Promise<void>((r) => setTimeout(r, 0));
+    document.fonts.ready.then(async () => {
       if (!alive) return;
       ctx.add(() => {
         heroIntro(intro);
-        $$("[data-split]").forEach((h) => {
-          const split = room(SplitText.create(h, { type: "lines", mask: "lines" }));
-          gsap.from(split.lines, { yPercent: 110, duration: 1.3, ease: EXPO, stagger: 0.09, scrollTrigger: { trigger: h, start: "top 88%" } });
-        });
         $$("[data-reveal]").forEach((el) => gsap.from(el, { y: 40, opacity: 0, duration: 1.2, ease: EXPO, scrollTrigger: { trigger: el, start: "top 90%" } }));
         $$("[data-stagger]").forEach((el) =>
           gsap.from(el.children, { y: 60, opacity: 0, duration: 1.2, ease: EXPO, stagger: 0.08, scrollTrigger: { trigger: el, start: "top 85%" } }),
         );
-        clipScene();
-        pointsScene();
-        phoneScene();
-        footerScene();
       });
+      for (const h of $$("[data-split]")) {
+        await step();
+        if (!alive) return;
+        ctx.add(() => {
+          const split = room(SplitText.create(h, { type: "lines", mask: "lines" }));
+          gsap.from(split.lines, { yPercent: 110, duration: 1.3, ease: EXPO, stagger: 0.09, scrollTrigger: { trigger: h, start: "top 88%" } });
+        });
+      }
+      for (const scene of [clipScene, pointsScene, phoneScene, footerScene]) {
+        await step();
+        if (!alive) return;
+        ctx.add(scene);
+      }
+      await step();
+      if (!alive) return;
       if (!calm) {
         mm.add("(min-width: 1024px)", () => {
           heroScroll(true);
@@ -97,7 +107,14 @@ export function ErScenes() {
       const hero = $("[data-er-hero], [data-er-banner]");
       if (!hero) return;
       const img = $(".cx-hero__img, .er-banner__img", hero);
-      const chars = $$(".er-tl", hero).flatMap((l) => room(SplitText.create(l, { type: "lines,chars", mask: "lines", charsClass: "cx-char" })).chars);
+      const lines = $$(".er-tl", hero);
+      const chars = lines.flatMap((l) => room(SplitText.create(l, { type: "lines,chars", mask: "lines", charsClass: "cx-char" })).chars);
+      // SplitText names each split line; a plain span may not carry a name, so the heading takes the whole title
+      const title = lines[0]?.closest("h1, h2");
+      if (title) {
+        title.setAttribute("aria-label", lines.map((l) => l.getAttribute("aria-label") ?? l.textContent ?? "").join(" ").replace(/\s+/g, " ").trim());
+        lines.forEach((l) => l.removeAttribute("aria-label"));
+      }
       gsap.set($$("[data-hero-in]", hero), { visibility: "visible" });
       if (img) tl.from(img, { scale: 1.3, duration: 2.4, ease: EXPO }, 0);
       tl.from(chars, { yPercent: 115, rotate: 5, duration: 1.3, ease: EXPO, stagger: 0.02 }, 0.1).from($$("[data-hero-fade]", hero), { y: 30, opacity: 0, duration: 1.1, ease: EXPO, stagger: 0.08 }, 0.5);

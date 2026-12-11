@@ -1,11 +1,13 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { sitePageMetadata } from "../seo";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { businessToday } from "@/lib/dates";
 import { publicFleet } from "@/lib/data/rentals";
 import { siteContext } from "../site";
 import { ER_PHOTOS } from "../_er/photos";
+import { StandIn } from "../_xm/stand-in";
 import { ErScenes } from "../_er/scenes";
 import { XM_VARS } from "../_er/xm-vars";
 import { RentalBoard } from "./board";
@@ -15,7 +17,9 @@ import "./rentals.css";
 // The Rentals page of a company's website (D-080, D-083): shown only when "Boat rentals" is ticked in
 // Marketing → Website. It uses the Eliche Radice block styles; on Xpert Marine they take that site's colours.
 
-export const metadata: Metadata = { title: "Boat rental" };
+export async function generateMetadata({ params }: { params: Promise<{ company: string }> }): Promise<Metadata> {
+  return sitePageMetadata((await params).company, "rentals", { title: "Boat rental", description: "Choose a boat, a day or a few hours: the price shows at once and a free boat can be booked online. Nothing is paid online." });
+}
 
 
 type Props = { params: Promise<{ company: string }>; searchParams: Promise<{ boat?: string }> };
@@ -34,8 +38,7 @@ async function Rentals({ params, searchParams }: Props) {
     <div className="cx-home" style={site.slug === "eliche-radice" ? undefined : XM_VARS}>
       <section className="er-banner er-banner--short" data-er-banner="" aria-labelledby="er-banner-title">
         <div className="er-banner__media">
-          {/* eslint-disable-next-line @next/next/no-img-element -- licensed stand-in */}
-          <img className="er-banner__img" src={banner.src} srcSet={banner.srcSet} sizes="(orientation: portrait) 160vh, 100vw" alt={banner.alt} fetchPriority="high" />
+          <StandIn photo={banner} className="er-banner__img" sizes="(orientation: portrait) 160vh, 100vw" priority fullScreen />
           <div className="er-banner__shade" />
         </div>
         <div className="er-banner__content">

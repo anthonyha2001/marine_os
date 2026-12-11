@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { sitePageMetadata } from "../seo";
 import { notFound } from "next/navigation";
 import { CtaBand, PageHero, Picture } from "../blocks";
 import { siteContext } from "../site";
@@ -11,7 +12,9 @@ import { XM_VARS } from "../_er/xm-vars";
 import { mediaUrl } from "@/lib/data/website";
 import "../_er/er-cinema.css";
 
-export const metadata: Metadata = { title: "Gallery" };
+export async function generateMetadata({ params }: { params: Promise<{ company: string }> }): Promise<Metadata> {
+  return sitePageMetadata((await params).company, "gallery", { title: "Gallery" });
+}
 
 async function Gallery({ params }: { params: Promise<{ company: string }> }) {
   const { site, base, visible } = await siteContext(params);
@@ -27,8 +30,10 @@ async function Gallery({ params }: { params: Promise<{ company: string }> }) {
       <div className="cx-home" style={XM_VARS}>
         <section className="er-banner er-banner--short" data-er-banner="" aria-labelledby="er-banner-title">
           <div className="er-banner__media">
-            {/* eslint-disable-next-line @next/next/no-img-element -- licensed stand-in */}
-            <img className="er-banner__img" src={shown[0]?.src ?? banner.src} srcSet={shown[0] ? undefined : banner.srcSet} sizes="(orientation: portrait) 160vh, 100vw" alt="" fetchPriority="high" />
+            <picture>
+              {!shown[0] && <source media="(orientation: portrait)" srcSet={banner.portrait} sizes="90vh" type="image/webp" />}
+              <img className="er-banner__img" src={shown[0]?.src ?? banner.src} srcSet={shown[0] ? undefined : banner.srcSet} sizes="(orientation: portrait) 160vh, 100vw" alt="" fetchPriority="high" />
+            </picture>
             <div className="er-banner__shade" />
           </div>
           <div className="er-banner__content">

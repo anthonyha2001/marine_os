@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { sitePageMetadata } from "../seo";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { CalendarCheck, Phone } from "lucide-react";
@@ -10,7 +11,9 @@ import { BookingForm } from "../forms";
 import { siteContext } from "../site";
 import { ErPage } from "../_er/render";
 
-export const metadata: Metadata = { title: "Book a service" };
+export async function generateMetadata({ params }: { params: Promise<{ company: string }> }): Promise<Metadata> {
+  return sitePageMetadata((await params).company, "book", { title: "Book a service" });
+}
 
 async function Book({ params }: { params: Promise<{ company: string }> }) {
   const { site, base, visible } = await siteContext(params);

@@ -5,10 +5,13 @@ import { SESSION_COOKIE, verifySession } from "@/lib/session-token";
 import { siteForHost } from "@/lib/site-domains";
 
 const PUBLIC_PATHS = ["/login"];
+// For search engines (D-089): which pages may be indexed and where the public websites' pages are. No data.
+const CRAWLER_FILES = ["/robots.txt", "/sitemap.xml"];
 
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const site = siteForHost(request.headers.get("host"));
+  if (CRAWLER_FILES.includes(pathname)) return NextResponse.next();
   if (site) {
     if (pathname.startsWith("/site-media/") || pathname.startsWith("/_next/") || pathname.startsWith("/logos/") || pathname.startsWith("/icons/")) return NextResponse.next();
     return NextResponse.rewrite(new URL(`/site/${site}${pathname === "/" ? "" : pathname}${search}`, request.url));
