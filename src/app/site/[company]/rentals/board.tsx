@@ -1,17 +1,17 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { Sailboat, Star } from "lucide-react";
+import { Clock, Sailboat, Star } from "lucide-react";
 import { freeOn, searchBoats, type BoatSearch } from "@/lib/rental-search";
 import { BoatSearchBar, emptySearch } from "./search";
-import { BookingForm, SailIn, show, useBooking, type RentalMe } from "./booking";
+import { SailIn, show, type RentalMe } from "./booking";
 import { SaveHeart, useSaved } from "./saved";
 import type { PublicRentals } from "@/lib/data/rentals";
-import { clash, hoursOn, hm, rentalUsd, timeOf } from "@/lib/rentals";
+import { byTheHour, clash, hoursOn, hm, rentalUsd, timeOf } from "@/lib/rentals";
 
-// The website's rental fleet and booking form (D-083, D-085, D-086), also in the customer app. A boat's card opens
-// its own page (D-103) when `boatBase` is given; "Book this boat" fills the form below.
+// The website's rental fleet (D-083, D-085, D-086), also in the customer app: the search, then a card per boat.
+// Booking happens only on the boat's own page (D-103, D-104): the card opens it, with the day searched for.
 
 const usd = rentalUsd;
 const wk = new Intl.DateTimeFormat("en-GB", { weekday: "narrow", timeZone: "UTC" });
@@ -20,26 +20,17 @@ const STRIP = 14;
 
 export type { RentalMe };
 
-export function RentalBoard({ slug, data, tomorrow, boat: firstBoat, me, boatBase }: { slug: string; data: PublicRentals; tomorrow: string; boat?: string; me?: RentalMe; boatBase?: string }) {
-  const bk = useBooking(data, firstBoat);
-  const { boats, rules, searchRules, held } = bk;
-  const formRef = useRef<HTMLDivElement>(null);
-  // D-101: the search above the boats; a chosen day also fills in the booking form
+export function RentalBoard({ data, tomorrow, boatBase }: { data: PublicRentals; tomorrow: string; boatBase: string }) {
+  const { fleet: boats, rules } = data;
+  const searchRules = { openFrom: rules.openFrom, openTo: rules.openTo, week: rules.week, dates: rules.dates };
+  const held = (b: (typeof boats)[number]) => b.taken.map((t) => ({ ...t, status: "CONFIRMED" }));
+  // D-101: the search above the boats; a chosen day goes with the boat to its page
   const [search, setSearch] = useState<BoatSearch>(emptySearch);
   // D-103: boats saved on this device (the heart); "Saved" shows only them
   const { saved } = useSaved();
   const [savedOnly, setSavedOnly] = useState(false);
   const mine = boats.filter((b) => saved.includes(b.id));
   const shown = searchBoats(boats, search, searchRules).filter((b) => !savedOnly || saved.includes(b.id));
-  const book = rules.instantBook;
-  const pick = (id: string) => {
-    bk.setBoatId(id);
-    if (search.day) {
-      bk.setStart(search.day);
-      bk.setEnd(search.day);
-    }
-    formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
   const strip = Array.from({ length: STRIP }, (_, i) => plus(tomorrow, i));
 
   return (
@@ -65,7 +56,8 @@ export function RentalBoard({ slug, data, tomorrow, boat: firstBoat, me, boatBas
         {shown.map((b) => {
           const dayFree = search.day ? freeOn(b, search.day, searchRules) : null;
           const free = strip.filter((d) => hoursOn(d, rules) && !clash({ start: d, end: d }, held(b))).length;
-          const page = boatBase ? `${boatBase}/${b.id}${search.day ? `?day=${search.day}` : ""}` : null;
+          const page = `${boatBase}/${b.id}${search.day ? `?day=${search.day}` : ""}`;
+          const hourly = byTheHour(b);
           const media = (
             <>
               {b.imageId ? (
@@ -82,16 +74,19 @@ export function RentalBoard({ slug, data, tomorrow, boat: firstBoat, me, boatBas
           return (
             <article key={b.id} className="rn-boat rn-boat--in">
               <SaveHeart id={b.id} name={b.name} className="rn-heart--card" />
-              {page ? (
-                <Link href={page} className="rn-boat__media" aria-label={`See ${b.name}: photos, hours free and reviews`} data-cursor="View">
-                  {media}
-                </Link>
-              ) : (
-                <div className="rn-boat__media">{media}</div>
-              )}
+              <Link href={page} className="rn-boat__media" aria-label={`See ${b.name}: photos, free days and hours, reviews`} data-cursor="View">
+                {media}
+              </Link>
               <div className="rn-boat__body">
                 <p className="rn-boat__meta">{[b.kind, b.length, b.guests && `${b.guests} guests`].filter(Boolean).join(" · ")}</p>
-                <h3 className="rn-boat__name">{page ? <Link href={page}>{b.name}</Link> : b.name}</h3>
+                <h3 className="rn-boat__name">
+                  <Link href={page}>{b.name}</Link>
+                </h3>
+                {/* How it can be rented, said plainly: by the hour is chosen on the boat's page */}
+                <p className={`rn-how ${hourly ? "rn-how--hours" : ""}`}>
+                  <Clock aria-hidden />
+                  {hourly ? "By the hour or the day: choose your hours on the boat's page" : "By the day"}
+                </p>
                 {b.rating.count > 0 && (
                   <p className="rn-rating">
                     <Star aria-hidden /> <strong>{b.rating.average?.toFixed(1)}</strong>
@@ -147,37 +142,18 @@ export function RentalBoard({ slug, data, tomorrow, boat: firstBoat, me, boatBas
                   )}
                   <span>Next two weeks, from {show(tomorrow)}</span>
                 </p>
-                <div className="rn-boat__acts">
-                  <button type="button" className="cx-btn cx-btn--accent" onClick={() => pick(b.id)} data-magnetic="0.3">
-                    <span className="cx-roll">
-                      <span>{book ? "Book this boat" : "Request this boat"}</span>
-                      <span aria-hidden="true">{book ? "Book this boat" : "Request this boat"}</span>
-                    </span>
-                  </button>
-                  {page && (
-                    <Link href={page} className="rn-more">
-                      See the boat
-                      <span aria-hidden="true">→</span>
-                    </Link>
-                  )}
-                </div>
+                <Link href={page} className="cx-btn cx-btn--accent" data-magnetic="0.3">
+                  <span className="cx-roll">
+                    <span>{hourly ? "See hours and book" : "See days and book"}</span>
+                    <span aria-hidden="true">{hourly ? "See hours and book" : "See days and book"}</span>
+                  </span>
+                </Link>
               </div>
             </article>
           );
         })}
       </div>
 
-      <div ref={formRef} id="request" className="rn-request" data-reveal="">
-        <div>
-          <h2 className="rn-request__title">{book ? "Book a boat" : "Request to book"}</h2>
-          <p className="rn-request__lead">
-            {book
-              ? "Choose the boat, the day or the hours. If it is free, it is booked for you at once. Nothing is paid online: you pay at pick-up."
-              : "Choose the boat and your days. We call you to confirm; the boat is yours from then. Nothing is paid online."}
-          </p>
-        </div>
-        <BookingForm slug={slug} bk={bk} tomorrow={tomorrow} me={me} />
-      </div>
     </>
   );
 }

@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { sitePageMetadata } from "../seo";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { businessToday } from "@/lib/dates";
 import { publicFleet } from "@/lib/data/rentals";
@@ -35,7 +35,8 @@ async function Rentals({ params, searchParams }: Props) {
   const today = businessToday();
   const tomorrow = new Date(Date.parse(`${today}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
   const data = await publicFleet(site.slug, today);
-  const { boat } = await searchParams; // from a boat on the Charter page: that boat is chosen in the form
+  const { boat } = await searchParams; // older links to one boat (Charter page, D-083): booking is on the boat's page now
+  if (boat && data.fleet.some((b) => b.id === boat)) redirect(`${base}/rentals/${boat}`);
   const banner = ER_PHOTOS.sea;
   return (
     <div className="cx-home" style={site.slug === "eliche-radice" ? undefined : XM_VARS}>
@@ -59,7 +60,7 @@ async function Rentals({ params, searchParams }: Props) {
       <section className="er-sec er-sec--light">
         <div className="cx-wrap">
           {data.fleet.length ? (
-            <RentalBoard slug={site.slug} data={data} tomorrow={tomorrow} boat={boat} boatBase={`${base}/rentals`} />
+            <RentalBoard data={data} tomorrow={tomorrow} boatBase={`${base}/rentals`} />
           ) : (
             <div className="er-head">
               <h2 className="er-h2">The fleet is on its way</h2>

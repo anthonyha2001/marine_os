@@ -2,7 +2,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { businessToday } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { publicBoatPage, publicFleet, rentalBoatCompany } from "@/lib/data/rentals";
 import { BoatPage } from "../../site/[company]/rentals/boat-page";
 import { COMPANIES, isCompanySlug, type CompanySlug } from "@/lib/permissions";
@@ -13,7 +13,7 @@ import "../../site/[company]/rentals/rentals.css";
 // Rent in the customer app (D-090): the boats of every company that has rentals turned on, booked with the
 // website's own form and rules. Signed in, the form is filled in and the booking goes on the customer's account.
 
-export async function AppRent({ base, company, boat, me }: { base: string; company?: string; boat?: string; me?: RentalMe }) {
+export async function AppRent({ base, company, boat }: { base: string; company?: string; boat?: string }) {
   await connection(); // free days and "tomorrow" depend on today
   const open = (await prisma.websiteSettings.findMany({ where: { showRentals: true }, select: { company: { select: { slug: true } } } }))
     .map((s) => s.company.slug)
@@ -22,6 +22,8 @@ export async function AppRent({ base, company, boat, me }: { base: string; compa
   const tomorrow = new Date(Date.parse(`${today}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
   const fleets = (await Promise.all(open.map(async (slug) => ({ slug, data: await publicFleet(slug, today) })))).filter((f) => f.data.fleet.length > 0);
   if (!fleets.length) return <Anchored>No boat is open for booking right now. Message us and we&apos;ll tell you when they are.</Anchored>;
+  // a link to one boat: booking is on its page (D-104)
+  if (boat && fleets.some((f) => f.data.fleet.some((b) => b.id === boat))) redirect(`${base}/${boat}`);
   const chosen = fleets.find((f) => f.slug === company) ?? fleets[0];
   return (
     <div className="app-rent">
@@ -39,7 +41,7 @@ export async function AppRent({ base, company, boat, me }: { base: string; compa
           ))}
         </nav>
       )}
-      <RentalBoard key={chosen.slug} slug={chosen.slug} data={chosen.data} tomorrow={tomorrow} boat={boat} me={me} boatBase={base} />
+      <RentalBoard key={chosen.slug} data={chosen.data} tomorrow={tomorrow} boatBase={base} />
     </div>
   );
 }

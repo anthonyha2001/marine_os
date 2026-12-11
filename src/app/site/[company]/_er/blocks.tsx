@@ -510,7 +510,7 @@ async function Charter({ d, ctx }: { d: Row; ctx: Ctx }) {
               {fleet.map((b) => {
                 const bp = img(b.imageId);
                 return (
-                  <Link key={b.id} href={`${ctx.base}/rentals?boat=${b.id}#request`} className="er-yacht er-yacht--link" data-cursor="Book">
+                  <Link key={b.id} href={`${ctx.base}/rentals/${b.id}`} className="er-yacht er-yacht--link" data-cursor="Book">
                     <div className="er-yacht__img">
                       {bp ? (
                         // eslint-disable-next-line @next/next/no-img-element
