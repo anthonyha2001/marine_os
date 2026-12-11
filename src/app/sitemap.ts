@@ -25,8 +25,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       if (site.showCatalogue && site.listings.length) paths.add("catalogue");
       if (site.showGallery && site.gallery.some((g) => g.published)) paths.add("gallery");
     }
-    for (const path of paths) out.push({ url: siteUrl(company, path), changeFrequency: "weekly", priority: path === "" ? 1 : 0.7 });
     if (site.slug === "eliche-radice") paths.add("propeller-guide");
+    for (const path of paths) out.push({ url: siteUrl(company, path), changeFrequency: "weekly", priority: path === "" ? 1 : 0.7 });
     if (site.slug === "eliche-radice") for (const sv of site.services) if (sv.published) out.push({ url: siteUrl(company, `services/${sv.slug}`), changeFrequency: "monthly", priority: 0.6 });
     if (site.showCatalogue) for (const l of site.listings) out.push({ url: siteUrl(company, `catalogue/${encodeURIComponent(l.code)}`), changeFrequency: "monthly", priority: 0.4 });
   }
