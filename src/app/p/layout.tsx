@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Customer portal · Xpert Marine & El
 /** Customer-facing pages (private links): both companies' logos, no staff menus. */
 export default function PortalLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div data-company="xpert-marine" className="min-h-screen bg-background">
+    <div data-company="xpert-marine" className="min-h-screen overflow-x-clip bg-background">
       <OfflineNote />
       <header className="border-b border-border bg-surface">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
