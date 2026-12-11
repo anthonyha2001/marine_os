@@ -2,6 +2,8 @@
 
 import { useActionState, useRef, useState } from "react";
 import { Sailboat } from "lucide-react";
+import { freeOn, searchBoats, type BoatSearch } from "@/lib/rental-search";
+import { BoatSearchBar, emptySearch } from "./search";
 import { requestRental, type RentalRequestState } from "@/lib/actions/rentals";
 import type { PublicRentals } from "@/lib/data/rentals";
 import { MAX_RENTAL_DAYS, byTheHour, clash, closedDayProblem, hoursOn, freeStarts, hm, hourChoices, hoursPrice, minutesOf, quote, rentalDays, rentalUsd, timeOf } from "@/lib/rentals";
@@ -36,6 +38,10 @@ export function RentalBoard({ slug, data, tomorrow, boat: firstBoat, me }: { slu
   const [who, setWho] = useState({ name: me?.name ?? "", phone: me?.phone ?? "", email: me?.email ?? "", note: "" });
   const bind = (k: keyof typeof who) => ({ value: who[k], onChange: (e: { target: { value: string } }) => setWho((w) => ({ ...w, [k]: e.target.value })) });
   const formRef = useRef<HTMLDivElement>(null);
+  // D-101: the search above the boats; a chosen day also fills in the booking form
+  const [search, setSearch] = useState<BoatSearch>(emptySearch);
+  const searchRules = { openFrom: rules.openFrom, openTo: rules.openTo, week: rules.week, dates: rules.dates };
+  const shown = searchBoats(boats, search, searchRules);
   const boat = boats.find((b) => b.id === boatId);
   const usual = { from: rules.openFrom, to: rules.openTo };
   const open = (start && hoursOn(start, rules)) || { from: 0, to: 0 };
@@ -61,17 +67,32 @@ export function RentalBoard({ slug, data, tomorrow, boat: firstBoat, me }: { slu
   const cta = book ? "Book now" : "Send my request";
   const pick = (id: string) => {
     setBoatId(id);
+    if (search.day) {
+      setStart(search.day);
+      setEnd(search.day);
+    }
     formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
   const strip = Array.from({ length: STRIP }, (_, i) => plus(tomorrow, i));
 
   return (
     <>
+      {boats.length > 0 && <BoatSearchBar boats={boats} search={search} setSearch={setSearch} shown={shown.length} tomorrow={tomorrow} />}
+      {shown.length === 0 && (
+        <div className="rn-none">
+          <SailIn />
+          <p>No boat fits all of that. Try another day, fewer guests or a higher price.</p>
+          <button type="button" className="rn-reset" onClick={() => setSearch(emptySearch)}>
+            Clear the search
+          </button>
+        </div>
+      )}
       <div className="rn-fleet" data-stagger="">
-        {boats.map((b) => {
+        {shown.map((b) => {
+          const dayFree = search.day ? freeOn(b, search.day, searchRules) : null;
           const free = strip.filter((d) => hoursOn(d, rules) && !clash({ start: d, end: d }, held(b))).length;
           return (
-            <article key={b.id} className="rn-boat">
+            <article key={b.id} className="rn-boat rn-boat--in">
               <div className="rn-boat__media">
                 {b.imageId ? (
                   // eslint-disable-next-line @next/next/no-img-element -- the company's own website picture
@@ -85,6 +106,7 @@ export function RentalBoard({ slug, data, tomorrow, boat: firstBoat, me }: { slu
               <div className="rn-boat__body">
                 <p className="rn-boat__meta">{[b.kind, b.length, b.guests && `${b.guests} guests`].filter(Boolean).join(" · ")}</p>
                 <h3 className="rn-boat__name">{b.name}</h3>
+                {dayFree && <p className={`rn-free rn-free--${dayFree}`}>{dayFree === "all-day" ? `Free all day, ${show(search.day!)}` : `Some hours free, ${show(search.day!)}`}</p>}
                 {b.description && <p className="rn-boat__text">{b.description}</p>}
                 <p className="rn-boat__price">
                   <strong>{usd(b.dayPrice)}</strong> a day

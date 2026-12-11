@@ -3,6 +3,7 @@ import { Arrow, CxButton, xmLinks } from "./chrome";
 import { XM_PHOTOS, slot } from "./photos";
 import { HomeScenes } from "./scenes";
 import { IntentChoice } from "./intent";
+import { appLink, type AppBrand } from "@/lib/app-brand";
 
 // Xpert Marine home page, cinematic direction (D-081). The scenes, top to bottom (motion in ./motion.tsx):
 //  hero       the photograph settles, the headline rises letter by letter; scrolling frames it like a still
@@ -77,7 +78,7 @@ export function XmHome({ site, base }: { site: SiteData; base: string }) {
                   {site.heroText}
                 </p>
                 {l.rentals ? (
-                  <IntentChoice work={l.book} rent={l.rentals} />
+                  <IntentChoice work={appLink("/p/start?for=boat", site.slug as AppBrand)} rent={appLink("/p/start?for=rent", site.slug as AppBrand)} />
                 ) : (
                   <div className="cx-hero__btns" data-hero-fade>
                     <CxButton href={l.book} variant="accent">

@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { cardClass } from "@/components/ui";
 import { signedInToken } from "@/lib/customer-session";
@@ -9,6 +8,7 @@ import { rentingCompanies } from "@/lib/data/customer-interface";
 import { APP_META } from "../_app/meta";
 import { appBrand } from "@/lib/data/app-brand";
 import { Door } from "../_app/door";
+import { AccountTabs } from "../_app/account-tabs";
 import { AskLinkForm, SignInForm } from "../_app/forms";
 import { Loading } from "../_app/motion";
 
@@ -32,12 +32,9 @@ async function SignIn({ searchParams }: Props) {
       <div className="mx-auto flex max-w-md flex-col gap-6 px-4 pb-16 pt-8">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-navy">Sign in</h1>
-          <p className="mt-1 text-sm text-muted">
-            New here?{" "}
-            <Link href={`/p/join${q}`} className="font-medium text-brand underline-offset-4 hover:underline">
-              Create an account
-            </Link>
-          </p>
+          <div className="mt-4">
+            <AccountTabs on="signin" q={q} rent={rent} />
+          </div>
         </div>
         <div className={`${cardClass} p-5`}>
           <SignInForm which={which} />

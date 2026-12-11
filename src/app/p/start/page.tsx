@@ -33,7 +33,7 @@ async function Start({ searchParams }: Props) {
   const me = token ? await portalCustomer(token) : null;
   if (token && me) redirect(await customerHome(token, me.id, wanted));
   const [renting, brand] = await Promise.all([rentingCompanies().then((r) => r.length > 0), appBrand()]);
-  if (wanted === "rent" && renting) redirect("/p/rent");
+  if (wanted === "rent" && renting) redirect("/p/signin?for=rent"); // sign in or create an account first (D-101)
   if (wanted === "boat") redirect("/p/signin?for=boat");
   return (
     <div className="mx-auto flex max-w-md flex-col gap-6 px-4 pb-16 pt-10 md:max-w-3xl">

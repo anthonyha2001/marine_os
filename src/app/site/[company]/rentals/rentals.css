@@ -56,3 +56,75 @@
 .mo-sail__boat { animation: mo-sail 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .mo-sail__tick { transform-box: fill-box; transform-origin: 50% 50%; animation: mo-pop 0.35s ease-out 0.75s both; }
 @media (prefers-reduced-motion: reduce) { .mo-sail__boat, .mo-sail__tick { animation: none; } }
+
+/* ---------- Finding a boat (D-101) ---------- */
+.rn-search { margin: 0 0 28px; padding: 18px; border-radius: 24px; background: #fff; color: var(--er-ink, #0f172a); box-shadow: 0 1px 0 rgb(10 25 41 / 0.05), 0 30px 60px -44px rgb(10 25 41 / 0.45); }
+.rn-search__row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px 18px; align-items: start; }
+.rn-search__f { display: grid; gap: 6px; font-size: 13px; font-weight: 500; color: rgb(15 23 42 / 0.7); }
+.rn-search__f > span b { color: var(--er-ink, #0f172a); font-weight: 600; }
+.rn-search__f input[type="date"], .rn-search__f select { min-height: 46px; border: 1px solid rgb(15 23 42 / 0.18); border-radius: 12px; padding: 0 12px; font: inherit; font-size: 15px; color: var(--er-ink, #0f172a); background: #fff; }
+.rn-search__f input[type="date"]:focus, .rn-search__f select:focus { outline: none; border-color: var(--site-accent); box-shadow: 0 0 0 4px var(--site-accent-soft); }
+.rn-step { display: flex; align-items: center; justify-content: space-between; min-height: 46px; border: 1px solid rgb(15 23 42 / 0.18); border-radius: 12px; padding: 0 4px; }
+.rn-step button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; border: 0; background: transparent; color: var(--er-ink, #0f172a); cursor: pointer; transition: transform 0.12s ease-out, background 0.2s; }
+.rn-step button:hover:not(:disabled) { background: var(--site-accent-soft); }
+.rn-step button:active:not(:disabled) { transform: scale(0.88); }
+.rn-step button:disabled { opacity: 0.35; cursor: default; }
+.rn-step button svg { width: 18px; height: 18px; }
+.rn-step output { font-size: 15px; font-weight: 600; color: var(--er-ink, #0f172a); }
+/* People popping in, one per guest */
+.rn-people { display: flex; gap: 1px; min-height: 16px; color: var(--site-accent); }
+.rn-people svg { width: 14px; height: 14px; animation: rn-pop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+@keyframes rn-pop { from { transform: translateY(6px) scale(0); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* The price handle is a buoy: red and white bands; it bobs when grabbed */
+.rn-buoy { -webkit-appearance: none; appearance: none; width: 100%; height: 46px; background: transparent; cursor: pointer; }
+.rn-buoy::-webkit-slider-runnable-track { height: 6px; border-radius: 999px; background: linear-gradient(90deg, var(--site-accent) var(--fill, 100%), rgb(15 23 42 / 0.12) var(--fill, 100%)); }
+.rn-buoy::-moz-range-track { height: 6px; border-radius: 999px; background: rgb(15 23 42 / 0.12); }
+.rn-buoy::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -10px; border-radius: 50%; border: 2px solid #fff; background: repeating-linear-gradient(180deg, #d64532 0 6px, #fff 6px 11px); box-shadow: 0 2px 6px rgb(10 25 41 / 0.35); transition: transform 0.2s; }
+.rn-buoy::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff; background: repeating-linear-gradient(180deg, #d64532 0 6px, #fff 6px 11px); box-shadow: 0 2px 6px rgb(10 25 41 / 0.35); }
+.rn-buoy:active::-webkit-slider-thumb { animation: rn-bob 0.8s ease-in-out infinite; }
+.rn-buoy:focus-visible { outline: 2px solid var(--site-accent); outline-offset: 2px; border-radius: 8px; }
+@keyframes rn-bob { 0%, 100% { transform: translateY(0) rotate(0); } 40% { transform: translateY(-3px) rotate(-8deg); } 70% { transform: translateY(1px) rotate(5deg); } }
+
+.rn-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.rn-chip { min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid rgb(15 23 42 / 0.18); background: #fff; font: inherit; font-size: 14px; color: var(--er-ink, #0f172a); cursor: pointer; transition: transform 0.12s ease-out, background 0.2s, border-color 0.2s; }
+.rn-chip:hover { border-color: var(--site-accent); }
+.rn-chip:active { transform: scale(0.95); }
+.rn-chip[aria-pressed="true"] { background: var(--site-accent); border-color: var(--site-accent); color: #fff; }
+
+.rn-search__foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgb(15 23 42 / 0.08); }
+/* The count sends a sonar ping each time the results change */
+.rn-count { position: relative; display: flex; align-items: center; gap: 10px; margin: 0; font-size: 14px; font-weight: 600; color: var(--er-ink, #0f172a); }
+.rn-sonar { position: relative; width: 10px; height: 10px; border-radius: 50%; background: var(--site-accent); }
+.rn-sonar::before, .rn-sonar::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--site-accent); animation: rn-ping 1.1s ease-out both; }
+.rn-sonar::after { animation-delay: 0.25s; }
+@keyframes rn-ping { from { transform: scale(1); opacity: 0.9; } to { transform: scale(3.4); opacity: 0; } }
+.rn-reset { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; font: inherit; font-size: 14px; font-weight: 600; color: var(--site-accent); cursor: pointer; }
+.rn-reset:hover { background: var(--site-accent-soft); }
+.rn-reset svg { width: 16px; height: 16px; transition: transform 0.5s; }
+.rn-reset:hover svg { transform: rotate(-300deg); }
+
+/* A boat coming back into the list rocks in on the swell */
+.rn-boat--in { animation: rn-swell 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; transform-origin: 50% 100%; }
+@keyframes rn-swell { 0% { opacity: 0; transform: translateY(18px) rotate(-1deg); } 60% { opacity: 1; transform: translateY(-3px) rotate(0.4deg); } 100% { transform: none; } }
+
+/* "Free all day": a small wave runs under it once */
+.rn-free { position: relative; display: inline-flex; align-self: flex-start; margin: 2px 0 4px; padding: 4px 10px 6px; border-radius: 999px; font-size: 13px; font-weight: 600; overflow: hidden; }
+.rn-free--all-day { background: #e3f4ec; color: #14653a; }
+.rn-free--some-hours { background: #fdf1dc; color: #8a5300; }
+.rn-free--all-day::after { content: ""; position: absolute; left: -40%; bottom: 1px; width: 180%; height: 4px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='4'%3E%3Cpath d='M0 2q5-3 10 0t10 0' fill='none' stroke='%2314653a' stroke-width='1.2'/%3E%3C/svg%3E") repeat-x; animation: rn-wave 1.6s ease-out both; opacity: 0.6; }
+@keyframes rn-wave { from { transform: translateX(-20%); } to { transform: translateX(10%); } }
+
+@media (max-width: 600px) {
+  .rn-search { padding: 14px; }
+  .rn-search__row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .rn-search__f--price { grid-column: 1 / -1; }
+  .rn-search__f input[type="date"] { font-size: 14px; padding: 0 8px; }
+}
+.rn-none { display: grid; justify-items: center; gap: 10px; margin: 0 0 28px; padding: 32px 18px; border-radius: 24px; background: #fff; color: var(--er-ink, #0f172a); text-align: center; }
+.rn-none p { margin: 0; max-width: 30em; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rn-people svg, .rn-sonar::before, .rn-sonar::after, .rn-boat--in, .rn-free--all-day::after, .rn-buoy:active::-webkit-slider-thumb { animation: none !important; }
+  .rn-reset:hover svg { transform: none; }
+}

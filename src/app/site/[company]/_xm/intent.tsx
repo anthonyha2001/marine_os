@@ -3,7 +3,8 @@ import { Arrow } from "./chrome";
 import "./intent.css";
 
 // The first choice on a company's home page, when it rents boats too (D-099): work on your own boat, or a boat to
-// rent. It takes the place of the hero's buttons; the work choice keeps the hero's own main link.
+// rent. It takes the place of the hero's buttons; each choice opens the customer app on that side, at sign in or
+// create an account (D-101).
 
 export function IntentChoice({ work, rent }: { work: string; rent: string }) {
   const options = [

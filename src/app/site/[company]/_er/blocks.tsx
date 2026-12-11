@@ -128,7 +128,7 @@ function Hero({ d, ctx }: { d: Row; ctx: Ctx }) {
               ) : null}
               {ctx.site.showRentals ? (
                 // D-099: a company that also rents boats asks first what the visitor came for
-                <IntentChoice work={resolveLink(s(d.primaryLink) || (ctx.site.showBooking ? "/book" : "/services"), ctx.base)} rent={`${ctx.base}/rentals`} />
+                <IntentChoice work={appLink("/p/start?for=boat", ctx.site.slug as AppBrand)} rent={appLink("/p/start?for=rent", ctx.site.slug as AppBrand)} />
               ) : (
                 Boolean(d.primaryLabel || d.secondaryLabel) && (
                   <div className="cx-hero__btns" data-hero-fade="">
