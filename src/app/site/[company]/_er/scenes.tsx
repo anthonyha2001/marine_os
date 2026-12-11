@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
+import { stepScroll, withLenis } from "../_xm/scroll-bus";
 
 gsap.registerPlugin(ScrollTrigger, SplitText);
 // The phone address bar showing or hiding must not re-measure pinned scenes mid-scroll.
@@ -62,18 +63,20 @@ export function ErScenes() {
         mm.add("(min-width: 1024px)", () => {
           heroScroll(true);
           bannerScroll();
-          stackScene(true);
+          const undoStack = stackScene(true);
           stepsScene(true);
           charterScene(true);
           finalScene(true);
+          return undoStack;
         });
         mm.add("(max-width: 1023px)", () => {
           heroScroll(false);
           bannerScroll();
-          stackScene(false);
+          const undoStack = stackScene(false);
           stepsScene(false);
           charterScene(false);
           finalScene(false);
+          return undoStack;
         });
       }
       ScrollTrigger.refresh();
@@ -125,7 +128,7 @@ export function ErScenes() {
     }
 
     // services: each card holds near the top while the next slides over it, the one beneath sinks back
-    function stackScene(wide: boolean) {
+    function stackScene(wide: boolean): (() => void) | undefined {
       const cards = $$(".er-stack__card");
       if (!cards.length) return;
       cards.forEach((c) => {
@@ -138,6 +141,19 @@ export function ErScenes() {
         gsap.to($(".er-stack__inner", c), { scale: 0.9, ease: "none", scrollTrigger: st });
         gsap.to($(".er-stack__shade", c), { opacity: 0.55, ease: "none", scrollTrigger: st });
       });
+      // one scroll, one card: each wheel notch or swipe slides the next card all the way up and settles it
+      const stack = cards[0].parentElement!;
+      const top = wide ? 104 : 76;
+      const stops = () => {
+        const gap = parseFloat(getComputedStyle(stack).rowGap) || 0;
+        let y = stack.getBoundingClientRect().top + window.scrollY - top;
+        return cards.map((c) => {
+          const at = y;
+          y += c.offsetHeight + gap;
+          return at;
+        });
+      };
+      return withLenis((lenis) => stepScroll(lenis, stops));
     }
 
     // steps: a gold line runs through them and each lights as the line reaches it

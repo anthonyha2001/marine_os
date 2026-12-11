@@ -251,7 +251,7 @@
   .er-stack__card { top: 76px; height: calc(100svh - 100px); min-height: 0; max-height: 720px; }
   .er-stack__inner { grid-template-columns: 1fr; grid-template-rows: minmax(0, 44%) 1fr; border-radius: 24px; }
   .er-stack__media { aspect-ratio: auto; }
-  .er-stack__body { overflow: hidden; }
+  .er-stack__body { overflow: hidden; justify-content: flex-start; gap: 20px; }
   .er-products, .er-quotes, .er-fleet { grid-template-columns: 1fr 1fr; }
   .er-split, .er-portal, .er-faq__grid, .er-wait { grid-template-columns: 1fr; }
   .er-split--flip > :first-child { order: 0; }
