@@ -6,7 +6,7 @@ import { requireModule } from "@/lib/auth";
 import { businessToday } from "@/lib/dates";
 import { listRentals, rentalSignature, type RentalBookingRow } from "@/lib/data/rentals";
 import { COMPANIES } from "@/lib/permissions";
-import { FUEL_LEVELS, CHARGE_KIND, PAYMENT_KIND, PAYMENT_METHOD, RENTAL_STATUS, RENTAL_TONE, SLOTS, balance, lateDays, rentalUsd } from "@/lib/rentals";
+import { FUEL_LEVELS, CHARGE_KIND, PAYMENT_KIND, PAYMENT_METHOD, RENTAL_STATUS, RENTAL_TONE, rentalWhen, timeOf, balance, lateDays, rentalUsd } from "@/lib/rentals";
 import { whatsappLink } from "@/lib/service-message";
 import { Modal } from "@/components/modal";
 import { Badge, PageHeader, cardClass, secondaryButton } from "@/components/ui";
@@ -21,10 +21,7 @@ const stamp = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short",
 const usd = rentalUsd;
 const fmt = (s: string) => longDay.format(new Date(`${s}T00:00:00Z`));
 
-function whenText(r: RentalBookingRow, morning: string, afternoon: string) {
-  if (r.slot !== "DAY") return `${fmt(r.start)}, ${SLOTS[r.slot].toLowerCase()} (${r.slot === "AM" ? morning : afternoon})`;
-  return r.start === r.end ? fmt(r.start) : `${fmt(r.start)} to ${fmt(r.end)}`;
-}
+const whenText = (r: RentalBookingRow) => rentalWhen(r, fmt);
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -68,14 +65,14 @@ async function BookingContent({ params, searchParams }: { params: Promise<{ comp
   const today = businessToday();
   const bal = balance(r);
   const live = ["CONFIRMED", "OUT", "RETURNED"].includes(r.status);
-  const when = whenText(r, settings.morning, settings.afternoon);
+  const when = whenText(r);
   const name = COMPANIES[slug].name;
   const message =
     r.status === "REQUESTED" || r.status === "CONFIRMED"
       ? `Hello ${r.customerName}, your booking ${r.number} of ${r.boat.name} is confirmed for ${when}. Total ${usd(bal.due)}${bal.paid > 0 ? `, ${usd(bal.paid)} paid` : ""}.${r.deposit > 0 ? ` A deposit of ${usd(r.deposit)} is taken at pick-up and given back after the return.` : ""} See you on board!\n\n${name}`
       : `Hello ${r.customerName}, thank you for renting ${r.boat.name} with us (${r.number}).${bal.left > 0 ? ` ${usd(bal.left)} is left to pay.` : ""}\n\n${name}`;
   const wa = whatsappLink(r.phone, message);
-  const late = r.slot === "DAY" ? lateDays(r.end, today) : 0;
+  const late = timeOf(r) ? 0 : lateDays(r.end, today);
   const timeline = [
     { at: r.createdAt, text: r.source === "WEBSITE" ? "Requested on the website" : "Booked at the desk", dayOnly: false },
     ...(r.outAt ? [{ at: r.outAt, text: `Picked up${r.outSignedBy ? `, signed by ${r.outSignedBy}` : ""}`, dayOnly: false }] : []),

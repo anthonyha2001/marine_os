@@ -5,7 +5,7 @@ import { DATA_TAG } from "@/lib/cache-tag";
 import { companyIdFor } from "@/lib/data/inventory";
 import { websiteTag } from "@/lib/data/website";
 import type { CompanySlug } from "@/lib/permissions";
-import { HOLDING, isSlot, type Discount, type RentalStatus, type Season, type Slot } from "@/lib/rentals";
+import { HOLDING, type Discount, type HourPackage, type RentalStatus, type Season } from "@/lib/rentals";
 
 // Boat rental data (D-083). Everything is cached per company and dropped when a rental changes.
 
@@ -51,8 +51,9 @@ async function loadRentals(companyId: string) {
       discounts: (settings?.discounts ?? []) as Discount[],
       checklist: (settings?.checklist ?? []) as string[],
       terms: settings?.terms ?? null,
-      morning: settings?.morning ?? "09:00 - 13:00",
-      afternoon: settings?.afternoon ?? "14:00 - 18:00",
+      openFrom: settings?.openFrom ?? 480,
+      openTo: settings?.openTo ?? 1200,
+      instantBook: settings?.instantBook ?? true,
       fuelEighthPrice: Number(settings?.fuelEighthPrice ?? 0),
     },
     extras: extras.map((e) => ({ id: e.id, name: e.name, price: Number(e.price), per: e.per as "BOOKING" | "DAY", published: e.published, active: e.active })),
@@ -64,7 +65,9 @@ async function loadRentals(companyId: string) {
       length: b.length,
       guests: b.guests,
       dayPrice: Number(b.dayPrice),
-      halfDayPrice: b.halfDayPrice === null ? null : Number(b.halfDayPrice),
+      hourPrice: b.hourPrice === null ? null : Number(b.hourPrice),
+      minHours: b.minHours,
+      packages: ((b.packages ?? []) as { hours: number; price: number }[]).map((p) => ({ hours: Number(p.hours), price: Number(p.price) })) as HourPackage[],
       weekendPrice: b.weekendPrice === null ? null : Number(b.weekendPrice),
       deposit: Number(b.deposit),
       description: b.description,
@@ -95,7 +98,8 @@ async function loadRentals(companyId: string) {
       outNote: r.outNote,
       returnedAt: r.returnedAt,
       returnNote: r.returnNote,
-      slot: (isSlot(r.slot) ? r.slot : "DAY") as Slot,
+      startMinute: r.startMinute,
+      endMinute: r.endMinute,
       priceLines: (r.priceLines ?? null) as { label: string; amount: number }[] | null,
       extrasTotal: Number(r.extrasTotal),
       outFuel: r.outFuel,
@@ -144,20 +148,22 @@ export async function publicFleet(slug: CompanySlug, from: string) {
       length: b.length,
       guests: b.guests,
       dayPrice: b.dayPrice,
-      halfDayPrice: b.halfDayPrice,
+      hourPrice: b.hourPrice,
+      minHours: b.minHours,
+      packages: b.packages,
       weekendPrice: b.weekendPrice,
       deposit: b.deposit,
       description: b.description,
       imageId: b.imageId,
       taken: [
-        ...bookings.filter((r) => r.boat.id === b.id && HOLDING.includes(r.status) && r.end >= from).map((r) => ({ start: r.start, end: r.end, slot: r.slot })),
-        ...blocks.filter((k) => k.boat.id === b.id && k.end >= from).map((k) => ({ start: k.start, end: k.end, slot: "DAY" as Slot })),
+        ...bookings.filter((r) => r.boat.id === b.id && HOLDING.includes(r.status) && r.end >= from).map((r) => ({ start: r.start, end: r.end, startMinute: r.startMinute, endMinute: r.endMinute })),
+        ...blocks.filter((k) => (!k.boat || k.boat.id === b.id) && k.end >= from).map((k) => ({ start: k.start, end: k.end, startMinute: null, endMinute: null })),
       ],
     }));
   return {
     fleet,
     extras: extras.filter((e) => e.active && e.published).map(({ id, name, price, per }) => ({ id, name, price, per })),
-    rules: { seasons: settings.seasons, discounts: settings.discounts, morning: settings.morning, afternoon: settings.afternoon },
+    rules: { seasons: settings.seasons, discounts: settings.discounts, openFrom: settings.openFrom, openTo: settings.openTo, instantBook: settings.instantBook },
   };
 }
 export type PublicRentals = Awaited<ReturnType<typeof publicFleet>>;
@@ -179,7 +185,8 @@ export async function customerRentals(customerId: string) {
     start: iso(r.startDate),
     end: iso(r.endDate),
     days: r.days,
-    slot: (isSlot(r.slot) ? r.slot : "DAY") as Slot,
+    startMinute: r.startMinute,
+    endMinute: r.endMinute,
     status: r.status as RentalStatus,
     total: Number(r.total),
     extrasTotal: Number(r.extrasTotal),

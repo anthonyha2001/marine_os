@@ -3,7 +3,7 @@ import { Anchor } from "lucide-react";
 import { portalCustomer } from "@/lib/data/portal";
 import { customerRentals } from "@/lib/data/rentals";
 import { COMPANIES } from "@/lib/permissions";
-import { RENTAL_STATUS, RENTAL_TONE, SLOTS, balance, rentalUsd } from "@/lib/rentals";
+import { RENTAL_STATUS, RENTAL_TONE, rentalWhen, timeOf, balance, rentalUsd } from "@/lib/rentals";
 import { Badge, cardClass } from "@/components/ui";
 import { Empty, PageHead } from "../_parts";
 
@@ -48,8 +48,8 @@ async function Rentals({ params }: { params: Promise<{ token: string }> }) {
                   <Badge tone={RENTAL_TONE[r.status]}>{PORTAL_STATUS[r.status]}</Badge>
                 </div>
                 <p className="mt-3 text-sm text-navy">
-                  {r.slot !== "DAY" ? `${day(r.start)}, ${SLOTS[r.slot].toLowerCase()}` : r.start === r.end ? day(r.start) : `${day(r.start)} to ${day(r.end)}`}
-                  {r.slot === "DAY" && <span className="text-muted"> · {r.days} day{r.days === 1 ? "" : "s"}</span>}
+                  {rentalWhen(r, day)}
+                  {!timeOf(r) && <span className="text-muted"> · {r.days} day{r.days === 1 ? "" : "s"}</span>}
                 </p>
                 {r.extras.length > 0 && <p className="mt-1 text-xs text-muted">With {r.extras.map((e) => e.name).join(", ")}</p>}
                 <dl className="mt-4 grid grid-cols-3 gap-3 text-sm">

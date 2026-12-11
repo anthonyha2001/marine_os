@@ -33,15 +33,34 @@ test("only confirmed and out bookings block the boat", () => {
   assert.equal(clash({ start: "2026-07-19", end: "2026-07-20" }, list)?.status, "OUT");
 });
 
-test("morning and afternoon of the same day can both be rented, a full day cannot share", async () => {
-  const { slotsClash } = await import("./rentals");
-  const am = { start: "2026-07-04", end: "2026-07-04", slot: "AM" };
-  const pm = { start: "2026-07-04", end: "2026-07-04", slot: "PM" };
-  const day = { start: "2026-07-04", end: "2026-07-04", slot: "DAY" };
-  assert.equal(slotsClash(am, pm), false);
-  assert.equal(slotsClash(am, am), true);
-  assert.equal(slotsClash(am, day), true);
-  assert.equal(slotsClash(pm, { start: "2026-07-03", end: "2026-07-05" }), true);
+test("rentals by the hour share a day when the hours don't meet; a full day takes it all", async () => {
+  const { timesClash } = await import("./rentals");
+  const day = "2026-07-04";
+  const h = (a: number, b: number) => ({ start: day, end: day, startMinute: a * 60, endMinute: b * 60 });
+  assert.equal(timesClash(h(9, 13), h(13, 17)), false);
+  assert.equal(timesClash(h(9, 13), h(12, 14)), true);
+  assert.equal(timesClash(h(9, 13), { start: day, end: day }), true);
+  assert.equal(timesClash(h(9, 13), { start: "2026-07-03", end: "2026-07-05" }), true);
+  assert.equal(timesClash(h(9, 13), { start: "2026-07-05", end: "2026-07-05", startMinute: 540, endMinute: 780 }), false);
+});
+
+test("hour prices: a package of that length, else hours × the hour price, never under the minimum", async () => {
+  const { hoursPrice, hourChoices } = await import("./rentals");
+  const boat = { hourPrice: 90, minHours: 2, packages: [{ hours: 4, price: 300 }, { hours: 8, price: 520 }] };
+  assert.equal(hoursPrice(boat, 4), 300);
+  assert.equal(hoursPrice(boat, 3), 270);
+  assert.equal(hoursPrice(boat, 1), null);
+  assert.deepEqual(hourChoices(boat, 6), [2, 3, 4, 5, 6]);
+  assert.deepEqual(hourChoices({ packages: [{ hours: 4, price: 300 }, { hours: 8, price: 520 }] }, 12), [4, 8]);
+  assert.equal(hoursPrice({ packages: [{ hours: 4, price: 300 }] }, 3), null);
+});
+
+test("free start times skip the hours already taken", async () => {
+  const { freeStarts } = await import("./rentals");
+  const day = "2026-07-04";
+  const taken = [{ start: day, end: day, startMinute: 600, endMinute: 720 }]; // 10:00 - 12:00
+  assert.deepEqual(freeStarts(day, 120, taken, { from: 480, to: 840 }), [480, 720]); // 08:00, 12:00 in 08:00 - 14:00
+  assert.deepEqual(freeStarts(day, 60, [{ start: day, end: day }], { from: 480, to: 840 }), []);
 });
 
 test("quote: weekend price, season and longer-rental discount", async () => {
@@ -60,13 +79,13 @@ test("quote: weekend price, season and longer-rental discount", async () => {
   assert.equal(q.total, 1836);
 });
 
-test("quote: half day uses the half-day price, extras per day and per booking", async () => {
+test("quote: hours use the package or the hour price, extras per day count once", async () => {
   const { quote } = await import("./rentals");
   const q = quote({
     start: "2026-07-01",
     end: "2026-07-01",
-    slot: "AM",
-    boat: { dayPrice: 500, halfDayPrice: 300 },
+    time: { start: 600, end: 840 },
+    boat: { dayPrice: 500, hourPrice: 90, packages: [{ hours: 4, price: 300 }] },
     extras: [
       { name: "Skipper", price: 150, per: "DAY", quantity: 1 },
       { name: "Paddle board", price: 40, per: "BOOKING", quantity: 2 },
@@ -74,11 +93,13 @@ test("quote: half day uses the half-day price, extras per day and per booking", 
     ],
   });
   assert.equal(q.rental, 300);
-  assert.equal(q.lines[0].label, "Half day (morning)");
+  assert.equal(q.lines[0].label, "4-hour package, 10:00 - 14:00");
   assert.equal(q.extrasTotal, 230);
   assert.equal(q.total, 530);
-  // no half-day price: a full day is charged
-  assert.equal(quote({ start: "2026-07-01", end: "2026-07-01", slot: "AM", boat: { dayPrice: 500 } }).rental, 500);
+  const three = quote({ start: "2026-07-01", end: "2026-07-01", time: { start: 600, end: 780 }, boat: { dayPrice: 500, hourPrice: 90 }, seasons: [{ name: "Summer", from: "07-01", to: "08-31", percent: 10 }] });
+  assert.equal(three.rental, 297);
+  // no hour price: a full day is charged
+  assert.equal(quote({ start: "2026-07-01", end: "2026-07-01", time: { start: 600, end: 840 }, boat: { dayPrice: 500 } }).rental, 500);
 });
 
 test("seasons can run over the new year", async () => {
@@ -113,7 +134,7 @@ test("late days and utilisation", async () => {
   const u = utilisation(
     [
       { start: "2026-07-01", end: "2026-07-03", status: "RETURNED" },
-      { start: "2026-07-05", end: "2026-07-05", slot: "AM", status: "CONFIRMED" },
+      { start: "2026-07-05", end: "2026-07-05", startMinute: 540, endMinute: 840, status: "CONFIRMED" },
       { start: "2026-07-08", end: "2026-07-09", status: "CANCELLED" },
       { start: "2026-06-29", end: "2026-07-01", status: "RETURNED" },
     ],

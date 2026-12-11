@@ -30,9 +30,9 @@ export function overlaps(a: { start: string; end: string }, b: { start: string; 
   return a.start <= b.end && b.start <= a.end;
 }
 
-/** The first booking of the list that holds the boat on one of the days (or half day) asked for, if any. */
-export function clash<T extends { start: string; end: string; status: string; slot?: string }>(range: { start: string; end: string; slot?: string }, bookings: T[]): T | undefined {
-  return bookings.find((b) => HOLDING.includes(b.status as RentalStatus) && slotsClash(range, b));
+/** The first booking of the list that holds the boat on one of the days (or hours) asked for, if any. */
+export function clash<T extends Range & { status: string }>(range: Range, bookings: T[]): T | undefined {
+  return bookings.find((b) => HOLDING.includes(b.status as RentalStatus) && timesClash(range, b));
 }
 
 /** Money as the rental screens show it: "$1,250", "$84.70", "−$84.70". */
@@ -41,20 +41,72 @@ export function rentalUsd(n: number) {
   return `${n < 0 ? "−" : ""}$${a.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(a) ? 0 : 2, maximumFractionDigits: 2 })}`;
 }
 
-// ── Half days (D-085) ──
+// ── Rentals by the hour (D-086) ──
 
-export const SLOTS = { DAY: "Full day", AM: "Morning", PM: "Afternoon" } as const;
-export type Slot = keyof typeof SLOTS;
-export const isSlot = (v: unknown): v is Slot => v === "DAY" || v === "AM" || v === "PM";
+/** A rental: whole days, or hours on one day (minutes after midnight). */
+export type Range = { start: string; end: string; startMinute?: number | null; endMinute?: number | null };
+export type HourPackage = { hours: number; price: number };
 
-/** Two rentals need the boat at the same time: they share a day, unless both are one-day rentals of opposite halves. */
-export function slotsClash(a: { start: string; end: string; slot?: string }, b: { start: string; end: string; slot?: string }): boolean {
-  if (!overlaps(a, b)) return false;
-  const half = (r: { start: string; end: string; slot?: string }) => r.start === r.end && (r.slot === "AM" || r.slot === "PM");
-  return !(half(a) && half(b) && a.slot !== b.slot);
+/** "09:30" from 570. */
+export const hm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+/** 570 from "09:30"; null when the text is not a time. */
+export function minutesOf(text: string): number | null {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(text.trim());
+  if (!m) return null;
+  const v = Number(m[1]) * 60 + Number(m[2]);
+  return Number(m[2]) < 60 && v >= 0 && v <= 24 * 60 ? v : null;
 }
 
-// ── Prices (D-085): weekend price, seasons, longer-rental discount, half-day price, extras ──
+/** The hours of a one-day rental by the hour, or null for whole days. */
+export function timeOf(r: Range): [number, number] | null {
+  return r.start === r.end && r.startMinute != null && r.endMinute != null ? [r.startMinute, r.endMinute] : null;
+}
+
+/** Two rentals need the boat at the same time: they share a day, unless both are by the hour on that day and the hours don't meet. */
+export function timesClash(a: Range, b: Range): boolean {
+  if (!overlaps(a, b)) return false;
+  const ta = timeOf(a);
+  const tb = timeOf(b);
+  if (!ta || !tb) return true;
+  return ta[0] < tb[1] && tb[0] < ta[1];
+}
+
+type HourBoat = { hourPrice?: number | null; minHours?: number | null; packages?: HourPackage[] | null };
+export const byTheHour = (boat: HourBoat) => boat.hourPrice != null || (boat.packages?.length ?? 0) > 0;
+
+/** The price of so many hours: the package of that length if there is one, else hours × the hour price; null when not offered. */
+export function hoursPrice(boat: HourBoat, hours: number): number | null {
+  const p = boat.packages?.find((x) => x.hours === hours);
+  if (p) return p.price;
+  if (boat.hourPrice == null || hours < (boat.minHours ?? 1)) return null;
+  return r2(boat.hourPrice * hours);
+}
+
+/** The lengths (in hours) a boat can be taken for on one day: its packages, and every whole hour from the minimum when it has an hour price. */
+export function hourChoices(boat: HourBoat, maxHours: number): number[] {
+  const set = new Set((boat.packages ?? []).map((p) => p.hours));
+  if (boat.hourPrice != null) for (let h = Math.max(boat.minHours ?? 1, 1); h <= maxHours; h++) set.add(h);
+  return [...set].filter((h) => h > 0 && h <= maxHours).sort((a, b) => a - b);
+}
+
+/** Start times (every half hour) when the boat is free for that long on that day, inside the opening hours. */
+export function freeStarts(day: string, minutes: number, taken: (Range & { status?: string })[], open: { from: number; to: number }) {
+  const starts: number[] = [];
+  for (let t = open.from; t + minutes <= open.to; t += 30) {
+    const want = { start: day, end: day, startMinute: t, endMinute: t + minutes };
+    if (!taken.some((x) => timesClash(want, x))) starts.push(t);
+  }
+  return starts;
+}
+
+/** When a rental is, in words: "Sat 19 Dec, 10:00 - 14:00" or "Sat 19 Dec - Mon 21 Dec". */
+export function rentalWhen(r: Range, day: (iso: string) => string) {
+  const t = timeOf(r);
+  if (t) return `${day(r.start)}, ${hm(t[0])} - ${hm(t[1])}`;
+  return r.start === r.end ? day(r.start) : `${day(r.start)} - ${day(r.end)}`;
+}
+
+// ── Prices (D-085, D-086): weekend price, seasons, longer-rental discount, hours, extras ──
 
 export type Season = { name: string; from: string; to: string; percent: number }; // from/to "MM-DD", may run over the new year
 export type Discount = { minDays: number; percent: number };
@@ -78,45 +130,53 @@ export function seasonOf(day: string, seasons: Season[]): Season | undefined {
 export const discountFor = (days: number, discounts: Discount[]) => discounts.filter((d) => days >= d.minDays && d.percent > 0).sort((a, b) => b.percent - a.percent)[0];
 
 export type Quote = { days: number; lines: PriceLine[]; rental: number; extras: (ExtraPick & { amount: number })[]; extrasTotal: number; total: number };
+const seasonText = (s: Season) => `${s.name} ${s.percent > 0 ? "+" : ""}${s.percent}%`;
 
 /**
- * The price of a rental, line by line. Each day costs the weekend price on Saturday and Sunday (when the boat has one),
- * the day price otherwise, moved by the season's percent; then the longer-rental discount. A half day costs the half-day price.
- * Extras are per booking or per day (× days; a half day counts as one).
+ * The price of a rental, line by line. By the hour (one day): the package of that length or hours × the hour price.
+ * By the day: the weekend price on Saturday and Sunday (when the boat has one), the day price otherwise; then the
+ * longer-rental discount. The season's percent moves both. Extras are per booking or per day (× days; hours count as one day).
  */
 export function quote(input: {
   start: string;
   end: string;
-  slot?: Slot;
-  boat: { dayPrice: number; halfDayPrice?: number | null; weekendPrice?: number | null };
+  time?: { start: number; end: number } | null;
+  boat: { dayPrice: number; weekendPrice?: number | null } & HourBoat;
   seasons?: Season[];
   discounts?: Discount[];
   extras?: ExtraPick[];
 }): Quote {
   const days = rentalDays(input.start, input.end);
   const seasons = input.seasons ?? [];
-  const half = days === 1 && (input.slot === "AM" || input.slot === "PM") && input.boat.halfDayPrice != null;
-  const groups = new Map<string, { n: number; each: number }>();
-  for (let i = 0; i < days; i++) {
-    const day = plusDays(input.start, i);
-    const season = seasonOf(day, seasons);
-    const weekend = !half && isWeekend(day) && input.boat.weekendPrice != null;
-    const base = half ? input.boat.halfDayPrice! : weekend ? input.boat.weekendPrice! : input.boat.dayPrice;
-    const each = r2(base * (1 + (season?.percent ?? 0) / 100));
-    const what = half ? `Half day (${SLOTS[input.slot!].toLowerCase()})` : weekend ? "weekend day" : "day";
-    const key = `${what}|${season ? `${season.name} ${season.percent > 0 ? "+" : ""}${season.percent}%` : ""}|${each}`;
-    const g = groups.get(key) ?? { n: 0, each };
-    g.n += 1;
-    groups.set(key, g);
+  const lines: PriceLine[] = [];
+  const hours = days === 1 && input.time && input.time.end > input.time.start ? (input.time.end - input.time.start) / 60 : null;
+  const hourly = hours != null ? hoursPrice(input.boat, hours) : null;
+  if (hours != null && hourly != null) {
+    const season = seasonOf(input.start, seasons);
+    const pack = input.boat.packages?.some((p) => p.hours === hours);
+    const label = `${pack ? `${hours}-hour package` : `${hours} hour${hours === 1 ? "" : "s"} × ${usd(input.boat.hourPrice!)}`}, ${hm(input.time!.start)} - ${hm(input.time!.end)}`;
+    lines.push({ label: season ? `${label} · ${seasonText(season)}` : label, amount: r2(hourly * (1 + (season?.percent ?? 0) / 100)) });
+  } else {
+    const groups = new Map<string, { n: number; each: number }>();
+    for (let i = 0; i < days; i++) {
+      const day = plusDays(input.start, i);
+      const season = seasonOf(day, seasons);
+      const weekend = isWeekend(day) && input.boat.weekendPrice != null;
+      const each = r2((weekend ? input.boat.weekendPrice! : input.boat.dayPrice) * (1 + (season?.percent ?? 0) / 100));
+      const key = `${weekend ? "weekend day" : "day"}|${season ? seasonText(season) : ""}|${each}`;
+      const g = groups.get(key) ?? { n: 0, each };
+      g.n += 1;
+      groups.set(key, g);
+    }
+    for (const [key, g] of groups) {
+      const [what, season] = key.split("|");
+      const label = `${g.n} ${what}${g.n === 1 ? "" : "s"} × ${usd(g.each)}`;
+      lines.push({ label: season ? `${label} · ${season}` : label, amount: r2(g.n * g.each) });
+    }
+    const gross = r2(lines.reduce((s, l) => s + l.amount, 0));
+    const disc = discountFor(days, input.discounts ?? []);
+    if (disc) lines.push({ label: `${disc.minDays}+ days, ${disc.percent}% off`, amount: -r2((gross * disc.percent) / 100) });
   }
-  const lines: PriceLine[] = [...groups].map(([key, g]) => {
-    const [what, season] = key.split("|");
-    const label = half ? what : `${g.n} ${what}${g.n === 1 ? "" : "s"} × ${usd(g.each)}`;
-    return { label: season ? `${label} · ${season}` : label, amount: r2(g.n * g.each) };
-  });
-  const gross = r2(lines.reduce((s, l) => s + l.amount, 0));
-  const disc = half ? undefined : discountFor(days, input.discounts ?? []);
-  if (disc) lines.push({ label: `${disc.minDays}+ days, ${disc.percent}% off`, amount: -r2((gross * disc.percent) / 100) });
   const rental = r2(lines.reduce((s, l) => s + l.amount, 0));
   const extras = (input.extras ?? [])
     .filter((e) => e.quantity > 0)
@@ -149,8 +209,8 @@ export function lateDays(end: string, returnedOn: string) {
   return d > 1 ? d - 1 : 0;
 }
 
-/** Share of the days in [from, to] each boat was held (confirmed, out or returned), 0-1. A half day counts as half. */
-export function utilisation(bookings: { start: string; end: string; slot?: string; status: string }[], from: string, to: string) {
+/** Share of the days in [from, to] each boat was held (confirmed, out or returned), 0-1. Hours count as a share of a 10-hour day. */
+export function utilisation(bookings: (Range & { status: string })[], from: string, to: string) {
   const span = rentalDays(from, to);
   if (!span) return 0;
   let used = 0;
@@ -158,7 +218,8 @@ export function utilisation(bookings: { start: string; end: string; slot?: strin
     if (!["CONFIRMED", "OUT", "RETURNED"].includes(b.status) || !overlaps(b, { start: from, end: to })) continue;
     const s = b.start < from ? from : b.start;
     const e = b.end > to ? to : b.end;
-    used += b.start === b.end && (b.slot === "AM" || b.slot === "PM") ? 0.5 : rentalDays(s, e);
+    const t = timeOf(b);
+    used += t ? Math.min((t[1] - t[0]) / 600, 1) : rentalDays(s, e);
   }
   return Math.min(used / span, 1);
 }

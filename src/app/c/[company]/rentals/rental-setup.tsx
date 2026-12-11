@@ -4,7 +4,7 @@ import { useActionState, useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { addRentalBlock, saveRentalExtra, saveRentalSettings, type RentalFormState } from "@/lib/actions/rentals";
 import type { RentalBoatRow, RentalExtraRow, RentalSettingsData } from "@/lib/data/rentals";
-import type { Discount, Season } from "@/lib/rentals";
+import { hm, minutesOf, type Discount, type Season } from "@/lib/rentals";
 import { useFeedback } from "@/components/feedback";
 import { useFocusOnShow } from "@/components/use-focus-on-show";
 import { FormMessage, Kbd, inputClass, labelClass, primaryButton, secondaryButtonSm } from "@/components/ui";
@@ -71,6 +71,7 @@ export function BlockForm({ companySlug, boats, start }: { companySlug: string; 
       <label className={labelClass}>
         Boat *
         <select ref={first} name="boatId" value={boatId} onChange={(e) => setBoatId(e.target.value)} className={inputClass}>
+          <option value="ALL">Every boat (the business is closed)</option>
           {boats.map((b) => (
             <option key={b.id} value={b.id}>
               {b.name}
@@ -94,7 +95,7 @@ export function BlockForm({ companySlug, boats, start }: { companySlug: string; 
       </label>
       <p className="text-xs text-muted">The website shows these days as taken, and no booking can be made on them.</p>
       <FormMessage error={state.error} />
-      <Submit pending={pending} label="Block the days" />
+      <Submit pending={pending} label="Close the days" />
     </form>
   );
 }
@@ -115,7 +116,7 @@ function MonthDay({ value, onChange, label }: { value: string; onChange: (v: str
   );
 }
 
-/** Seasons, longer-rental discounts, half-day hours, fuel price, the pick-up checklist and the agreement terms. */
+/** Seasons, longer-rental discounts, opening hours, direct booking, fuel price, the pick-up checklist and the agreement terms. */
 export function SettingsForm({ companySlug, settings }: { companySlug: string; settings: RentalSettingsData }) {
   const [state, formAction, pending] = useActionState<RentalFormState, FormData>(saveRentalSettings.bind(null, companySlug), {});
   const { toast } = useFeedback();
@@ -123,8 +124,9 @@ export function SettingsForm({ companySlug, settings }: { companySlug: string; s
   const [discounts, setDiscounts] = useState<Discount[]>(settings.discounts);
   const [checklist, setChecklist] = useState<string[]>(settings.checklist);
   const [terms, setTerms] = useState(settings.terms ?? "");
-  const [morning, setMorning] = useState(settings.morning);
-  const [afternoon, setAfternoon] = useState(settings.afternoon);
+  const [openFrom, setOpenFrom] = useState(hm(settings.openFrom));
+  const [openTo, setOpenTo] = useState(hm(settings.openTo));
+  const [instantBook, setInstantBook] = useState(settings.instantBook);
   const [fuel, setFuel] = useState(String(settings.fuelEighthPrice || ""));
   const [item, setItem] = useState("");
   useEffect(() => {
@@ -135,8 +137,9 @@ export function SettingsForm({ companySlug, settings }: { companySlug: string; s
     discounts: discounts.map((d) => ({ minDays: Number(d.minDays) || 0, percent: Number(d.percent) || 0 })),
     checklist,
     terms: terms.trim() || null,
-    morning,
-    afternoon,
+    openFrom: minutesOf(openFrom) ?? settings.openFrom,
+    openTo: minutesOf(openTo) ?? settings.openTo,
+    instantBook,
     fuelEighthPrice: Number(fuel.replace(",", ".")) || 0,
   });
   const addItem = () => {
@@ -195,18 +198,26 @@ export function SettingsForm({ companySlug, settings }: { companySlug: string; s
 
       <section className="grid gap-4 sm:grid-cols-3">
         <label className={labelClass}>
-          Morning hours
-          <input value={morning} maxLength={40} onChange={(e) => setMorning(e.target.value)} className={inputClass} />
+          Boats go out from
+          <input type="time" step={1800} value={openFrom} onChange={(e) => setOpenFrom(e.target.value)} className={inputClass} />
         </label>
         <label className={labelClass}>
-          Afternoon hours
-          <input value={afternoon} maxLength={40} onChange={(e) => setAfternoon(e.target.value)} className={inputClass} />
+          Boats back by
+          <input type="time" step={1800} value={openTo} onChange={(e) => setOpenTo(e.target.value)} className={inputClass} />
         </label>
         <label className={labelClass}>
           Fuel, each 1/8 missing (USD)
           <input value={fuel} inputMode="decimal" onChange={(e) => setFuel(e.target.value)} placeholder="Suggested at the return" className={inputClass} />
         </label>
       </section>
+
+      <label className="flex items-start gap-3 rounded-lg border border-border p-3 text-sm">
+        <input type="checkbox" checked={instantBook} onChange={(e) => setInstantBook(e.target.checked)} className="mt-0.5 size-4 accent-brand" />
+        <span>
+          <span className="font-medium text-navy">Customers book directly on the website</span>
+          <span className="block text-muted">On: a free boat is booked at once and held for the customer. Off: the website sends a request and you confirm it here.</span>
+        </span>
+      </label>
 
       <section>
         <h3 className="font-semibold text-navy">Pick-up and return checklist</h3>

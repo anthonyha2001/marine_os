@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Ban, CheckCircle2, Eraser, Trash2, XCircle } from "lucide-react";
+import { Ban, CheckCircle2, Eraser, Plus, Trash2, XCircle } from "lucide-react";
 import {
   addRentalCharge,
   addRentalPayment,
@@ -19,7 +19,7 @@ import {
   type RentalFormState,
 } from "@/lib/actions/rentals";
 import type { RentalBoatRow, RentalExtraRow, RentalSettingsData } from "@/lib/data/rentals";
-import { FUEL_LEVELS, CHARGE_KIND, PAYMENT_KIND, PAYMENT_METHOD, SLOTS, quote, rentalDays, type Slot, rentalUsd } from "@/lib/rentals";
+import { FUEL_LEVELS, CHARGE_KIND, PAYMENT_KIND, PAYMENT_METHOD, byTheHour, freeStarts, hm, hourChoices, quote, rentalDays, rentalUsd, type HourPackage, type Range } from "@/lib/rentals";
 import { useFeedback } from "@/components/feedback";
 import { useFocusOnShow } from "@/components/use-focus-on-show";
 import { FormMessage, Kbd, inputClass, labelClass, primaryButton, secondaryButton } from "@/components/ui";
@@ -68,14 +68,11 @@ export function BoatForm({ companySlug, boat }: { companySlug: string; boat?: Re
           <input name="weekendPrice" inputMode="decimal" defaultValue={boat?.weekendPrice ?? ""} placeholder="Empty: same as a weekday" className={inputClass} />
         </label>
         <label className={labelClass}>
-          Half-day price (USD)
-          <input name="halfDayPrice" inputMode="decimal" defaultValue={boat?.halfDayPrice ?? ""} placeholder="Empty: full days only" className={inputClass} />
-        </label>
-        <label className={labelClass}>
           Deposit (USD)
           <input name="deposit" inputMode="decimal" defaultValue={boat?.deposit ?? 0} className={inputClass} />
         </label>
       </div>
+      <HourPrices boat={boat} />
       <label className={labelClass}>
         Description (shown on the website)
         <textarea name="description" rows={3} maxLength={2000} defaultValue={boat?.description ?? ""} className={inputClass} />
@@ -94,6 +91,118 @@ export function BoatForm({ companySlug, boat }: { companySlug: string; boat?: Re
     </form>
   );
 }
+
+/** Renting by the hour: a price for one hour, the shortest rental, and fixed prices for set lengths (packages). */
+function HourPrices({ boat }: { boat?: RentalBoatRow }) {
+  const [packs, setPacks] = useState<{ hours: string; price: string }[]>((boat?.packages ?? []).map((p) => ({ hours: String(p.hours), price: String(p.price) })));
+  const json = JSON.stringify(packs.filter((p) => p.hours && p.price).map((p) => ({ hours: Number(p.hours), price: Number(p.price.replace(",", ".")) })));
+  return (
+    <fieldset className="rounded-lg border border-border p-3">
+      <legend className="px-1 text-sm font-medium text-navy">By the hour (leave empty to rent by the day only)</legend>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className={labelClass}>
+          Price for one hour (USD)
+          <input name="hourPrice" inputMode="decimal" defaultValue={boat?.hourPrice ?? ""} placeholder="Any length, × hours" className={inputClass} />
+        </label>
+        <label className={labelClass}>
+          Shortest rental (hours)
+          <input name="minHours" type="number" min={1} max={24} defaultValue={boat?.minHours ?? ""} placeholder="1" className={inputClass} />
+        </label>
+      </div>
+      <p className="mt-3 text-sm font-medium text-navy">Packages</p>
+      <p className="text-xs text-muted">A fixed price for a set length, used instead of the hour price. For example 2 hours $250, 4 hours $400.</p>
+      <ul className="mt-2 space-y-2">
+        {packs.map((p, i) => (
+          <li key={i} className="flex flex-wrap items-center gap-2 text-sm">
+            <input aria-label="Hours" type="number" min={1} max={24} value={p.hours} onChange={(e) => setPacks(packs.map((x, j) => (j === i ? { ...x, hours: e.target.value } : x)))} className={`${inputClass} w-20`} />
+            <span className="text-muted">hours for $</span>
+            <input aria-label="Package price" inputMode="decimal" value={p.price} onChange={(e) => setPacks(packs.map((x, j) => (j === i ? { ...x, price: e.target.value } : x)))} className={`${inputClass} w-28`} />
+            <button type="button" aria-label={`Remove the ${p.hours}-hour package`} onClick={() => setPacks(packs.filter((_, j) => j !== i))} className="inline-flex size-8 items-center justify-center rounded-md text-muted hover:text-danger">
+              <Trash2 className="size-4" aria-hidden />
+            </button>
+          </li>
+        ))}
+      </ul>
+      {packs.length < 8 && (
+        <button type="button" onClick={() => setPacks([...packs, { hours: String(packs.length ? Number(packs[packs.length - 1].hours || 0) + 2 : 2), price: "" }])} className={`${secondaryButton} mt-2 gap-1`}>
+          <Plus className="size-4" aria-hidden /> Add a package
+        </button>
+      )}
+      <input type="hidden" name="packages" value={json} />
+    </fieldset>
+  );
+}
+
+/** "By the day" or "By the hour" with the length and the free start times of that day. */
+function HoursFields({
+  boat,
+  day,
+  taken,
+  open,
+  mode,
+  setMode,
+  hours,
+  setHours,
+  startTime,
+  setStartTime,
+}: {
+  boat: { hourPrice: number | null; minHours: number | null; packages: HourPackage[] };
+  day: string;
+  taken: Range[];
+  open: { from: number; to: number };
+  mode: "DAY" | "HOURS";
+  setMode: (m: "DAY" | "HOURS") => void;
+  hours: number;
+  setHours: (h: number) => void;
+  startTime: string;
+  setStartTime: (t: string) => void;
+}) {
+  const choices = hourChoices(boat, Math.floor((open.to - open.from) / 60));
+  const starts = mode === "HOURS" && day ? freeStarts(day, hours * 60, taken, open) : [];
+  return (
+    <fieldset className="sm:col-span-2">
+      <legend className="mb-1.5 text-sm font-medium text-navy">Rent</legend>
+      <div className="flex flex-wrap gap-2">
+        {(["DAY", "HOURS"] as const).map((k) => (
+          <label key={k} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm ${mode === k ? "border-brand bg-brand-soft text-navy" : "border-border text-muted"}`}>
+            <input type="radio" name="mode" value={k} checked={mode === k} onChange={() => setMode(k)} className="accent-brand" />
+            {k === "DAY" ? "By the day" : "By the hour"}
+          </label>
+        ))}
+      </div>
+      {mode === "HOURS" && (
+        <div className="mt-3 grid gap-4 sm:grid-cols-2">
+          <label className={labelClass}>
+            How long *
+            <select name="hours" value={hours} onChange={(e) => setHours(Number(e.target.value))} className={inputClass}>
+              {choices.map((h) => (
+                <option key={h} value={h}>
+                  {h} hour{h === 1 ? "" : "s"}
+                  {boat.packages.some((p) => p.hours === h) ? ` · package ${usd(boat.packages.find((p) => p.hours === h)!.price)}` : boat.hourPrice != null ? ` · ${usd(boat.hourPrice * h)}` : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className={labelClass}>
+            Start *
+            <select name="startTime" value={starts.includes(minutes(startTime)) ? startTime : ""} onChange={(e) => setStartTime(e.target.value)} className={inputClass}>
+              <option value="">{starts.length ? "Choose" : "No free time that day"}</option>
+              {starts.map((t) => (
+                <option key={t} value={hm(t)}>
+                  {hm(t)} - {hm(t + hours * 60)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
+    </fieldset>
+  );
+}
+const minutes = (t: string) => {
+  const [h, m] = t.split(":").map(Number);
+  return t ? h * 60 + m : -1;
+};
 
 /** The price lines of a quote, as a small receipt. */
 export function QuoteBox({ q, deposit }: { q: ReturnType<typeof quote>; deposit: number }) {
@@ -133,6 +242,8 @@ export function NewBookingForm({
   extras,
   settings,
   start,
+  taken,
+  boat: firstBoat,
 }: {
   companySlug: string;
   boats: RentalBoatRow[];
@@ -140,13 +251,17 @@ export function NewBookingForm({
   extras: RentalExtraRow[];
   settings: RentalSettingsData;
   start: string;
+  taken: Record<string, Range[]>;
+  boat?: string;
 }) {
   const [state, formAction, pending] = useActionState<RentalFormState, FormData>(createRentalBooking.bind(null, companySlug), {});
   const [customerId, setCustomerId] = useState("");
-  const [boatId, setBoatId] = useState(boats[0]?.id ?? "");
+  const [boatId, setBoatId] = useState(boats.some((b) => b.id === firstBoat) ? firstBoat! : (boats[0]?.id ?? ""));
   const [from, setFrom] = useState(start);
   const [to, setTo] = useState(start);
-  const [slot, setSlot] = useState<Slot>("DAY");
+  const [mode, setMode] = useState<"DAY" | "HOURS">("DAY");
+  const [hours, setHours] = useState(2);
+  const [startTime, setStartTime] = useState("");
   const [qty, setQty] = useState<Record<string, number>>({});
   // Controlled so a refused booking (a clash) keeps what was typed.
   const [name, setName] = useState("");
@@ -154,16 +269,21 @@ export function NewBookingForm({
   const [email, setEmail] = useState("");
   const [note, setNote] = useState("");
   const boat = boats.find((b) => b.id === boatId);
-  const days = rentalDays(from, to);
-  const halfOk = days === 1 && boat?.halfDayPrice != null;
+  const hourly = mode === "HOURS" && !!boat && byTheHour(boat);
+  const days = rentalDays(from, hourly ? from : to);
+  const open = { from: settings.openFrom, to: settings.openTo };
+  const choices = boat ? hourChoices(boat, Math.floor((open.to - open.from) / 60)) : [];
+  const len = choices.includes(hours) ? hours : (choices[0] ?? 1);
+  const t0 = startTime ? minutes(startTime) : -1;
+  const time = hourly && t0 >= 0 ? { start: t0, end: t0 + len * 60 } : null;
   const first = useFocusOnShow<HTMLSelectElement>();
   const live = extras.filter((e) => e.active);
   const q =
     boat && days > 0
       ? quote({
           start: from,
-          end: to,
-          slot: halfOk ? slot : "DAY",
+          end: hourly ? from : to,
+          time,
           boat,
           seasons: settings.seasons,
           discounts: settings.discounts,
@@ -179,32 +299,25 @@ export function NewBookingForm({
             {boats.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.name} · {usd(b.dayPrice)} a day
-                {b.halfDayPrice != null ? ` · ${usd(b.halfDayPrice)} a half day` : ""}
+                {b.hourPrice != null ? ` · ${usd(b.hourPrice)} an hour` : ""}
               </option>
             ))}
           </select>
         </label>
+        {boat && byTheHour(boat) && (
+          <HoursFields boat={boat} day={from} taken={taken[boat.id] ?? []} open={open} mode={mode} setMode={setMode} hours={len} setHours={setHours} startTime={startTime} setStartTime={setStartTime} />
+        )}
         <label className={labelClass}>
-          First day *
+          {hourly ? "Day *" : "First day *"}
           <input name="start" type="date" required value={from} onChange={(e) => (setFrom(e.target.value), e.target.value > to && setTo(e.target.value))} className={inputClass} />
         </label>
-        <label className={labelClass}>
-          Last day *
-          <input name="end" type="date" required value={to} min={from} onChange={(e) => setTo(e.target.value)} className={inputClass} />
-        </label>
-        {halfOk && (
-          <fieldset className="sm:col-span-2">
-            <legend className="mb-1.5 text-sm font-medium text-navy">Time</legend>
-            <div className="flex flex-wrap gap-2">
-              {(Object.keys(SLOTS) as Slot[]).map((k) => (
-                <label key={k} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm ${slot === k ? "border-brand bg-brand-soft text-navy" : "border-border text-muted"}`}>
-                  <input type="radio" name="slot" value={k} checked={slot === k} onChange={() => setSlot(k)} className="accent-brand" />
-                  {SLOTS[k]}
-                  {k !== "DAY" && <span className="text-xs">{k === "AM" ? settings.morning : settings.afternoon}</span>}
-                </label>
-              ))}
-            </div>
-          </fieldset>
+        {hourly ? (
+          <input type="hidden" name="end" value={from} />
+        ) : (
+          <label className={labelClass}>
+            Last day *
+            <input name="end" type="date" required value={to} min={from} onChange={(e) => setTo(e.target.value)} className={inputClass} />
+          </label>
         )}
         <label className={labelClass}>
           Customer *

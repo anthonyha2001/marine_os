@@ -1700,6 +1700,9 @@ model RentalBoat {
   dayPrice     Decimal         @db.Decimal(12, 2) // one day, USD
   halfDayPrice Decimal?        @db.Decimal(12, 2) // morning or afternoon only; empty: full days only (D-085)
   weekendPrice Decimal?        @db.Decimal(12, 2) // a Saturday or Sunday; empty: the day price
+  hourPrice    Decimal?        @db.Decimal(12, 2) // D-086: price of one hour for rentals by the hour; empty: packages only
+  minHours     Int? // D-086: shortest rental by the hour
+  packages     Json? // D-086: [{ hours, price }] fixed prices for set lengths (2 h, 4 h…)
   deposit      Decimal         @default(0) @db.Decimal(12, 2)
   description  String?
   imageId      String? // a website picture (WebsiteImage id)
@@ -1745,7 +1748,9 @@ model RentalBooking {
   returnedAt      DateTime?
   returnNote      String? // return check
   // D-085: half days, price breakdown, extras, structured checks, signature, invoice
-  slot            String               @default("DAY") // DAY | AM | PM (AM and PM only on a one-day rental)
+  slot            String               @default("DAY") // DAY | HOURS (D-086) | AM | PM (D-085, older half days)
+  startMinute     Int? // D-086: rental by the hour, minutes after midnight (one day only)
+  endMinute       Int?
   priceLines      Json? // [{ label, amount }]: how the rental price was made, fixed at booking
   extrasTotal     Decimal              @default(0) @db.Decimal(12, 2)
   outFuel         Int? // eighths of a tank, 0-8
@@ -1808,15 +1813,15 @@ model RentalBookingExtra {
  * Days a boat cannot be rented: maintenance, owner use, haul-out.
  */
 model RentalBlock {
-  id        String     @id @default(cuid())
+  id        String      @id @default(cuid())
   companyId String
-  company   Company    @relation(fields: [companyId], references: [id])
-  boatId    String
-  boat      RentalBoat @relation(fields: [boatId], references: [id], onDelete: Cascade)
-  startDate DateTime   @db.Date
-  endDate   DateTime   @db.Date
+  company   Company     @relation(fields: [companyId], references: [id])
+  boatId    String? // D-086: empty = every boat (the business is closed)
+  boat      RentalBoat? @relation(fields: [boatId], references: [id], onDelete: Cascade)
+  startDate DateTime    @db.Date
+  endDate   DateTime    @db.Date
   reason    String
-  createdAt DateTime   @default(now())
+  createdAt DateTime    @default(now())
 
   @@index([boatId, startDate])
 }
@@ -1871,5 +1876,8 @@ model RentalSettings {
   morning         String   @default("09:00 - 13:00")
   afternoon       String   @default("14:00 - 18:00")
   fuelEighthPrice Decimal  @default(0) @db.Decimal(12, 2) // suggested fuel charge for each eighth missing at the return
+  openFrom        Int      @default(480) // D-086: first rental hour, minutes after midnight (08:00)
+  openTo          Int      @default(1200) // D-086: boats back by (20:00)
+  instantBook     Boolean  @default(true) // D-086: website bookings are confirmed at once when the boat is free
   updatedAt       DateTime @updatedAt
 }

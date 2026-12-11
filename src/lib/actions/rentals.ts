@@ -22,17 +22,21 @@ import {
   CHARGE_KIND,
   HOLDING,
   MAX_RENTAL_DAYS,
-  SLOTS,
   balance,
-  isSlot,
+  byTheHour,
+  hm,
+  hoursPrice,
+  minutesOf,
   quote,
   rentalDays,
-  slotsClash,
+  rentalUsd,
+  timesClash,
   type Discount,
   type ExtraPick,
+  type HourPackage,
   type RentalStatus,
   type Season,
-  type Slot, rentalUsd } from "@/lib/rentals";
+} from "@/lib/rentals";
 import { tooMany, visitorHash } from "@/lib/visitor";
 
 // Boat rental (D-083, D-085): fleet, extras, blocked days, prices, bookings without double booking,
@@ -71,23 +75,54 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 class Clash extends Error {}
 
 /** Inside a transaction: refuse when the boat is held (confirmed or out booking, or blocked days) at the time asked for. */
-async function assertFree(tx: Tx, boatId: string, start: string, end: string, slot: Slot, except?: string) {
+type Time = [number, number] | null;
+
+async function assertFree(tx: Tx, boatId: string, start: string, end: string, time: Time, except?: string, checkBlocks = true) {
   // lock the boat row so two confirmations of the same days cannot both pass
   await tx.$queryRaw`SELECT id FROM "RentalBoat" WHERE id = ${boatId} FOR UPDATE`;
-  const block = await tx.rentalBlock.findFirst({ where: { boatId, startDate: { lte: d0(end) }, endDate: { gte: d0(start) } }, select: { startDate: true, endDate: true, reason: true } });
+  const block = !checkBlocks ? null : await tx.rentalBlock.findFirst({ where: { OR: [{ boatId }, { boatId: null }], startDate: { lte: d0(end) }, endDate: { gte: d0(start) } }, select: { startDate: true, endDate: true, reason: true } });
   if (block) throw new Clash(`The boat is blocked from ${iso(block.startDate)} to ${iso(block.endDate)} (${block.reason}).`);
   const others = await tx.rentalBooking.findMany({
     where: { boatId, status: { in: HOLDING }, startDate: { lte: d0(end) }, endDate: { gte: d0(start) }, ...(except ? { id: { not: except } } : {}) },
-    select: { number: true, startDate: true, endDate: true, slot: true },
+    select: { number: true, startDate: true, endDate: true, startMinute: true, endMinute: true },
   });
-  const other = others.find((o) => slotsClash({ start, end, slot }, { start: iso(o.startDate), end: iso(o.endDate), slot: o.slot }));
-  if (other) throw new Clash(`The boat is already booked from ${iso(other.startDate)} to ${iso(other.endDate)}${other.slot !== "DAY" ? ` (${SLOTS[other.slot as Slot].toLowerCase()})` : ""} (${other.number}).`);
+  const want = { start, end, startMinute: time?.[0] ?? null, endMinute: time?.[1] ?? null };
+  const other = others.find((o) => timesClash(want, { start: iso(o.startDate), end: iso(o.endDate), startMinute: o.startMinute, endMinute: o.endMinute }));
+  if (other) {
+    const hours = other.startMinute != null && other.endMinute != null ? ` from ${hm(other.startMinute)} to ${hm(other.endMinute)}` : "";
+    throw new Clash(`The boat is already booked ${other.startDate.getTime() === other.endDate.getTime() ? `on ${iso(other.startDate)}${hours}` : `from ${iso(other.startDate)} to ${iso(other.endDate)}`} (${other.number}).`);
+  }
 }
 
 async function rules(companyId: string) {
   const s = await prisma.rentalSettings.findUnique({ where: { companyId } });
-  return { seasons: (s?.seasons ?? []) as Season[], discounts: (s?.discounts ?? []) as Discount[], checklist: (s?.checklist ?? []) as string[] };
+  return {
+    seasons: (s?.seasons ?? []) as Season[],
+    discounts: (s?.discounts ?? []) as Discount[],
+    checklist: (s?.checklist ?? []) as string[],
+    open: { from: s?.openFrom ?? 480, to: s?.openTo ?? 1200 },
+    instantBook: s?.instantBook ?? true,
+  };
 }
+
+type PricedBoat = ReturnType<typeof boatPrices>;
+
+/** The time asked for on a form: whole days, or hours on one day (fields mode=HOURS, startTime "HH:MM", hours). */
+function askedTime(formData: FormData, days: number, boat: PricedBoat, open: { from: number; to: number }): { time: Time; error?: string } {
+  if (formData.get("mode") !== "HOURS") return { time: null };
+  if (days !== 1) return { time: null, error: "A rental by the hour is on one day: choose the same first and last day." };
+  if (!byTheHour(boat)) return { time: null, error: "This boat is rented by the day only." };
+  const start = minutesOf(String(formData.get("startTime") ?? ""));
+  const hours = Number(formData.get("hours"));
+  if (start === null) return { time: null, error: "Choose the start time." };
+  if (!Number.isInteger(hours) || hours < 1 || hours > 24) return { time: null, error: "Choose how many hours." };
+  const end = start + hours * 60;
+  if (start % 30) return { time: null, error: "Start on the hour or the half hour." };
+  if (start < open.from || end > open.to) return { time: null, error: `Rentals by the hour run from ${hm(open.from)} to ${hm(open.to)}.` };
+  if (hoursPrice(boat, hours) === null) return { time: null, error: `${hours} hour${hours === 1 ? " is" : "s are"} not offered for this boat.` };
+  return { time: [start, end] };
+}
+const timeData = (time: Time) => ({ slot: time ? "HOURS" : "DAY", startMinute: time?.[0] ?? null, endMinute: time?.[1] ?? null });
 
 /** Extras picked on a form: fields "extra:<id>" holding a quantity. Only active extras of the company (and published ones for the website). */
 async function pickedExtras(companyId: string, formData: FormData, websiteOnly: boolean): Promise<ExtraPick[]> {
@@ -108,11 +143,15 @@ const priced = (q: ReturnType<typeof quote>) => ({
   extrasTotal: q.extrasTotal,
   extras: { create: q.extras.map((e) => ({ extraId: e.id ?? null, name: e.name, price: e.price, per: e.per, quantity: e.quantity, amount: e.amount })) },
 });
-const boatPrices = (boat: { dayPrice: unknown; halfDayPrice: unknown; weekendPrice: unknown }) => ({
-  dayPrice: Number(boat.dayPrice),
-  halfDayPrice: boat.halfDayPrice === null ? null : Number(boat.halfDayPrice),
-  weekendPrice: boat.weekendPrice === null ? null : Number(boat.weekendPrice),
-});
+function boatPrices(boat: { dayPrice: unknown; weekendPrice: unknown; hourPrice: unknown; minHours: number | null; packages: unknown }) {
+  return {
+    dayPrice: Number(boat.dayPrice),
+    weekendPrice: boat.weekendPrice === null ? null : Number(boat.weekendPrice),
+    hourPrice: boat.hourPrice === null ? null : Number(boat.hourPrice),
+    minHours: boat.minHours,
+    packages: ((boat.packages ?? []) as HourPackage[]).map((p) => ({ hours: Number(p.hours), price: Number(p.price) })),
+  };
+}
 
 // ── Fleet ──
 
@@ -127,7 +166,26 @@ const boatSchema = z.object({
     .transform((v) => (v ? Number(v) : null))
     .refine((v) => v === null || (Number.isInteger(v) && v > 0 && v < 1000), "Guests must be a whole number"),
   dayPrice: money("price for one day"),
-  halfDayPrice: optMoney("half-day price"),
+  hourPrice: optMoney("price of one hour"),
+  minHours: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => (v ? Number(v) : null))
+    .refine((v) => v === null || (Number.isInteger(v) && v >= 1 && v <= 24), "The shortest rental is 1 to 24 hours"),
+  packages: z
+    .string()
+    .optional()
+    .transform((v, c) => {
+      try {
+        return v ? (JSON.parse(v) as unknown) : [];
+      } catch {
+        c.addIssue({ code: "custom", message: "The hour packages couldn't be read." });
+        return z.NEVER;
+      }
+    })
+    .pipe(z.array(z.object({ hours: z.number().int("Packages are in whole hours").min(1).max(24), price: z.number().min(0).max(10_000_000) })).max(8, "Up to 8 packages"))
+    .refine((list) => new Set(list.map((p) => p.hours)).size === list.length, "Two packages have the same number of hours"),
   weekendPrice: optMoney("weekend day price"),
   deposit: money("deposit"),
   description: opt(2000),
@@ -177,7 +235,7 @@ export async function saveRentalExtra(companySlug: string, extraId: string | nul
 
 // ── Blocked days ──
 
-const blockSchema = z.object({ boatId: z.string().min(1, "Choose the boat"), start: day, end: day, reason: z.string().trim().min(2, "Say why (maintenance, owner use…)").max(200) });
+const blockSchema = z.object({ boatId: z.string().min(1, "Choose the boat or every boat"), start: day, end: day, reason: z.string().trim().min(2, "Say why (maintenance, owner use…)").max(200) });
 
 /** Block days of a boat (maintenance, owner use). Refused when a confirmed booking already holds one of them. */
 export async function addRentalBlock(companySlug: string, _prev: RentalFormState, formData: FormData): Promise<RentalFormState> {
@@ -186,19 +244,68 @@ export async function addRentalBlock(companySlug: string, _prev: RentalFormState
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const d = parsed.data;
   if (!rentalDays(d.start, d.end)) return { error: "The last day cannot be before the first day." };
-  const boat = await prisma.rentalBoat.findFirst({ where: { id: d.boatId, companyId }, select: { id: true } });
-  if (!boat) return { error: "Choose a boat of the fleet." };
+  const res = await lockDays(companyId, d.boatId === "ALL" ? null : d.boatId, d.start, d.end, d.reason);
+  if (res.error) return res;
+  done(companyId);
+  redirect(`/c/${slug}/rentals?from=${d.start}`);
+}
+
+/** Close days for one boat, or for every boat (boatId null). Refused when a confirmed booking holds one of them. */
+async function lockDays(companyId: string, boatId: string | null, start: string, end: string, reason: string): Promise<Result> {
+  const boats = boatId
+    ? await prisma.rentalBoat.findMany({ where: { id: boatId, companyId }, select: { id: true } })
+    : await prisma.rentalBoat.findMany({ where: { companyId }, select: { id: true } });
+  if (boatId && !boats.length) return { error: "Choose a boat of the fleet." };
   try {
     await prisma.$transaction(async (tx) => {
-      await assertFree(tx, boat.id, d.start, d.end, "DAY");
-      await tx.rentalBlock.create({ data: { companyId, boatId: boat.id, startDate: d0(d.start), endDate: d0(d.end), reason: d.reason } });
+      // closing days already closed is fine: only bookings stop it
+      for (const b of boats) await assertFree(tx, b.id, start, end, null, undefined, false);
+      await tx.rentalBlock.create({ data: { companyId, boatId, startDate: d0(start), endDate: d0(end), reason } });
     }, TRANSACTION_OPTIONS);
   } catch (e) {
     if (e instanceof Clash) return { error: `${e.message} Move or cancel that booking first.` };
     throw e;
   }
+  return {};
+}
+
+/** Calendar: close one day for one boat or for every boat. */
+export async function lockRentalDay(companySlug: string, boatId: string | null, date: string, reason: string): Promise<Result> {
+  const { companyId } = await ctx(companySlug);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "Choose a day." };
+  const why = reason.trim().slice(0, 200) || "Closed";
+  const res = await lockDays(companyId, boatId, date, date, why);
+  if (!res.error) done(companyId);
+  return res;
+}
+
+/**
+ * Calendar: open one day again. Removes the day from the closures that hold it for this boat (or, for every boat,
+ * the closures of every boat): a closure over several days is cut in two around that day.
+ */
+export async function openRentalDay(companySlug: string, boatId: string | null, date: string): Promise<Result> {
+  const { companyId } = await ctx(companySlug);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "Choose a day." };
+  const day = d0(date);
+  const hits = await prisma.rentalBlock.findMany({
+    where: { companyId, startDate: { lte: day }, endDate: { gte: day }, ...(boatId ? { OR: [{ boatId }, { boatId: null }] } : {}) },
+  });
+  if (!hits.length) return { error: "This day is already open." };
+  if (boatId && hits.some((k) => k.boatId === null)) return { error: "The whole business is closed that day: open it for every boat first." };
+  const prev = new Date(day.getTime() - 86400000);
+  const next = new Date(day.getTime() + 86400000);
+  await prisma.$transaction(async (tx) => {
+    for (const k of hits) {
+      await tx.rentalBlock.delete({ where: { id: k.id } });
+      const keep = [
+        ...(k.startDate < day ? [{ startDate: k.startDate, endDate: prev }] : []),
+        ...(k.endDate > day ? [{ startDate: next, endDate: k.endDate }] : []),
+      ];
+      for (const part of keep) await tx.rentalBlock.create({ data: { companyId, boatId: k.boatId, reason: k.reason, ...part } });
+    }
+  });
   done(companyId);
-  redirect(`/c/${slug}/rentals?from=${d.start}`);
+  return {};
 }
 
 export async function removeRentalBlock(companySlug: string, blockId: string): Promise<Result> {
@@ -225,8 +332,9 @@ const settingsSchema = z.object({
   discounts: z.array(z.object({ minDays: z.number().int().min(2, "A discount starts at 2 days or more").max(365), percent: z.number().gt(0, "A discount must be more than 0%").max(90) })).max(6),
   checklist: z.array(z.string().trim().min(1).max(120)).max(30),
   terms: z.string().trim().max(8000).nullable(),
-  morning: z.string().trim().min(1, "Write the morning hours").max(40),
-  afternoon: z.string().trim().min(1, "Write the afternoon hours").max(40),
+  openFrom: z.number().int().min(0).max(1440),
+  openTo: z.number().int().min(0).max(1440),
+  instantBook: z.boolean(),
   fuelEighthPrice: z.number().min(0).max(100000),
 });
 
@@ -240,6 +348,7 @@ export async function saveRentalSettings(companySlug: string, _prev: RentalFormS
   }
   const parsed = settingsSchema.safeParse(raw);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
+  if (parsed.data.openTo - parsed.data.openFrom < 60) return { error: "The boats must be out for at least an hour a day: check the opening hours." };
   const d = { ...parsed.data, terms: parsed.data.terms || null };
   await prisma.rentalSettings.upsert({ where: { companyId }, create: { companyId, ...d }, update: d });
   done(companyId);
@@ -252,7 +361,6 @@ const staffSchema = z.object({
   boatId: z.string().min(1, "Choose the boat"),
   start: day,
   end: day,
-  slot: z.string().optional().transform((v) => (isSlot(v) ? v : "DAY")),
   customerId: z.string().optional().transform((v) => v || null),
   customerName: z.string().trim().max(200).optional(),
   phone: opt(60),
@@ -270,17 +378,19 @@ export async function createRentalBooking(companySlug: string, _prev: RentalForm
   if (!days) return { error: "The last day cannot be before the first day." };
   const boat = await prisma.rentalBoat.findFirst({ where: { id: d.boatId, companyId, active: true } });
   if (!boat) return { error: "Choose a boat of the fleet." };
-  const slot: Slot = days === 1 && boat.halfDayPrice !== null ? d.slot : "DAY";
+  const prices = boatPrices(boat);
+  const { seasons, discounts, open } = await rules(companyId);
+  const asked = askedTime(formData, days, prices, open);
+  if (asked.error) return { error: asked.error };
   const customer = d.customerId ? await prisma.customer.findUnique({ where: { id: d.customerId }, select: { id: true, name: true, phone: true, email: true } }) : null;
   const name = customer?.name ?? d.customerName?.trim();
   if (!name || name.length < 2) return { error: "Choose the customer or type their name." };
   const linked = customer ?? (await customerNamed(name, { phone: d.phone, email: d.email }));
-  const { seasons, discounts } = await rules(companyId);
-  const q = quote({ start: d.start, end: d.end, slot, boat: boatPrices(boat), seasons, discounts, extras: await pickedExtras(companyId, formData, false) });
+  const q = quote({ start: d.start, end: d.end, time: asked.time && { start: asked.time[0], end: asked.time[1] }, boat: prices, seasons, discounts, extras: await pickedExtras(companyId, formData, false) });
   let id = "";
   try {
     await prisma.$transaction(async (tx) => {
-      await assertFree(tx, boat.id, d.start, d.end, slot);
+      await assertFree(tx, boat.id, d.start, d.end, asked.time);
       const b = await tx.rentalBooking.create({
         data: {
           companyId,
@@ -293,7 +403,7 @@ export async function createRentalBooking(companySlug: string, _prev: RentalForm
           startDate: d0(d.start),
           endDate: d0(d.end),
           days,
-          slot,
+          ...timeData(asked.time),
           dayPrice: boat.dayPrice,
           deposit: boat.deposit,
           status: "CONFIRMED",
@@ -321,7 +431,7 @@ export async function confirmRental(companySlug: string, bookingId: string): Pro
   const linked = b.customerId ? null : await customerNamed(b.customerName, { phone: b.phone, email: b.email });
   try {
     await prisma.$transaction(async (tx) => {
-      await assertFree(tx, b.boatId, iso(b.startDate), iso(b.endDate), isSlot(b.slot) ? b.slot : "DAY", b.id);
+      await assertFree(tx, b.boatId, iso(b.startDate), iso(b.endDate), b.startMinute != null && b.endMinute != null ? [b.startMinute, b.endMinute] : null, b.id);
       await tx.rentalBooking.update({ where: { id: b.id }, data: { status: "CONFIRMED", ...(linked ? { customerId: linked.id } : {}) } });
     }, TRANSACTION_OPTIONS);
   } catch (e) {
@@ -553,7 +663,7 @@ export async function invoiceRental(companySlug: string, bookingId: string, appl
   const b = await prisma.rentalBooking.findFirst({ where: { id: bookingId, companyId }, include: { boat: true, extras: true, charges: true } });
   if (!b || !["CONFIRMED", "OUT", "RETURNED"].includes(b.status)) return { error: "Only a confirmed, out or returned booking can be invoiced." };
   if (b.invoiceId) return { error: "This booking is invoiced already." };
-  const when = `${iso(b.startDate)}${b.endDate > b.startDate ? ` to ${iso(b.endDate)}` : ""}${b.slot !== "DAY" && isSlot(b.slot) ? ` (${SLOTS[b.slot].toLowerCase()})` : ""}`;
+  const when = `${iso(b.startDate)}${b.endDate > b.startDate ? ` to ${iso(b.endDate)}` : ""}${b.startMinute != null && b.endMinute != null ? `, ${hm(b.startMinute)} - ${hm(b.endMinute)}` : ""}`;
   const lines = [
     { title: `Boat rental: ${b.boat.name}`, description: `${b.number}, ${when}, ${b.days} day${b.days === 1 ? "" : "s"}`, quantity: 1, unitPrice: Number(b.total) },
     ...b.extras.map((e) => ({ title: e.name, description: e.per === "DAY" ? `${e.quantity} × ${Number(e.price)} a day` : null, quantity: 1, unitPrice: Number(e.amount) })),
@@ -596,13 +706,12 @@ export async function invoiceRental(companySlug: string, bookingId: string, appl
 
 // ── From the website (public, no login) ──
 
-export type RentalRequestState = { error?: string; sent?: boolean; number?: string; total?: number };
+export type RentalRequestState = { error?: string; sent?: boolean; number?: string; total?: number; booked?: boolean };
 
 const requestSchema = z.object({
   boatId: z.string().min(1, "Choose a boat"),
   start: day,
   end: day,
-  slot: z.string().optional().transform((v) => (isSlot(v) ? v : "DAY")),
   name: z.string().trim().min(2, "Please enter your name").max(120),
   phone: z.string().trim().min(6, "Please enter your phone number").max(60),
   email: z.string().trim().max(200).optional().transform((v) => v || null).refine((v) => !v || /^\S+@\S+\.\S+$/.test(v), "Please enter a valid email"),
@@ -624,15 +733,19 @@ export async function requestRental(slug: string, _prev: RentalRequestState, for
   if (days > MAX_RENTAL_DAYS) return { error: `For more than ${MAX_RENTAL_DAYS} days, please call us.` };
   const boat = await prisma.rentalBoat.findFirst({ where: { id: d.boatId, companyId: company.id, active: true, published: true } });
   if (!boat) return { error: "This boat is not available any more." };
-  const slot: Slot = days === 1 && boat.halfDayPrice !== null ? d.slot : "DAY";
+  const prices = boatPrices(boat);
+  const { seasons, discounts, open, instantBook } = await rules(company.id);
+  const asked = askedTime(formData, days, prices, open);
+  if (asked.error) return { error: asked.error };
   const ipHash = await visitorHash();
   if (await tooMany(company.id, ipHash)) return { error: "We received several requests from you already. We'll call you soon." };
-  const { seasons, discounts } = await rules(company.id);
-  const q = quote({ start: d.start, end: d.end, slot, boat: boatPrices(boat), seasons, discounts, extras: await pickedExtras(company.id, formData, true) });
+  const q = quote({ start: d.start, end: d.end, time: asked.time && { start: asked.time[0], end: asked.time[1] }, boat: prices, seasons, discounts, extras: await pickedExtras(company.id, formData, true) });
+  // booked at once: the customer record is made now, as a confirmation by the desk would
+  const linked = instantBook ? await customerNamed(d.name, { phone: d.phone, email: d.email }) : null;
   let number = "";
   try {
     await prisma.$transaction(async (tx) => {
-      await assertFree(tx, boat.id, d.start, d.end, slot);
+      await assertFree(tx, boat.id, d.start, d.end, asked.time);
       number = await nextNumber(tx, company.id, "RB", d0(d.start).getUTCFullYear());
       await tx.rentalBooking.create({
         data: {
@@ -645,15 +758,16 @@ export async function requestRental(slug: string, _prev: RentalRequestState, for
           startDate: d0(d.start),
           endDate: d0(d.end),
           days,
-          slot,
+          ...timeData(asked.time),
           dayPrice: boat.dayPrice,
           deposit: boat.deposit,
           source: "WEBSITE",
+          ...(linked ? { status: "CONFIRMED", customerId: linked.id } : {}),
           customerNote: d.note,
           ...priced(q),
         },
       });
-      const when = slot === "DAY" ? `${d.start} to ${d.end} (${days} day${days === 1 ? "" : "s"})` : `${d.start}, ${SLOTS[slot].toLowerCase()}`;
+      const when = asked.time ? `${d.start}, ${hm(asked.time[0])} - ${hm(asked.time[1])}` : `${d.start} to ${d.end} (${days} day${days === 1 ? "" : "s"})`;
       const extras = q.extras.length ? `\nExtras: ${q.extras.map((e) => `${e.name}${e.quantity > 1 ? ` × ${e.quantity}` : ""}`).join(", ")}` : "";
       await tx.websiteMessage.create({
         data: {
@@ -662,7 +776,7 @@ export async function requestRental(slug: string, _prev: RentalRequestState, for
           name: d.name,
           email: d.email,
           phone: d.phone,
-          message: `Rental request ${number}: ${boat.name}, ${when}, quoted $${q.total}${extras}${d.note ? `\n\n${d.note}` : ""}`,
+          message: `${linked ? "Booked online" : "Rental request"} ${number}: ${boat.name}, ${when}, quoted $${q.total}${extras}${d.note ? `\n\n${d.note}` : ""}`,
           ipHash,
         },
       });
@@ -672,5 +786,5 @@ export async function requestRental(slug: string, _prev: RentalRequestState, for
     throw e;
   }
   done(company.id);
-  return { sent: true, number, total: q.total };
+  return { sent: true, number, total: q.total, booked: !!linked };
 }

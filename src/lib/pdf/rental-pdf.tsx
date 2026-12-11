@@ -3,7 +3,7 @@ import { Document, Image, Page, Text, View } from "@react-pdf/renderer";
 import type { CompanyProfile } from "@/lib/data/sales";
 import type { RentalBookingRow, RentalSettingsData } from "@/lib/data/rentals";
 import type { CompanySlug } from "@/lib/permissions";
-import { PAYMENT_KIND, PAYMENT_METHOD, SLOTS, balance } from "@/lib/rentals";
+import { PAYMENT_KIND, PAYMENT_METHOD, rentalWhen, timeOf, balance } from "@/lib/rentals";
 import { BRAND, INK, Letterhead, MUTED, PageChrome, RULE, SectionHeading, TitleBlock, companyDisplayName, lines, longDate, money, s } from "./shared";
 
 const day = (iso: string) => longDate.format(new Date(`${iso}T00:00:00Z`));
@@ -23,8 +23,8 @@ export function RentalAgreementPdf({ slug, r, company, settings, signature }: { 
   const name = companyDisplayName(company);
   const bal = balance(r);
   const terms = settings.terms ? lines(settings.terms) : DEFAULT_TERMS;
-  const when =
-    r.slot !== "DAY" ? `${day(r.start)}, ${SLOTS[r.slot].toLowerCase()} (${r.slot === "AM" ? settings.morning : settings.afternoon})` : r.start === r.end ? day(r.start) : `${day(r.start)} to ${day(r.end)}`;
+  const when = rentalWhen(r, day);
+  const t = timeOf(r);
   const priceLines = r.priceLines ?? [{ label: `${r.days} day${r.days === 1 ? "" : "s"} × ${money.format(r.dayPrice)}`, amount: r.total }];
   return (
     <Document title={`${r.number} · Rental agreement`} author={name} creator="Marine OS" producer="Marine OS">
@@ -37,7 +37,7 @@ export function RentalAgreementPdf({ slug, r, company, settings, signature }: { 
           subtitle={`BOAT RENTAL · ${r.boat.name.toUpperCase()}`}
           meta={[
             ["Booking No.", r.number],
-            ["Rental", r.slot !== "DAY" ? SLOTS[r.slot] : `${r.days} day${r.days === 1 ? "" : "s"}`],
+            ["Rental", t ? `${(t[1] - t[0]) / 60} hours` : `${r.days} day${r.days === 1 ? "" : "s"}`],
             ["From", day(r.start)],
             ["To", day(r.end)],
           ]}

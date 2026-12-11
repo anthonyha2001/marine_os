@@ -7,17 +7,18 @@ import { listRentals, rentalsEnabled, type RentalBookingRow } from "@/lib/data/r
 import { listCustomers } from "@/lib/data/sales";
 import { mediaUrl } from "@/lib/data/website";
 import { COMPANIES } from "@/lib/permissions";
-import { RENTAL_STATUS, RENTAL_TONE, SLOTS, balance, overlaps, utilisation, rentalUsd } from "@/lib/rentals";
+import { HOLDING, RENTAL_STATUS, RENTAL_TONE, balance, hm, overlaps, rentalUsd, rentalWhen, timeOf, utilisation, type Range } from "@/lib/rentals";
 import { Modal } from "@/components/modal";
 import { MetricStrip } from "@/components/kit";
 import { Badge, ButtonLink, EmptyState, PageHeader, cardClass, secondaryButton, secondaryButtonSm } from "@/components/ui";
 import { BoatForm, BookingActions, NewBookingForm, RemoveButton } from "./rental-forms";
 import { BlockForm, ExtraForm, SettingsForm } from "./rental-setup";
+import { DayCell, RentalCalendar } from "./calendar";
 
-// Boat rental (D-083, D-085): requests, an availability board with half days and blocked days, the fleet,
-// extras and price rules, and a report of use and revenue per boat.
+// Boat rental (D-083, D-085, D-086): requests, an availability board with hours and closed days, a month calendar
+// to close and open days, the fleet, extras and price rules, and a report of use and revenue per boat.
 
-type Search = { tab?: string; from?: string; new?: string; boat?: string; extra?: string; block?: string; period?: string };
+type Search = { tab?: string; from?: string; new?: string; boat?: string; extra?: string; block?: string; period?: string; month?: string; cb?: string; start?: string; nb?: string };
 const short = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 const dayNum = new Intl.DateTimeFormat("en-GB", { day: "numeric", timeZone: "UTC" });
 const dayName = new Intl.DateTimeFormat("en-GB", { weekday: "narrow", timeZone: "UTC" });
@@ -28,16 +29,14 @@ const usd = rentalUsd;
 const BOARD_DAYS = 14;
 const TABS = [
   ["bookings", "Bookings"],
+  ["calendar", "Calendar"],
   ["fleet", "Fleet"],
   ["setup", "Extras and prices"],
   ["reports", "Reports"],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 
-function when(r: RentalBookingRow) {
-  if (r.slot !== "DAY") return `${fmt(r.start)}, ${SLOTS[r.slot].toLowerCase()}`;
-  return r.end !== r.start ? `${fmt(r.start)} – ${fmt(r.end)}` : fmt(r.start);
-}
+const when = (r: RentalBookingRow) => rentalWhen(r, fmt);
 
 function BookingRow({ r, slug, base }: { r: RentalBookingRow; slug: string; base: string }) {
   const bal = balance(r);
@@ -53,7 +52,7 @@ function BookingRow({ r, slug, base }: { r: RentalBookingRow; slug: string; base
           {r.source === "WEBSITE" && <span className="text-xs text-muted">website</span>}
         </p>
         <p className="text-xs text-muted">
-          {r.number} · {r.slot === "DAY" ? `${r.days} day${r.days === 1 ? "" : "s"}` : SLOTS[r.slot]} · {usd(bal.due)}
+          {r.number} · {timeOf(r) ? `${(timeOf(r)![1] - timeOf(r)![0]) / 60} hours` : `${r.days} day${r.days === 1 ? "" : "s"}`} · {usd(bal.due)}
           {r.extras.length > 0 && ` · ${r.extras.map((e) => e.name).join(", ")}`}
           {live && (bal.left > 0 ? ` · ${usd(bal.left)} to pay` : " · paid")}
           {r.deposit > 0 && live && (bal.depositHeld > 0 ? ` · deposit ${usd(bal.depositHeld)} held` : r.status === "RETURNED" ? "" : " · deposit not taken")}
@@ -97,6 +96,21 @@ async function RentalsContent({ params, searchParams }: { params: Promise<{ comp
   const editingExtra = search.extra ? (search.extra === "new" ? "new" : extras.find((e) => e.id === search.extra)) : undefined;
   const customers = search.new ? await listCustomers() : [];
   const futureBlocks = blocks.filter((k) => k.end >= today);
+  const open = { from: settings.openFrom, to: settings.openTo };
+  const month = search.month && /^\d{4}-\d{2}$/.test(search.month) ? search.month : today.slice(0, 7);
+  const calBoat = search.cb && boats.some((b) => b.id === search.cb) ? search.cb : null;
+  // what holds each boat, for the free start times of the booking form
+  const taken: Record<string, Range[]> = Object.fromEntries(
+    active.map((b) => [
+      b.id,
+      [
+        ...bookings.filter((r) => r.boat.id === b.id && HOLDING.includes(r.status)).map((r) => ({ start: r.start, end: r.end, startMinute: r.startMinute, endMinute: r.endMinute })),
+        ...blocks.filter((k) => !k.boat || k.boat.id === b.id).map((k) => ({ start: k.start, end: k.end })),
+      ],
+    ]),
+  );
+  const newStart = search.start && /^\d{4}-\d{2}-\d{2}$/.test(search.start) && search.start >= today ? search.start : addDays(today, 1);
+  const closeHref = tab === "calendar" ? `${base}?tab=calendar&month=${month}${calBoat ? `&cb=${calBoat}` : ""}` : base;
 
   return (
     <>
@@ -108,7 +122,7 @@ async function RentalsContent({ params, searchParams }: { params: Promise<{ comp
           <div className="flex flex-wrap gap-2">
             {active.length > 0 && (
               <Link href={`${base}?block=1`} scroll={false} className={secondaryButton}>
-                <Lock className="size-4" aria-hidden /> Block days
+                <Lock className="size-4" aria-hidden /> Close days
               </Link>
             )}
             {active.length > 0 ? (
@@ -220,46 +234,9 @@ async function RentalsContent({ params, searchParams }: { params: Promise<{ comp
                         {b.name}
                       </th>
                       {days.map((d) => {
-                        const block = blocks.find((k) => k.boat.id === b.id && k.start <= d && k.end >= d);
-                        if (block)
-                          return (
-                            <td key={d} className="px-0.5 py-2">
-                              <span className="block h-7 rounded bg-slate-300" title={`Blocked: ${block.reason}`}>
-                                <span className="sr-only">Blocked: {block.reason}</span>
-                              </span>
-                            </td>
-                          );
-                        const on = bookings.filter((x) => x.boat.id === b.id && ["CONFIRMED", "OUT", "REQUESTED"].includes(x.status) && x.start <= d && x.end >= d);
-                        // a request shows only where nothing holds the boat
-                        const pick = (half: "AM" | "PM") => {
-                          const fits = on.filter((x) => x.slot === "DAY" || x.slot === half);
-                          return fits.find((x) => x.status !== "REQUESTED") ?? fits[0];
-                        };
-                        const am = pick("AM");
-                        const pm = pick("PM");
-                        const cell = (r: RentalBookingRow | undefined, cls: string) => {
-                          const color = !r ? "bg-surface-2" : r.status === "OUT" ? "bg-success" : r.status === "CONFIRMED" ? "bg-brand" : "bg-amber-400";
-                          const label = r ? `${r.number} · ${r.customerName} · ${RENTAL_STATUS[r.status]}${r.slot !== "DAY" ? ` · ${SLOTS[r.slot]}` : ""}` : "Free";
-                          return r ? (
-                            <Link href={`${base}/${r.id}`} className={`block h-7 ${cls} ${color} hover:opacity-80`} title={label}>
-                              <span className="sr-only">{label}</span>
-                            </Link>
-                          ) : (
-                            <span className={`block h-7 ${cls} ${color}`} title={label}>
-                              <span className="sr-only">{label}</span>
-                            </span>
-                          );
-                        };
                         return (
                           <td key={d} className="px-0.5 py-2">
-                            {am === pm ? (
-                              cell(am, "rounded")
-                            ) : (
-                              <span className="grid grid-cols-2 gap-px">
-                                {cell(am, "rounded-l")}
-                                {cell(pm, "rounded-r")}
-                              </span>
-                            )}
+                            <DayCell base={base} boatId={b.id} day={d} bookings={bookings} blocks={blocks} open={open} />
                           </td>
                         );
                       })}
@@ -278,22 +255,24 @@ async function RentalsContent({ params, searchParams }: { params: Promise<{ comp
                   <i className="size-3 rounded bg-amber-400" /> Request (not held yet)
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <i className="size-3 rounded bg-slate-300" /> Blocked
+                  <i className="size-3 rounded bg-slate-300" /> Closed
                 </span>
-                <span>Split cell: morning | afternoon</span>
+                <span>
+                  Bars inside a day: hours booked, {hm(open.from)} to {hm(open.to)}
+                </span>
               </p>
             </div>
 
             {futureBlocks.length > 0 && (
               <section className={`${cardClass} mt-6 overflow-hidden`}>
-                <h2 className="border-b border-border px-4 py-3 font-semibold text-navy">Blocked days</h2>
+                <h2 className="border-b border-border px-4 py-3 font-semibold text-navy">Closed days</h2>
                 <ul className="divide-y divide-border">
                   {futureBlocks.map((k) => (
                     <li key={k.id} className="flex items-center justify-between gap-3 px-4 py-2 text-sm">
                       <span>
-                        <span className="font-medium text-navy">{k.boat.name}</span> · {k.start === k.end ? fmt(k.start) : `${fmt(k.start)} – ${fmt(k.end)}`} · <span className="text-muted">{k.reason}</span>
+                        <span className="font-medium text-navy">{k.boat?.name ?? "Every boat"}</span> · {k.start === k.end ? fmt(k.start) : `${fmt(k.start)} – ${fmt(k.end)}`} · <span className="text-muted">{k.reason}</span>
                       </span>
-                      <RemoveButton companySlug={slug} id={k.id} what="block" label={`the block of ${k.boat.name}`} />
+                      <RemoveButton companySlug={slug} id={k.id} what="block" label={`the closure of ${k.boat?.name ?? "every boat"}`} />
                     </li>
                   ))}
                 </ul>
@@ -360,7 +339,8 @@ async function RentalsContent({ params, searchParams }: { params: Promise<{ comp
                       <p className="mt-2 text-sm text-navy">
                         {usd(b.dayPrice)} a day
                         {b.weekendPrice != null && <span className="text-muted"> · {usd(b.weekendPrice)} weekend</span>}
-                        {b.halfDayPrice != null && <span className="text-muted"> · {usd(b.halfDayPrice)} half day</span>}
+                        {b.hourPrice != null && <span className="text-muted"> · {usd(b.hourPrice)} an hour</span>}
+                        {b.packages.length > 0 && <span className="text-muted"> · {b.packages.map((p) => `${p.hours} h ${usd(p.price)}`).join(", ")}</span>}
                         {b.deposit > 0 && <span className="text-muted"> · deposit {usd(b.deposit)}</span>}
                       </p>
                       <Link href={`${base}?tab=fleet&boat=${b.id}`} scroll={false} className={`${secondaryButtonSm} mt-3`}>
@@ -412,15 +392,27 @@ async function RentalsContent({ params, searchParams }: { params: Promise<{ comp
         </div>
       )}
 
+      {tab === "calendar" && <RentalCalendar slug={slug} base={base} month={month} boatId={calBoat} boats={active} bookings={bookings} blocks={blocks} today={today} />}
+
       {tab === "reports" && <Reports base={base} boats={boats} bookings={bookings} today={today} period={search.period} />}
 
       {search.new && active.length > 0 && (
-        <Modal title="New booking" closeHref={base} size="lg">
-          <NewBookingForm key={crypto.randomUUID()} companySlug={slug} boats={active} customers={customers.map((c) => ({ id: c.id, name: c.name }))} extras={extras} settings={settings} start={addDays(today, 1)} />
+        <Modal title="New booking" closeHref={closeHref} size="lg">
+          <NewBookingForm
+            key={crypto.randomUUID()}
+            companySlug={slug}
+            boats={active}
+            customers={customers.map((c) => ({ id: c.id, name: c.name }))}
+            extras={extras}
+            settings={settings}
+            start={newStart}
+            boat={search.nb}
+            taken={taken}
+          />
         </Modal>
       )}
       {search.block && active.length > 0 && (
-        <Modal title="Block days" closeHref={base} size="md">
+        <Modal title="Close days" closeHref={base} size="md">
           <BlockForm companySlug={slug} boats={active} start={addDays(today, 1)} />
         </Modal>
       )}
@@ -529,7 +521,7 @@ function Reports({ base, boats, bookings, today, period }: { base: string; boats
           </table>
         </div>
         <p className="border-t border-border px-4 py-2 text-xs text-muted">
-          Days used: share of the last {p} days each boat was confirmed, out or rented (a half day counts as half). Deposits held now: {usd(depositsHeld)}.
+          Days used: share of the last {p} days each boat was confirmed, out or rented (hours count as a share of a 10-hour day). Deposits held now: {usd(depositsHeld)}.
         </p>
       </section>
       {extras.size > 0 && (

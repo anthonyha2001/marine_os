@@ -4,11 +4,11 @@ import { useActionState, useRef, useState } from "react";
 import { CheckCircle2, Sailboat } from "lucide-react";
 import { requestRental, type RentalRequestState } from "@/lib/actions/rentals";
 import type { PublicRentals } from "@/lib/data/rentals";
-import { MAX_RENTAL_DAYS, SLOTS, clash, quote, rentalDays, type Slot, rentalUsd } from "@/lib/rentals";
+import { MAX_RENTAL_DAYS, byTheHour, clash, freeStarts, hm, hourChoices, hoursPrice, minutesOf, quote, rentalDays, rentalUsd, timeOf } from "@/lib/rentals";
 
-// The website's rental fleet and "Request to book" (D-083, D-085). The price is worked out with the company's rules
-// (weekend price, seasons, longer-rental discount, half day, extras); nothing is paid online: the company confirms
-// by phone and the boat is held from then.
+// The website's rental fleet and booking form (D-083, D-085, D-086). The price is worked out with the company's rules
+// (weekend price, seasons, longer-rental discount, hours and packages, extras). With direct booking on, a free boat is
+// booked at once; otherwise the company confirms by phone. Nothing is paid online.
 
 const field = "mt-1.5 block w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 outline-none transition focus:border-[var(--site-accent)] focus:ring-4 focus:ring-[var(--site-accent-soft)]";
 const label = "block text-sm font-medium text-slate-700";
@@ -25,22 +25,34 @@ export function RentalBoard({ slug, data, tomorrow }: { slug: string; data: Publ
   const [boatId, setBoatId] = useState(boats[0]?.id ?? "");
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
-  const [slot, setSlot] = useState<Slot>("DAY");
+  const [mode, setMode] = useState<"DAY" | "HOURS">("DAY");
+  const [hours, setHours] = useState(0);
+  const [startTime, setStartTime] = useState("");
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   // Controlled so a refused request keeps what the visitor typed.
   const [who, setWho] = useState({ name: "", phone: "", email: "", note: "" });
   const bind = (k: keyof typeof who) => ({ value: who[k], onChange: (e: { target: { value: string } }) => setWho((w) => ({ ...w, [k]: e.target.value })) });
   const formRef = useRef<HTMLDivElement>(null);
   const boat = boats.find((b) => b.id === boatId);
-  const days = start && end ? rentalDays(start, end) : 0;
-  const halfOk = days === 1 && boat?.halfDayPrice != null;
-  const useSlot: Slot = halfOk ? slot : "DAY";
+  const open = { from: rules.openFrom, to: rules.openTo };
+  const hourly = mode === "HOURS" && !!boat && byTheHour(boat);
+  const choices = boat ? hourChoices(boat, Math.floor((open.to - open.from) / 60)) : [];
+  const len = choices.includes(hours) ? hours : (choices[0] ?? 0);
+  const lastDay = hourly ? start : end;
+  const days = start && lastDay ? rentalDays(start, lastDay) : 0;
   const held = (b: (typeof boats)[number]) => b.taken.map((t) => ({ ...t, status: "CONFIRMED" }));
-  const taken = boat && days ? clash({ start, end, slot: useSlot }, held(boat)) : undefined;
+  const starts = hourly && start ? freeStarts(start, len * 60, boat.taken, open) : [];
+  const t0 = minutesOf(startTime);
+  const chosen = hourly && t0 !== null && starts.includes(t0) ? t0 : null;
+  const time = chosen !== null ? { start: chosen, end: chosen + len * 60 } : null;
+  const taken = boat && days && !hourly ? clash({ start, end }, held(boat)) : undefined;
+  const ready = hourly ? time !== null && hoursPrice(boat, len) !== null : days > 0 && days <= MAX_RENTAL_DAYS && !taken;
   const q =
-    boat && days > 0 && days <= MAX_RENTAL_DAYS
-      ? quote({ start, end, slot: useSlot, boat, seasons: rules.seasons, discounts: rules.discounts, extras: extras.map((e) => ({ ...e, quantity: picked[e.id] ? 1 : 0 })) })
+    boat && ready
+      ? quote({ start, end: lastDay, time, boat, seasons: rules.seasons, discounts: rules.discounts, extras: extras.map((e) => ({ ...e, quantity: picked[e.id] ? 1 : 0 })) })
       : null;
+  const book = rules.instantBook;
+  const cta = book ? "Book now" : "Send my request";
   const pick = (id: string) => {
     setBoatId(id);
     formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -52,6 +64,7 @@ export function RentalBoard({ slug, data, tomorrow }: { slug: string; data: Publ
       <div className="rn-fleet" data-stagger="">
         {boats.map((b) => {
           const free = strip.filter((d) => !clash({ start: d, end: d }, held(b))).length;
+          const width = open.to - open.from;
           return (
             <article key={b.id} className="rn-boat">
               <div className="rn-boat__media">
@@ -71,18 +84,22 @@ export function RentalBoard({ slug, data, tomorrow }: { slug: string; data: Publ
                 <p className="rn-boat__price">
                   <strong>{usd(b.dayPrice)}</strong> a day
                   {b.weekendPrice != null && <span> · {usd(b.weekendPrice)} on Saturday and Sunday</span>}
-                  {b.halfDayPrice != null && <span> · {usd(b.halfDayPrice)} for a morning or an afternoon</span>}
+                  {b.hourPrice != null && <span> · {usd(b.hourPrice)} an hour{b.minHours && b.minHours > 1 ? `, at least ${b.minHours} hours` : ""}</span>}
+                  {b.packages.length > 0 && <span> · {b.packages.map((p) => `${p.hours} hours ${usd(p.price)}`).join(", ")}</span>}
                   {b.deposit > 0 && <span> · deposit {usd(b.deposit)}, given back on return</span>}
                 </p>
                 <div className="rn-days" role="img" aria-label={`Next two weeks: ${free} of ${STRIP} days free`}>
                   {strip.map((d) => {
-                    const am = !!clash({ start: d, end: d, slot: "AM" }, held(b));
-                    const pm = !!clash({ start: d, end: d, slot: "PM" }, held(b));
+                    const here = b.taken.filter((t) => t.start <= d && t.end >= d);
+                    const full = here.some((t) => !timeOf(t));
+                    const parts = full ? [] : here.map(timeOf).filter((t): t is [number, number] => !!t);
+                    const status = full ? "booked" : parts.length ? `free except ${parts.map(([a, z]) => `${hm(a)}-${hm(z)}`).join(", ")}` : "free";
                     return (
-                      <span key={d} className="rn-day" title={`${show(d)}: ${am && pm ? "booked" : am ? "afternoon free" : pm ? "morning free" : "free"}`}>
-                        <i>
-                          <b className={am ? "is-taken" : ""} />
-                          <b className={pm ? "is-taken" : ""} />
+                      <span key={d} className="rn-day" title={`${show(d)}: ${status}`}>
+                        <i className={full ? "is-taken" : ""}>
+                          {parts.map(([a, z]) => (
+                            <b key={a} style={{ left: `${(Math.max(a - open.from, 0) / width) * 100}%`, width: `${(Math.max(Math.min(z, open.to) - Math.max(a, open.from), 0) / width) * 100}%` }} />
+                          ))}
                         </i>
                         {wk.format(new Date(`${d}T00:00:00Z`))}
                       </span>
@@ -96,12 +113,15 @@ export function RentalBoard({ slug, data, tomorrow }: { slug: string; data: Publ
                   <span>
                     <i className="is-taken" /> Booked
                   </span>
+                  <span>
+                    <i className="is-part" /> Some hours booked
+                  </span>
                   <span>Next two weeks, from {show(tomorrow)}</span>
                 </p>
                 <button type="button" className="cx-btn cx-btn--accent" onClick={() => pick(b.id)} data-magnetic="0.3">
                   <span className="cx-roll">
-                    <span>Request this boat</span>
-                    <span aria-hidden="true">Request this boat</span>
+                    <span>{book ? "Book this boat" : "Request this boat"}</span>
+                    <span aria-hidden="true">{book ? "Book this boat" : "Request this boat"}</span>
                   </span>
                 </button>
               </div>
@@ -112,14 +132,25 @@ export function RentalBoard({ slug, data, tomorrow }: { slug: string; data: Publ
 
       <div ref={formRef} id="request" className="rn-request" data-reveal="">
         <div>
-          <h2 className="rn-request__title">Request to book</h2>
-          <p className="rn-request__lead">Choose the boat and your days. We call you to confirm; the boat is yours from then. Nothing is paid online.</p>
+          <h2 className="rn-request__title">{book ? "Book a boat" : "Request to book"}</h2>
+          <p className="rn-request__lead">
+            {book
+              ? "Choose the boat, the day or the hours. If it is free, it is booked for you at once. Nothing is paid online: you pay at pick-up."
+              : "Choose the boat and your days. We call you to confirm; the boat is yours from then. Nothing is paid online."}
+          </p>
         </div>
         {state.sent ? (
           <div role="status" className="rounded-2xl border border-green-200 bg-green-50 p-6 text-green-900">
             <CheckCircle2 className="size-8 text-green-600" aria-hidden />
-            <p className="mt-3 text-lg font-semibold">Request sent{state.number ? `: ${state.number}` : ""}</p>
-            <p className="mt-1 text-green-800">Thank you. We&apos;ll call you shortly to confirm the boat and the days{state.total ? ` (${usd(state.total)})` : ""}.</p>
+            <p className="mt-3 text-lg font-semibold">
+              {state.booked ? "Booked" : "Request sent"}
+              {state.number ? `: ${state.number}` : ""}
+            </p>
+            <p className="mt-1 text-green-800">
+              {state.booked
+                ? `Thank you. The boat is yours${state.total ? ` (${usd(state.total)}, paid at pick-up)` : ""}. Keep this number; we may call you before the day.`
+                : `Thank you. We'll call you shortly to confirm the boat and the days${state.total ? ` (${usd(state.total)})` : ""}.`}
+            </p>
           </div>
         ) : (
           <form action={action} className="relative space-y-4">
@@ -133,14 +164,28 @@ export function RentalBoard({ slug, data, tomorrow }: { slug: string; data: Publ
               <select name="boatId" value={boatId} onChange={(e) => setBoatId(e.target.value)} className={field}>
                 {boats.map((b) => (
                   <option key={b.id} value={b.id}>
-                    {b.name} · {usd(b.dayPrice)} a day
+                    {b.name} · {usd(b.dayPrice)} a day{b.hourPrice != null ? ` · ${usd(b.hourPrice)} an hour` : ""}
                   </option>
                 ))}
               </select>
             </label>
+            {boat && byTheHour(boat) && (
+              <fieldset>
+                <legend className={label}>Rent</legend>
+                <div className="rn-choice mt-1.5">
+                  {(["DAY", "HOURS"] as const).map((k) => (
+                    <label key={k}>
+                      <input type="radio" name="mode" value={k} checked={mode === k} onChange={() => setMode(k)} className="accent-[var(--site-accent)]" />
+                      {k === "DAY" ? "By the day" : "By the hour"}
+                      {k === "HOURS" && <small>{hm(open.from)} to {hm(open.to)}</small>}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
             <div className="grid gap-4 sm:grid-cols-2">
               <label className={label}>
-                First day *
+                {hourly ? "Day *" : "First day *"}
                 <input
                   name="start"
                   type="date"
@@ -154,24 +199,40 @@ export function RentalBoard({ slug, data, tomorrow }: { slug: string; data: Publ
                   className={field}
                 />
               </label>
-              <label className={label}>
-                Last day *
-                <input name="end" type="date" required min={start || tomorrow} value={end} onChange={(e) => setEnd(e.target.value)} className={field} />
-              </label>
+              {hourly ? (
+                <input type="hidden" name="end" value={start} />
+              ) : (
+                <label className={label}>
+                  Last day *
+                  <input name="end" type="date" required min={start || tomorrow} value={end} onChange={(e) => setEnd(e.target.value)} className={field} />
+                </label>
+              )}
             </div>
-            {halfOk && (
-              <fieldset>
-                <legend className={label}>Time</legend>
-                <div className="rn-choice mt-1.5">
-                  {(Object.keys(SLOTS) as Slot[]).map((k) => (
-                    <label key={k}>
-                      <input type="radio" name="slot" value={k} checked={slot === k} onChange={() => setSlot(k)} className="accent-[var(--site-accent)]" />
-                      {SLOTS[k]}
-                      {k !== "DAY" && <small>{k === "AM" ? rules.morning : rules.afternoon}</small>}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
+            {hourly && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className={label}>
+                  How long *
+                  <select name="hours" value={len} onChange={(e) => setHours(Number(e.target.value))} className={field}>
+                    {choices.map((h) => (
+                      <option key={h} value={h}>
+                        {h} hour{h === 1 ? "" : "s"} · {usd(hoursPrice(boat, h) ?? 0)}
+                        {boat.packages.some((p) => p.hours === h) ? " (package)" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className={label}>
+                  Start *
+                  <select name="startTime" required value={chosen !== null ? hm(chosen) : ""} onChange={(e) => setStartTime(e.target.value)} className={field} disabled={!start}>
+                    <option value="">{!start ? "Choose the day first" : starts.length ? "Choose a time" : "No free time that day"}</option>
+                    {starts.map((t) => (
+                      <option key={t} value={hm(t)}>
+                        {hm(t)} - {hm(t + len * 60)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
             )}
             {extras.length > 0 && (
               <fieldset>
@@ -208,7 +269,7 @@ export function RentalBoard({ slug, data, tomorrow }: { slug: string; data: Publ
               Anything we should know?
               <textarea name="note" {...bind("note")} rows={3} maxLength={1500} placeholder="Number of guests, where you want to go…" className={field} />
             </label>
-            {q && boat && !taken && (
+            {q && boat && (
               <div className="rn-quote" aria-live="polite">
                 <ul>
                   {q.lines.map((l) => (
@@ -233,18 +294,18 @@ export function RentalBoard({ slug, data, tomorrow }: { slug: string; data: Publ
             )}
             {taken && (
               <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                {boat?.name} is already booked{" "}
-                {taken.start === taken.end ? `on ${show(taken.start)}${taken.slot !== "DAY" ? ` (${SLOTS[taken.slot].toLowerCase()})` : ""}` : `from ${show(taken.start)} to ${show(taken.end)}`}. Please choose other days
-                {halfOk ? ", the other half of the day" : ""} or another boat.
+                {boat?.name} is not free {taken.start === taken.end ? `on ${show(taken.start)}` : `from ${show(taken.start)} to ${show(taken.end)}`}
+                {timeOf(taken) ? ` (${hm(timeOf(taken)![0])} - ${hm(timeOf(taken)![1])} is booked)` : ""}. Please choose other days
+                {boat && byTheHour(boat) ? ", rent by the hour" : ""} or another boat.
               </p>
             )}
             {days > MAX_RENTAL_DAYS && <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">For more than {MAX_RENTAL_DAYS} days, please call us.</p>}
-            {start && end && !days && <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">The last day cannot be before the first day.</p>}
+            {start && lastDay && !days && <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">The last day cannot be before the first day.</p>}
             {state.error && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{state.error}</p>}
-            <button type="submit" disabled={pending || !!taken || !boat} className="cx-btn cx-btn--accent disabled:opacity-50">
+            <button type="submit" disabled={pending || !!taken || !boat || (hourly && !time)} className="cx-btn cx-btn--accent disabled:opacity-50">
               <span className="cx-roll">
-                <span>{pending ? "Sending…" : "Send my request"}</span>
-                <span aria-hidden="true">{pending ? "Sending…" : "Send my request"}</span>
+                <span>{pending ? "Sending…" : cta}</span>
+                <span aria-hidden="true">{pending ? "Sending…" : cta}</span>
               </span>
             </button>
           </form>

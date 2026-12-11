@@ -161,6 +161,16 @@ Researched first: BookingCentral, Checkfront, Reservety, Odoo Rental, Booqable (
 - Customer portal: Rentals page for customers who rented.
 - Still not built: online payment (no provider connected), e-mail confirmations (no mail provider connected), several boats in one booking.
 
+## Phase 19: Hours, direct booking and the calendar (done 2026-12-11, D-086)
+
+Researched first: Reservety, SpeedyDock, SuperSaaS, Booqable, WPRentals, Guesty.
+
+- Prices by the hour: hour price, shortest rental, packages of set lengths; seasons apply to them too.
+- Start times every half hour within the opening hours; two hour rentals share a day when their hours do not meet.
+- Website bookings confirmed at once when the boat is free (switch in the rental rules).
+- Calendar tab: month view per boat or for every boat; close and open single days; the + starts a booking on that day.
+- Board and website strip show the hours booked inside each day.
+
 ---
 
 ## Not planned
