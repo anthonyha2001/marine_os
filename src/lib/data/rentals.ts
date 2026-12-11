@@ -57,6 +57,14 @@ async function loadRentals(companyId: string) {
       weekHours: weekOf({ openFrom: settings?.openFrom ?? 480, openTo: settings?.openTo ?? 1200, week: (settings?.weekHours ?? null) as DayHours[] | null }),
       dateHours: (settings?.dateHours ?? {}) as Record<string, { from: number; to: number }>,
       fuelEighthPrice: Number(settings?.fuelEighthPrice ?? 0),
+      // D-091, shown in the customer app only once filled in
+      meetingPoint: settings?.meetingPoint ?? null,
+      mapQuery: settings?.mapQuery ?? null,
+      cancelRules: settings?.cancelRules ?? null,
+      whatToBring: settings?.whatToBring ?? null,
+      signAhead: settings?.signAhead ?? false,
+      askIdPhoto: settings?.askIdPhoto ?? false,
+      reminderHour: settings?.reminderHour ?? 18,
     },
     extras: extras.map((e) => ({ id: e.id, name: e.name, price: Number(e.price), per: e.per as "BOOKING" | "DAY", published: e.published, active: e.active })),
     blocks: blocks.map((k) => ({ id: k.id, boat: k.boat, start: iso(k.startDate), end: iso(k.endDate), reason: k.reason })),
@@ -206,3 +214,54 @@ export async function customerRentals(customerId: string) {
     payments: r.payments.map((p) => ({ kind: p.kind, method: p.method, amount: Number(p.amount) })),
   }));
 }
+
+/** D-091: one trip of a customer, with what the app shows around it (meeting point, rules, check-in). */
+export async function customerTrip(customerId: string, bookingId: string) {
+  const r = await prisma.rentalBooking.findFirst({
+    where: { id: bookingId, customerId },
+    include: {
+      boat: { select: { name: true, kind: true, length: true, guests: true } },
+      company: { select: { slug: true, rentalSettings: { select: { meetingPoint: true, mapQuery: true, cancelRules: true, whatToBring: true, signAhead: true, askIdPhoto: true } } } },
+      extras: true,
+      charges: true,
+      payments: true,
+      _count: { select: { idPhotos: true } },
+    },
+  });
+  if (!r) return null;
+  const rules = r.company.rentalSettings;
+  return {
+    id: r.id,
+    number: r.number,
+    company: r.company.slug as CompanySlug,
+    boat: r.boat,
+    start: iso(r.startDate),
+    end: iso(r.endDate),
+    days: r.days,
+    startMinute: r.startMinute,
+    endMinute: r.endMinute,
+    status: r.status as RentalStatus,
+    total: Number(r.total),
+    extrasTotal: Number(r.extrasTotal),
+    deposit: Number(r.deposit),
+    priceLines: Array.isArray(r.priceLines) ? (r.priceLines as { label: string; amount: number }[]) : [],
+    extras: r.extras.map((e) => ({ name: e.name, amount: Number(e.amount) })),
+    charges: r.charges.map((c) => ({ amount: Number(c.amount), label: c.label })),
+    payments: r.payments.map((p) => ({ kind: p.kind, method: p.method, amount: Number(p.amount) })),
+    invoiceId: r.invoiceId,
+    checkinAt: r.checkinAt,
+    guests: r.guests,
+    dayContact: r.dayContact,
+    signed: Boolean(r.preSignature || r.outSignature),
+    idPhotos: r._count.idPhotos,
+    rules: {
+      meetingPoint: rules?.meetingPoint ?? null,
+      mapQuery: rules?.mapQuery ?? null,
+      cancelRules: rules?.cancelRules ?? null,
+      whatToBring: rules?.whatToBring ?? null,
+      signAhead: rules?.signAhead ?? false,
+      askIdPhoto: rules?.askIdPhoto ?? false,
+    },
+  };
+}
+export type CustomerTrip = NonNullable<Awaited<ReturnType<typeof customerTrip>>>;

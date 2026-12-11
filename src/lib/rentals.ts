@@ -262,3 +262,37 @@ export const MAX_RENTAL_DAYS = 30;
 
 /** Badge colour of each status in the app. */
 export const RENTAL_TONE = { REQUESTED: "amber", CONFIRMED: "blue", OUT: "green", RETURNED: "gray", DECLINED: "gray", CANCELLED: "gray" } as const;
+
+/** D-091: check-in in the customer app opens three days before the first day and closes at the end of it. */
+export const CHECKIN_DAYS_BEFORE = 3;
+export function checkinWindow(start: string, today: string): "early" | "open" | "closed" {
+  const before = (Date.parse(`${start}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000;
+  return before > CHECKIN_DAYS_BEFORE ? "early" : before < 0 ? "closed" : "open";
+}
+
+/** D-091: a calendar file (.ics) for a trip, so the customer can add it to their phone's calendar. Times are Beirut. */
+export function tripIcs(t: { uid: string; title: string; start: string; end: string; startMinute: number | null; endMinute: number | null; location?: string | null; url: string }) {
+  const esc = (s: string) => s.replace(/[\;,]/g, (c) => `\\${c}`).replace(/\n/g, "\\n");
+  const ymd = (s: string) => s.replace(/-/g, "");
+  const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}${String(m % 60).padStart(2, "0")}00`;
+  const plusDay = (s: string) => new Date(Date.parse(`${s}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  const when =
+    t.startMinute != null && t.endMinute != null
+      ? [`DTSTART;TZID=Asia/Beirut:${ymd(t.start)}T${hhmm(t.startMinute)}`, `DTEND;TZID=Asia/Beirut:${ymd(t.start)}T${hhmm(t.endMinute)}`]
+      : [`DTSTART;VALUE=DATE:${ymd(t.start)}`, `DTEND;VALUE=DATE:${ymd(plusDay(t.end))}`];
+  return [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Marine OS//Customer app//EN",
+    "BEGIN:VEVENT",
+    `UID:${t.uid}@marine-os`,
+    `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`,
+    ...when,
+    `SUMMARY:${esc(t.title)}`,
+    ...(t.location ? [`LOCATION:${esc(t.location)}`] : []),
+    `URL:${t.url}`,
+    "END:VEVENT",
+    "END:VCALENDAR",
+    "",
+  ].join("\r\n");
+}

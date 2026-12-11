@@ -15,6 +15,7 @@ import { BoatForm, BookingActions, NewBookingForm, RemoveButton } from "./rental
 import { BlockForm, ExtraForm, SettingsForm } from "./rental-setup";
 import { DayCell, RentalCalendar } from "./calendar";
 import { DateHoursForm } from "./day-lock";
+import { DockToday } from "./dock";
 
 // Boat rental (D-083, D-085, D-086): requests, an availability board with hours and closed days, a month calendar
 // to close and open days, the fleet, extras and price rules, and a report of use and revenue per boat.
@@ -30,6 +31,7 @@ const usd = rentalUsd;
 const BOARD_DAYS = 14;
 const TABS = [
   ["bookings", "Bookings"],
+  ["dock", "Today at the dock"],
   ["calendar", "Calendar"],
   ["fleet", "Fleet"],
   ["setup", "Extras and prices"],
@@ -396,6 +398,8 @@ async function RentalsContent({ params, searchParams }: { params: Promise<{ comp
       )}
 
       {tab === "calendar" && <RentalCalendar slug={slug} base={base} month={month} boatId={calBoat} boats={active} bookings={bookings} blocks={blocks} today={today} hours={openRules} />}
+
+      {tab === "dock" && <DockToday bookings={bookings} today={today} base={base} />}
 
       {tab === "reports" && <Reports base={base} boats={boats} bookings={bookings} today={today} period={search.period} />}
 

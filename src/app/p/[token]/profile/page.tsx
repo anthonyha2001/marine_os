@@ -4,6 +4,8 @@ import { cardClass } from "@/components/ui";
 import { prisma } from "@/lib/prisma";
 import { PageHead } from "../_parts";
 import { PasswordForm, SignOutButton } from "../../_app/forms";
+import { NotificationsCard } from "../../_app/trip-forms";
+import { pushPublicKey } from "@/lib/push";
 import { ProfileForm } from "../portal-forms";
 
 async function Profile({ params }: { params: Promise<{ token: string }> }) {
@@ -25,6 +27,12 @@ async function Profile({ params }: { params: Promise<{ token: string }> }) {
           {password ? "You sign in with your phone number or email and your password." : "Set a password, then sign in anywhere with your phone number or email."}
         </p>
         <PasswordForm token={token} hasPassword={!!password} />
+      </section>
+      <section className={`${cardClass} mt-6 p-5`} aria-labelledby="nt-title">
+        <h2 id="nt-title" className="mb-3 text-base font-semibold text-navy">
+          Notifications on this device
+        </h2>
+        <NotificationsCard token={token} publicKey={pushPublicKey()} />
       </section>
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-muted">This account is private: don&apos;t share its link. Ask us for a new link if needed.</p>

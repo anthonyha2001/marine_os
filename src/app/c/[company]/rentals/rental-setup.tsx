@@ -128,6 +128,16 @@ export function SettingsForm({ companySlug, settings }: { companySlug: string; s
   const [instantBook, setInstantBook] = useState(settings.instantBook);
   const [fuel, setFuel] = useState(String(settings.fuelEighthPrice || ""));
   const [item, setItem] = useState("");
+  const [app, setApp] = useState({
+    meetingPoint: settings.meetingPoint ?? "",
+    mapQuery: settings.mapQuery ?? "",
+    cancelRules: settings.cancelRules ?? "",
+    whatToBring: settings.whatToBring ?? "",
+    signAhead: settings.signAhead,
+    askIdPhoto: settings.askIdPhoto,
+    reminderHour: String(settings.reminderHour),
+  });
+  const appText = (k: "meetingPoint" | "mapQuery" | "cancelRules" | "whatToBring") => ({ value: app[k], onChange: (e: { target: { value: string } }) => setApp((a) => ({ ...a, [k]: e.target.value })) });
   useEffect(() => {
     if (state.saved) toast.success("Rental rules saved.");
   }, [state, toast]);
@@ -144,6 +154,13 @@ export function SettingsForm({ companySlug, settings }: { companySlug: string; s
     weekHours: openWeek,
     instantBook,
     fuelEighthPrice: Number(fuel.replace(",", ".")) || 0,
+    meetingPoint: app.meetingPoint.trim() || null,
+    mapQuery: app.mapQuery.trim() || null,
+    cancelRules: app.cancelRules.trim() || null,
+    whatToBring: app.whatToBring.trim() || null,
+    signAhead: app.signAhead,
+    askIdPhoto: app.askIdPhoto,
+    reminderHour: Number(app.reminderHour) || 18,
   });
   const addItem = () => {
     const t = item.trim();
@@ -271,6 +288,47 @@ export function SettingsForm({ companySlug, settings }: { companySlug: string; s
           <button type="button" onClick={addItem} className={`${secondaryButtonSm} shrink-0 gap-1`}>
             <Plus className="size-4" aria-hidden /> Add
           </button>
+        </div>
+      </section>
+
+      <section className="space-y-4 rounded-lg border border-border p-4">
+        <div>
+          <h3 className="font-semibold text-navy">Customer app</h3>
+          <p className="text-sm text-muted">What customers see with their trip. Anything left empty is not shown. Customers who turned on notifications get a reminder the evening before.</p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className={labelClass}>
+            Meeting point (where to come on the day)
+            <textarea {...appText("meetingPoint")} rows={3} maxLength={1000} placeholder="Marina, dock, what to look for" className={inputClass} />
+          </label>
+          <label className={labelClass}>
+            Address for the Directions button
+            <input {...appText("mapQuery")} maxLength={300} placeholder="Name or address as you would type it in Google Maps" className={inputClass} />
+          </label>
+          <label className={labelClass}>
+            Change and cancel rules
+            <textarea {...appText("cancelRules")} rows={4} maxLength={4000} className={inputClass} />
+          </label>
+          <label className={labelClass}>
+            What to bring
+            <textarea {...appText("whatToBring")} rows={4} maxLength={2000} className={inputClass} />
+          </label>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="flex items-start gap-3 text-sm">
+            <input type="checkbox" checked={app.signAhead} onChange={(e) => setApp((a) => ({ ...a, signAhead: e.target.checked }))} className="mt-0.5 size-4 accent-brand" />
+            <span>
+              <span className="font-medium text-navy">Customers may sign the agreement in the app</span>
+              <span className="block text-muted">At check-in, up to three days before. You still check the boat with them at pick-up.</span>
+            </span>
+          </label>
+          <label className="flex items-start gap-3 text-sm">
+            <input type="checkbox" checked={app.askIdPhoto} onChange={(e) => setApp((a) => ({ ...a, askIdPhoto: e.target.checked }))} className="mt-0.5 size-4 accent-brand" />
+            <span>
+              <span className="font-medium text-navy">Ask for a photo of an ID at check-in</span>
+              <span className="block text-muted">Kept private: only staff who open rentals can see it.</span>
+            </span>
+          </label>
         </div>
       </section>
 

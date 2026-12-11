@@ -12,7 +12,7 @@ const DIR = join(process.cwd(), "src/lib/actions");
 // Staff checks (lib/auth) and the portal / website ones.
 const AUTH = /\b(requireModule|requireCompany|requireUser|requireAdmin|requireCapability|requirePos)\s*\(/;
 // Per-file helpers that wrap an auth call, and the token checks of the customer portal.
-const HELPERS = ["ctx", "start", "binItem", "requirePos", "portalCustomer", "offerForCustomer"];
+const HELPERS = ["ctx", "start", "binItem", "requirePos", "portalCustomer", "offerForCustomer", "myTrip"]; // myTrip: the customer app (D-091), calls portalCustomer first
 // Deliberately public: signing in and out, and the forms on the public website (they check a token,
 // the company and a spam field instead).
 const PUBLIC = new Set(["auth.ts:login", "auth.ts:logout", "website.ts:sendWebsiteMessage", "website.ts:bookFromWebsite", "website-account.ts:askForMyLink", "website-account.ts:createMyAccount", "rentals.ts:requestRental", "customer-app.ts:signInCustomer", "customer-app.ts:signOutCustomer"]);

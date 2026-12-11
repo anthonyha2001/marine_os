@@ -54,3 +54,21 @@
   .mo-prop, .mo-tab[aria-current="page"] svg, .mo-anchored .mo-anchored__boat, .mo-sail__boat, .mo-sail__tick, .mo-drop::after { animation: none !important; }
   .mo-press:active, .app-rent .cx-btn:active { transform: none; }
 }
+
+/* Boarding pass: slides up like a ticket, a light passes once over the code */
+@keyframes mo-ticket { 0% { transform: translateY(40px); opacity: 0; } 60% { transform: translateY(-4px); opacity: 1; } 100% { transform: translateY(0); opacity: 1; } }
+@keyframes mo-sheen { from { transform: translateX(-120%) skewX(-20deg); } to { transform: translateX(220%) skewX(-20deg); } }
+.mo-ticket { animation: mo-ticket 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.mo-qr { position: relative; }
+.mo-qr svg { display: block; width: 100%; height: auto; }
+.mo-qr::after { content: ""; position: absolute; inset: 0; width: 40%; background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.75), transparent); transform: translateX(-120%) skewX(-20deg); animation: mo-sheen 0.8s ease-in-out 0.55s both; pointer-events: none; }
+
+/* Compass: the needle swings and settles on hover or press, before the map opens */
+@keyframes mo-needle { 0% { transform: rotate(-70deg); } 45% { transform: rotate(24deg); } 70% { transform: rotate(-9deg); } 88% { transform: rotate(3deg); } 100% { transform: rotate(0); } }
+.mo-compass__needle { transform-box: view-box; transform-origin: 0 0; }
+.mo-compass:hover .mo-compass__needle, .mo-compass:focus-visible .mo-compass__needle, .mo-compass:active .mo-compass__needle { animation: mo-needle 0.9s ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mo-ticket, .mo-qr::after, .mo-compass__needle { animation: none !important; }
+  .mo-qr::after { display: none; }
+}

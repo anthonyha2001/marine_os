@@ -138,3 +138,35 @@ self.addEventListener("fetch", (event) => {
       .catch(() => offlinePage(url)),
   );
 });
+
+// Notifications of the customer app (D-091): show what the server sent, open the app on that page when tapped.
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {}
+  event.waitUntil(
+    self.registration.showNotification(data.title || "My boat", {
+      body: data.body || "",
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      tag: data.tag,
+      data: { url: data.url || "/p/start" },
+    }),
+  );
+});
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = new URL((event.notification.data && event.notification.data.url) || "/p/start", self.location.origin).href;
+  event.waitUntil(
+    (async () => {
+      const open = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      const here = open.find((c) => new URL(c.url).pathname.startsWith("/p/"));
+      if (here) {
+        await here.focus();
+        return here.navigate(url);
+      }
+      return self.clients.openWindow(url);
+    })(),
+  );
+});

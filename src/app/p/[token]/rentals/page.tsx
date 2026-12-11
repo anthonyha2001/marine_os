@@ -7,7 +7,7 @@ import { RENTAL_STATUS, RENTAL_TONE, rentalWhen, timeOf, balance, rentalUsd } fr
 import { Badge, cardClass } from "@/components/ui";
 import Link from "next/link";
 import { PageHead } from "../_parts";
-import { Anchored } from "../../_app/motion";
+import { Anchored, Loading } from "../../_app/motion";
 import { primaryButton } from "@/components/ui";
 
 // The customer's boat rentals (D-085): dates, what was booked, what is paid and the deposit.
@@ -43,7 +43,7 @@ async function Rentals({ params }: { params: Promise<{ token: string }> }) {
             const bal = balance({ total: r.total, extrasTotal: r.extrasTotal, charges: r.charges, payments: r.payments });
             const live = ["CONFIRMED", "OUT", "RETURNED"].includes(r.status);
             return (
-              <article key={r.id} className={`${cardClass} p-5`}>
+              <Link key={r.id} href={`/p/${token}/rentals/${r.id}`} className={`${cardClass} mo-press block p-5 transition hover:-translate-y-0.5 hover:border-border-strong`}>
                 <div className="flex items-start justify-between gap-3">
                   <span className="flex items-start gap-3">
                     <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">
@@ -78,7 +78,7 @@ async function Rentals({ params }: { params: Promise<{ token: string }> }) {
                   </div>
                 </dl>
                 {r.charges.length > 0 && <p className="mt-3 rounded-lg bg-surface-2 p-3 text-xs text-slate-700">Charges after the return: {r.charges.map((c) => `${c.label} ${usd(c.amount)}`).join(", ")}</p>}
-              </article>
+              </Link>
             );
           })}
         </div>
@@ -89,7 +89,7 @@ async function Rentals({ params }: { params: Promise<{ token: string }> }) {
 
 export default function PortalRentals({ params }: PageProps<"/p/[token]/rentals">) {
   return (
-    <Suspense fallback={<p className="text-muted">Loading…</p>}>
+    <Suspense fallback={<Loading />}>
       <Rentals params={params} />
     </Suspense>
   );
