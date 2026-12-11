@@ -19,10 +19,10 @@ const show = (s: string) => fmt.format(new Date(`${s}T00:00:00Z`));
 const plus = (s: string, n: number) => new Date(Date.parse(`${s}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 const STRIP = 14;
 
-export function RentalBoard({ slug, data, tomorrow }: { slug: string; data: PublicRentals; tomorrow: string }) {
+export function RentalBoard({ slug, data, tomorrow, boat: firstBoat }: { slug: string; data: PublicRentals; tomorrow: string; boat?: string }) {
   const { fleet: boats, extras, rules } = data;
   const [state, action, pending] = useActionState<RentalRequestState, FormData>(requestRental.bind(null, slug), {});
-  const [boatId, setBoatId] = useState(boats[0]?.id ?? "");
+  const [boatId, setBoatId] = useState(boats.some((b) => b.id === firstBoat) ? firstBoat! : (boats[0]?.id ?? ""));
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [mode, setMode] = useState<"DAY" | "HOURS">("DAY");

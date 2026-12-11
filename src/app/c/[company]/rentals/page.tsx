@@ -7,7 +7,7 @@ import { listRentals, rentalsEnabled, type RentalBookingRow } from "@/lib/data/r
 import { listCustomers } from "@/lib/data/sales";
 import { mediaUrl } from "@/lib/data/website";
 import { COMPANIES } from "@/lib/permissions";
-import { HOLDING, hoursOn, RENTAL_STATUS, RENTAL_TONE, balance, hm, overlaps, rentalUsd, rentalWhen, timeOf, utilisation, type Range } from "@/lib/rentals";
+import { HOLDING, hoursOn, looksLikeTest, RENTAL_STATUS, RENTAL_TONE, balance, hm, overlaps, rentalUsd, rentalWhen, timeOf, utilisation, type Range } from "@/lib/rentals";
 import { Modal } from "@/components/modal";
 import { MetricStrip } from "@/components/kit";
 import { Badge, ButtonLink, EmptyState, PageHeader, cardClass, secondaryButton, secondaryButtonSm } from "@/components/ui";
@@ -336,7 +336,7 @@ async function RentalsContent({ params, searchParams }: { params: Promise<{ comp
                     <div className="p-4">
                       <p className="flex items-center justify-between gap-2">
                         <span className="font-semibold text-navy">{b.name}</span>
-                        {!b.active ? <Badge tone="gray">Out of service</Badge> : !b.published ? <Badge tone="gray">Not on website</Badge> : <Badge tone="green">On website</Badge>}
+                        {!b.active ? <Badge tone="gray">Out of service</Badge> : !b.published ? <Badge tone="gray">Not on website</Badge> : looksLikeTest(b.name) ? <span title="Rename the boat to show it on the website"><Badge tone="amber">Hidden: name looks like a test</Badge></span> : <Badge tone="green">On website</Badge>}
                       </p>
                       <p className="mt-1 text-sm text-muted">{[b.kind, b.length, b.guests && `${b.guests} guests`].filter(Boolean).join(" · ") || "—"}</p>
                       <p className="mt-2 text-sm text-navy">

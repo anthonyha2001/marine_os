@@ -5,7 +5,7 @@ import { DATA_TAG } from "@/lib/cache-tag";
 import { companyIdFor } from "@/lib/data/inventory";
 import { websiteTag } from "@/lib/data/website";
 import type { CompanySlug } from "@/lib/permissions";
-import { HOLDING, weekOf, type DayHours, type Discount, type HourPackage, type RentalStatus, type Season } from "@/lib/rentals";
+import { HOLDING, looksLikeTest, weekOf, type DayHours, type Discount, type HourPackage, type RentalStatus, type Season } from "@/lib/rentals";
 
 // Boat rental data (D-083). Everything is cached per company and dropped when a rental changes.
 
@@ -122,6 +122,14 @@ async function loadRentals(companyId: string) {
   };
 }
 
+/** The boats the website shows, without dates (the charter block of any page): what they are and their prices. */
+export async function publicBoats(slug: CompanySlug) {
+  const { boats } = await loadRentals(await companyIdFor(slug));
+  return boats
+    .filter((b) => b.active && b.published && !looksLikeTest(b.name))
+    .map((b) => ({ id: b.id, name: b.name, kind: b.kind, length: b.length, guests: b.guests, dayPrice: b.dayPrice, hourPrice: b.hourPrice, imageId: b.imageId, description: b.description }));
+}
+
 export async function listRentals(slug: CompanySlug) {
   return loadRentals(await companyIdFor(slug));
 }
@@ -142,7 +150,7 @@ export async function rentalSignature(slug: CompanySlug, bookingId: string) {
 export async function publicFleet(slug: CompanySlug, from: string) {
   const { boats, bookings, blocks, extras, settings } = await loadRentals(await companyIdFor(slug));
   const fleet = boats
-    .filter((b) => b.active && b.published)
+    .filter((b) => b.active && b.published && !looksLikeTest(b.name))
     .map((b) => ({
       id: b.id,
       name: b.name,

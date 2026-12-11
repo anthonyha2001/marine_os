@@ -18,7 +18,9 @@ import "./rentals.css";
 export const metadata: Metadata = { title: "Boat rental" };
 
 
-async function Rentals({ params }: { params: Promise<{ company: string }> }) {
+type Props = { params: Promise<{ company: string }>; searchParams: Promise<{ boat?: string }> };
+
+async function Rentals({ params, searchParams }: Props) {
   await connection(); // "taken" and "tomorrow" depend on today, read per request (before the session check too)
   const { site, visible } = await siteContext(params);
   if (!visible) return null;
@@ -26,6 +28,7 @@ async function Rentals({ params }: { params: Promise<{ company: string }> }) {
   const today = businessToday();
   const tomorrow = new Date(Date.parse(`${today}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
   const data = await publicFleet(site.slug, today);
+  const { boat } = await searchParams; // from a boat on the Charter page: that boat is chosen in the form
   const banner = ER_PHOTOS.sea;
   return (
     <div className="cx-home" style={site.slug === "eliche-radice" ? undefined : XM_VARS}>
@@ -50,7 +53,7 @@ async function Rentals({ params }: { params: Promise<{ company: string }> }) {
       <section className="er-sec er-sec--light">
         <div className="cx-wrap">
           {data.fleet.length ? (
-            <RentalBoard slug={site.slug} data={data} tomorrow={tomorrow} />
+            <RentalBoard slug={site.slug} data={data} tomorrow={tomorrow} boat={boat} />
           ) : (
             <div className="er-head">
               <h2 className="er-h2">The fleet is on its way</h2>
@@ -64,10 +67,10 @@ async function Rentals({ params }: { params: Promise<{ company: string }> }) {
   );
 }
 
-export default function RentalsPage({ params }: { params: Promise<{ company: string }> }) {
+export default function RentalsPage({ params, searchParams }: Props) {
   return (
     <Suspense fallback={<div className="min-h-[60vh]" />}>
-      <Rentals params={params} />
+      <Rentals params={params} searchParams={searchParams} />
     </Suspense>
   );
 }

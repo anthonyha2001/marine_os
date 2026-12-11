@@ -99,6 +99,9 @@ export function freeStarts(day: string, minutes: number, taken: (Range & { statu
   return starts;
 }
 
+/** A boat whose name reads as test data ("example", "test boat", "demo"): kept in the app, never shown on the website. */
+export const looksLikeTest = (name: string) => /^\s*(example|test|testing|demo|sample|placeholder|dummy|xxx+|asdf)\b/i.test(name) || name.trim().length < 2;
+
 // ── Opening hours (D-087): a week of hours, and other hours on single dates ──
 
 export const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;

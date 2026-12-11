@@ -7,7 +7,8 @@ import { photo, type Photo } from "../_xm/photos";
 
 export const ER_PHOTOS = {
   hero: photo("f8688463", [500, 960, 1280, 1920], "Large bronze propellers in a workshop hall, beside the milling machines", "Ursula Horn", "CC BY 3.0"),
-  story: photo("f145867406", [500, 960, 1920], "A four-blade bronze propeller standing on its hub", "Avaholic", "CC BY-SA 4.0"),
+  // (the earlier "story" photo showed a maker's logo on the hub: it could read as a partnership, so it is no longer used)
+  story: photo("f186390721", [500, 960, 0], "A three-blade propeller on the leg of an outboard motor", "Shixart1985", "CC BY 2.0"),
   running: photo("f50850971", [500, 960, 0, 1920], "A bronze propeller and shaft under a boat's hull", "Ciacho5", "CC BY-SA 4.0"),
   polished: photo("f91996030", [500, 960, 1920], "A newly polished propeller behind a barge's rudder", "Arrivisto", "CC BY-SA 4.0"),
   ducted: photo("f19187318", [500, 960], "A ducted propeller under a hull in dry dock", "AlfvanBeem", "CC0"),

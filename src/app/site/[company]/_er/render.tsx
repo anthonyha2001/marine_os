@@ -6,9 +6,10 @@ import { whatsappLink } from "../site";
 import { Arrow } from "../_xm/chrome";
 import { ErBlock } from "./blocks";
 import { AccountForms } from "./account-forms";
-import { Heading, Section, img } from "./parts";
+import { Button, Heading, Section, img } from "./parts";
 import { bannerPhoto } from "./photos";
 import { ErScenes } from "./scenes";
+import { emptyCollection } from "./empty";
 
 type Ctx = { site: SiteData; base: string };
 
@@ -20,15 +21,52 @@ export function ErPage({ site, base, slug }: Ctx & { slug: string }) {
   const page = findPage(site, slug);
   if (!page) notFound();
   const blocks = page.blocks.filter((b) => !b.hidden);
+  const empty = emptyCollection(page, site);
+  const lead = empty ? blocks.findIndex((b) => b.type === "hero") : -1;
   return (
     <div className="cx-home">
       {blocks.map((b, i) => (
         <div key={b.id} id={i === 1 ? "content" : undefined}>
           <ErBlock block={b} ctx={{ site, base, slug }} />
+          {empty && i === Math.max(lead, 0) && <EmptyCollection kind={empty} site={site} base={base} />}
         </div>
       ))}
       <ErScenes />
     </div>
+  );
+}
+
+const EMPTY_TEXT = {
+  shop: {
+    eyebrow: "The shop",
+    title: "Our catalogue is being prepared",
+    text: "Propellers, shafts and parts will be listed here. Until then, tell us what you need: we find it and send you a quote.",
+    ask: "Ask for a part",
+    wa: "Hello, I'm looking for a part: ",
+  },
+  gallery: {
+    eyebrow: "Our work",
+    title: "Our project gallery is being prepared",
+    text: "Photos of propellers we have repaired and balanced will appear here. Meanwhile, send us a photo of yours and we tell you what it needs.",
+    ask: "Send us a photo",
+    wa: "Hello, here is a photo of my propeller: ",
+  },
+} as const;
+
+/** What an empty shop or gallery says instead of nothing: plainly, with a way to get help now. */
+function EmptyCollection({ kind, site, base }: { kind: "shop" | "gallery"; site: SiteData; base: string }) {
+  const t = EMPTY_TEXT[kind];
+  const wa = whatsappLink(site.whatsapp, t.wa);
+  return (
+    <Section tone="light">
+      <div className="er-empty">
+        <Heading eyebrow={t.eyebrow} title={t.title} intro={t.text} />
+        <div className="er-btns" data-reveal="">
+          <Button href="/contact" label={t.ask} base={base} />
+          {wa && <Button href={wa} label="WhatsApp us" variant="secondary" base={base} />}
+        </div>
+      </div>
+    </Section>
   );
 }
 

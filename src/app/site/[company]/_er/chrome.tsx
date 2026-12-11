@@ -1,6 +1,7 @@
 import { Cormorant, DM_Serif_Display, Jost, Manrope, Marcellus, Playfair_Display } from "next/font/google";
 import type { SiteData } from "@/lib/data/website";
 import { CORNER_RADIUS } from "@/lib/website-theme";
+import { emptyCollection } from "./empty";
 import { whatsappLink } from "../site";
 import { BOOT, CxButton } from "../_xm/chrome";
 import { XmMotion } from "../_xm/motion";
@@ -28,8 +29,9 @@ export function ErChrome({ site, base, preview, children }: { site: SiteData; ba
   const t = site.theme;
   const home = base || "/";
   const nav = [
-    ...site.pages.filter((p) => p.inNav && p.published && p.slug !== "").map((p) => ({ href: `${base}/${p.slug}`, label: p.title })),
-    ...(site.showRentals ? [{ href: `${base}/rentals`, label: "Rentals" }] : []),
+    ...site.pages.filter((p) => p.inNav && p.published && p.slug !== "" && !emptyCollection(p, site)).map((p) => ({ href: `${base}/${p.slug}`, label: p.title })),
+    // with a Charter page in the menu, that page leads to the rental fleet: one entry for boats, not two (D-088)
+    ...(site.showRentals && !site.pages.some((p) => p.inNav && p.published && p.blocks.some((b) => b.type === "charter" && !b.hidden)) ? [{ href: `${base}/rentals`, label: "Rentals" }] : []),
   ];
   const account = `${base}/account`;
   const book = `${base}/book`;

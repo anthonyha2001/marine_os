@@ -4,6 +4,8 @@ import { BellRing, CalendarCheck, MessageCircle, Sailboat, Smartphone, Users } f
 import { APPOINTMENT_SLOTS } from "@/lib/data/portal";
 import type { SiteBlock, SiteData } from "@/lib/data/website";
 import { businessToday } from "@/lib/dates";
+import { publicBoats } from "@/lib/data/rentals";
+import { rentalUsd } from "@/lib/rentals";
 import { BookingForm, ContactForm } from "../forms";
 import { whatsappLink } from "../site";
 import { Arrow } from "../_xm/chrome";
@@ -485,8 +487,12 @@ function Portal({ d, ctx }: { d: Row; ctx: Ctx }) {
   );
 }
 
-function Charter({ d, ctx }: { d: Row; ctx: Ctx }) {
+async function Charter({ d, ctx }: { d: Row; ctx: Ctx }) {
   const yachts = list<Row>(d.items).filter((i) => i.name);
+  // D-088: once boats are open for booking, the charter block shows them and leads to booking; the "coming soon"
+  // status and the waiting list are only for a fleet not open yet (they contradicted the Rentals page)
+  const fleet = ctx.site.showRentals ? await publicBoats(ctx.site.slug) : [];
+  const live = fleet.length > 0;
   return (
     <div id="charter">
       <section className="er-charter__stage" data-er-charter="" aria-labelledby="er-charter-title">
@@ -504,14 +510,58 @@ function Charter({ d, ctx }: { d: Row; ctx: Ctx }) {
               {s(d.title) || "Yacht charter"}
             </h2>
             <div className="er-charter__row" data-reveal="">
-              {d.intro ? <p>{s(d.intro)}</p> : <span />}
-              {d.status ? <span className="er-pill">{s(d.status)}</span> : null}
+              {live ? <p>Choose a boat, a day or a few hours: the price shows at once and a free boat is booked for you.</p> : d.intro ? <p>{s(d.intro)}</p> : <span />}
+              {live ? <span className="er-pill">Book online</span> : d.status ? <span className="er-pill">{s(d.status)}</span> : null}
             </div>
           </div>
         </div>
       </section>
       <Section tone="dark" tight>
-        {yachts.length > 0 && (
+        {live && (
+          <>
+            <div className="er-fleet" data-stagger="">
+              {fleet.map((b) => {
+                const bp = img(b.imageId);
+                return (
+                  <Link key={b.id} href={`${ctx.base}/rentals?boat=${b.id}#request`} className="er-yacht er-yacht--link" data-cursor="Book">
+                    <div className="er-yacht__img">
+                      {bp ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={bp} alt={b.name} loading="lazy" />
+                      ) : (
+                        <span className="flex size-full items-center justify-center bg-white/5">
+                          <Sailboat className="size-10 text-white/20" aria-hidden />
+                        </span>
+                      )}
+                    </div>
+                    <div className="p-7">
+                      <h3 className="font-[family-name:var(--er-heading)] text-2xl text-white">{b.name}</h3>
+                      <p className="mt-1 flex flex-wrap gap-x-4 text-sm text-white/55">
+                        {b.kind ? <span>{b.kind}</span> : null}
+                        {b.length ? <span>{b.length}</span> : null}
+                        {b.guests ? <span>{b.guests} guests</span> : null}
+                      </p>
+                      <p className="mt-4 text-sm text-white/80">
+                        <strong className="font-[family-name:var(--er-heading)] text-xl font-normal text-[var(--accent)]">{rentalUsd(b.dayPrice)}</strong> a day
+                        {b.hourPrice != null ? ` · ${rentalUsd(b.hourPrice)} an hour` : ""}
+                      </p>
+                      <span className="er-yacht__go">
+                        Book this boat
+                        <span className="inline-block w-4" aria-hidden="true">
+                          <Arrow />
+                        </span>
+                      </span>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+            <div className="er-btns mt-12" data-reveal="">
+              <Button href="/rentals" label="See availability and book" base={ctx.base} />
+            </div>
+          </>
+        )}
+        {!live && yachts.length > 0 && (
           <div className="er-fleet" data-stagger="">
             {yachts.map((y, n) => {
               const yp = img(y.image);
@@ -540,13 +590,15 @@ function Charter({ d, ctx }: { d: Row; ctx: Ctx }) {
             })}
           </div>
         )}
-        <div className="er-wait" data-reveal="">
-          <div>
-            <p className="er-wait__title">{s(d.buttonLabel) || "Join the waiting list"}</p>
-            <p className="mt-3 text-[var(--er-ink)]/65">Leave your details and we&apos;ll tell you first when bookings open.</p>
+        {!live && (
+          <div className="er-wait" data-reveal="">
+            <div>
+              <p className="er-wait__title">{s(d.buttonLabel) || "Join the waiting list"}</p>
+              <p className="mt-3 text-[var(--er-ink)]/65">Leave your details and we&apos;ll tell you first when bookings open.</p>
+            </div>
+            <ContactForm slug={ctx.site.slug} message="Please add me to the yacht charter waiting list." sentTitle="You're on the list" />
           </div>
-          <ContactForm slug={ctx.site.slug} message="Please add me to the yacht charter waiting list." sentTitle="You're on the list" />
-        </div>
+        )}
       </Section>
     </div>
   );
