@@ -30,14 +30,15 @@ export const runGates = (d: VirtualScrollData) => {
   return true;
 };
 
-const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+// starts at once and settles softly (an ease-in made the first moment feel stuck)
+const ease = (t: number) => 1 - Math.pow(1 - t, 4);
 
 /**
  * One gesture, one step: while the page is inside a scene that has stops (a photo strip, a gallery),
  * each wheel notch, trackpad flick or finger swipe glides to the next or previous stop and settles there.
  * Past the first or last stop the page scrolls on as usual. `stops` returns scroll positions, low to high.
  */
-export function stepScroll(lenis: Lenis, stops: () => number[], { duration = 1.05 } = {}) {
+export function stepScroll(lenis: Lenis, stops: () => number[], { duration = 0.9 } = {}) {
   let busy = false;
   let lastT = 0;
   let lastAbs = 0;
@@ -50,9 +51,24 @@ export function stepScroll(lenis: Lenis, stops: () => number[], { duration = 1.0
     lenis.scrollTo(y, { duration, easing: ease, lock: true, force: true, onComplete: () => (busy = false) });
   };
 
+  // Lenis skips an event its gate refuses without cancelling it, so the browser would scroll the page
+  // natively under the glide (the stutter): cancel what this gate takes
+  const take = (d: VirtualScrollData) => {
+    if (d.event.cancelable) d.event.preventDefault();
+    return false;
+  };
+
   const gate: Gate = (d) => {
     const dy = d.deltaY;
     if (!dy) return true;
+    const isTouch = d.event.type.startsWith("touch");
+    // a trackpad keeps sending a fading tail after one flick: watch it even during a glide, so only a new push counts
+    const now = performance.now();
+    const fresh = isTouch || now - lastT > 180 || Math.abs(dy) > lastAbs * 1.6 + 4;
+    if (!isTouch) {
+      lastT = now;
+      lastAbs = Math.abs(dy);
+    }
     const p = stops();
     if (p.length < 2) return true;
     const y = lenis.scroll;
@@ -64,21 +80,13 @@ export function stepScroll(lenis: Lenis, stops: () => number[], { duration = 1.0
     const before = dir > 0 && y <= first - 2 && y > first - near;
     const after = dir < 0 && y >= last + 2 && y < last + near;
     if (!inside && !before && !after) return true;
-    if (busy) return false;
+    if (busy) return take(d);
 
-    const isTouch = d.event.type.startsWith("touch");
     if (isTouch) {
-      if (touchUsed) return false;
+      if (touchUsed) return take(d);
       touchAcc += dy;
-      if (Math.abs(touchAcc) < 14) return false;
-    } else {
-      // a trackpad keeps sending a fading tail after one flick: only a new push counts
-      const now = performance.now();
-      const fresh = now - lastT > 180 || Math.abs(dy) > lastAbs * 1.6 + 4;
-      lastT = now;
-      lastAbs = Math.abs(dy);
-      if (!fresh) return false;
-    }
+      if (Math.abs(touchAcc) < 12) return take(d);
+    } else if (!fresh) return take(d);
 
     let target: number | undefined;
     if (before) target = first;
@@ -87,7 +95,7 @@ export function stepScroll(lenis: Lenis, stops: () => number[], { duration = 1.0
     if (target === undefined) return true; // past the last stop: carry on down (or up) the page
     if (isTouch) touchUsed = true;
     go(target);
-    return false;
+    return take(d);
   };
 
   // a scroll that stops between two stops (scrollbar, keys, a long fling into the scene) settles on the nearest
