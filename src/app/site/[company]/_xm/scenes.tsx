@@ -45,12 +45,14 @@ export function HomeScenes() {
         $$("[data-fade]").forEach((el) => gsap.from(el, { y: 40, opacity: 0, duration: 1.2, ease: EXPO, scrollTrigger: { trigger: el, start: "top 90%" } }));
       });
       mm.add("(min-width: 1024px)", () => {
+        heroScroll(true);
         servicesScene(true);
         processScene();
         coastScene();
         finalScene(true);
       });
       mm.add("(max-width: 1023px)", () => {
+        heroScroll(false);
         servicesScene(false);
         finalScene(false);
       });
@@ -67,7 +69,6 @@ export function HomeScenes() {
       const hero = $(".cx-hero");
       if (!hero) return;
       const img = $(".cx-hero__img", hero)!;
-      const media = $(".cx-hero__media", hero)!;
       const title = $(".cx-hero__title", hero)!;
       const split = SplitText.create(title, { type: "lines,chars", mask: "lines", linesClass: "cx-line", charsClass: "cx-char" });
       gsap.set($$("[data-hero-in]", hero), { visibility: "visible" });
@@ -84,12 +85,26 @@ export function HomeScenes() {
           py((e.clientY / innerHeight - 0.5) * -2.4);
         }) as EventListener);
       }
+    }
+
+    // hero on scroll. Wide screens: held, the words clear out fast, then the photo is framed like a film still.
+    // Phones: no hold and no frame; the photo drifts slower than the page and the words simply scroll away.
+    function heroScroll(wide: boolean) {
+      const hero = $(".cx-hero");
+      if (!hero) return;
+      const media = $(".cx-hero__media", hero)!;
+      const img = $(".cx-hero__img", hero)!;
+      const content = $(".cx-hero__content", hero)!;
+      if (!wide) {
+        gsap.to(img, { yPercent: 12, ease: "none", scrollTrigger: { trigger: hero, start: "top top", end: "bottom top", scrub: true } });
+        return;
+      }
       gsap
         .timeline({ scrollTrigger: { trigger: hero, start: "top top", end: "+=90%", scrub: true, pin: true, pinSpacing: true } })
-        .fromTo(media, { clipPath: "inset(0% 0% 0% 0% round 0px)" }, { clipPath: "inset(9% 7% 9% 7% round 32px)", ease: "none" }, 0)
-        .to(img, { scale: 1.18, ease: "none" }, 0)
-        .to($(".cx-hero__content", hero), { yPercent: -25, opacity: 0, ease: "none" }, 0)
-        .to($(".cx-hero__meta", hero), { opacity: 0, ease: "none" }, 0);
+        .to(content, { yPercent: -30, opacity: 0, duration: 0.3, ease: "power2.in" }, 0)
+        .to($(".cx-hero__meta", hero), { opacity: 0, duration: 0.2 }, 0)
+        .fromTo(media, { clipPath: "inset(0% 0% 0% 0% round 0px)" }, { clipPath: "inset(9% 7% 9% 7% round 32px)", duration: 1, ease: "none" }, 0.1)
+        .to(img, { scale: 1.18, duration: 1.1, ease: "none" }, 0);
     }
 
     // statement: each word lights up as it passes, the small photographs open inside the sentence
