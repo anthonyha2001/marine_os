@@ -27,7 +27,7 @@ const pad = (n: number) => String(n).padStart(2, "0");
 
 /** A block's own photo, or the stand-in (with its sizes) when it has none. Full-screen photos on a tall phone are cropped from the
  * middle of a wide image, so they ask for one about 1.6 screen-heights wide ("(orientation: portrait) 160vh"). */
-function Picture({ own, fallback, className, sizes = "(orientation: portrait) 160vh, 100vw", alt = "", priority = false }: { own: string | null; fallback: Photo; className?: string; sizes?: string; alt?: string; priority?: boolean }) {
+export function Picture({ own, fallback, className, sizes = "(orientation: portrait) 160vh, 100vw", alt = "", priority = false }: { own: string | null; fallback: Photo; className?: string; sizes?: string; alt?: string; priority?: boolean }) {
   return own ? (
     // eslint-disable-next-line @next/next/no-img-element -- photos served by /site-media
     <img src={own} alt={alt} className={className} loading={priority ? "eager" : "lazy"} decoding="async" />
@@ -201,7 +201,11 @@ function Services({ d, ctx }: { d: Row; ctx: Ctx }) {
           {services.map((x, i) => (
             <li key={x.id} className="er-row">
               <span className="er-row__num">{pad(i + 1)}</span>
-              <h3>{x.title}</h3>
+              <h3>
+                <a href={`${ctx.base}/services/${x.slug}`} className="er-row__link">
+                  {x.title}
+                </a>
+              </h3>
               <p>{x.description}</p>
             </li>
           ))}
@@ -226,6 +230,12 @@ function Services({ d, ctx }: { d: Row; ctx: Ctx }) {
                 <div>
                   <h3 className="er-stack__title">{x.title}</h3>
                   {x.description ? <p className="er-stack__text">{x.description}</p> : null}
+                  <a href={`${ctx.base}/services/${x.slug}`} className="er-stack__more cx-link" data-cursor="Open">
+                    About this service
+                    <span className="er-stack__arrow" aria-hidden="true">
+                      <Arrow />
+                    </span>
+                  </a>
                 </div>
               </div>
               <div className="er-stack__shade" />

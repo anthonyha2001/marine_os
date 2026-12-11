@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useRef, useState, useTransition } from "react";
+import { faqText, stepsText } from "@/lib/website-services";
 import { ArrowDown, ArrowUp, Check, FileText, UserPlus, EyeOff, ImagePlus, Mail, MessageCircle, Pencil, Phone, Star, Trash2, X } from "lucide-react";
 import {
   deleteGalleryItem,
@@ -263,6 +264,28 @@ function ServiceForm({ companySlug, service, defaults, onDone }: { companySlug: 
           Description *
           <textarea name="description" required rows={3} maxLength={1000} defaultValue={service?.description ?? ""} className={inputClass} />
         </label>
+        <details className="rounded-lg border border-line p-3" open={!!(service?.details || service?.duration || service?.steps.length || service?.faq.length)}>
+          <summary className="cursor-pointer text-sm font-medium text-navy">Service page (optional)</summary>
+          <p className="mt-1 text-xs text-muted">The service gets its own page on the website. Only what you fill in is shown.</p>
+          <div className="mt-3 space-y-3">
+            <label className={labelClass}>
+              More about it
+              <textarea name="details" rows={4} maxLength={5000} defaultValue={service?.details ?? ""} className={inputClass} />
+            </label>
+            <label className={labelClass}>
+              How long it usually takes
+              <input name="duration" maxLength={120} defaultValue={service?.duration ?? ""} className={inputClass} />
+            </label>
+            <label className={labelClass}>
+              Steps, one per line (Step: what happens)
+              <textarea name="steps" rows={4} maxLength={4000} defaultValue={service ? stepsText(service.steps) : ""} className={inputClass} />
+            </label>
+            <label className={labelClass}>
+              Questions and answers (question on the first line, answer below, an empty line between them)
+              <textarea name="faq" rows={5} maxLength={12000} defaultValue={service ? faqText(service.faq) : ""} className={inputClass} />
+            </label>
+          </div>
+        </details>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" name="published" defaultChecked={service?.published ?? true} className="size-4 accent-brand" />
           Show on the website
@@ -547,7 +570,7 @@ export function GalleryEditor({ companySlug, items }: { companySlug: string; ite
 
 // ── Inbox ──
 
-type Message = { id: string; kind: string; name: string; email: string | null; phone: string | null; message: string; productName: string | null; status: string; handledByName: string | null; createdAt: string };
+type Message = { id: string; kind: string; name: string; email: string | null; phone: string | null; message: string; productName: string | null; serviceName: string | null; photoIds: string[]; status: string; handledByName: string | null; createdAt: string };
 const KIND = { CONTACT: "Message", QUOTE: "Quote request", BOOKING: "Booking request", RENTAL: "Rental request" } as Record<string, string>;
 const stamp = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Beirut" });
 
@@ -573,6 +596,7 @@ export function Inbox({ companySlug, messages }: { companySlug: string; messages
               <p className="mt-0.5 text-xs text-muted">
                 {stamp.format(new Date(m.createdAt))}
                 {m.productName && ` · ${m.productName}`}
+                {m.serviceName && ` · ${m.serviceName}`}
                 {m.status === "HANDLED" && m.handledByName && ` · handled by ${m.handledByName}`}
               </p>
             </div>
@@ -604,6 +628,16 @@ export function Inbox({ companySlug, messages }: { companySlug: string; messages
             </div>
           </div>
           <p className="mt-3 whitespace-pre-line text-sm text-slate-700">{m.message}</p>
+          {m.photoIds.length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {m.photoIds.map((id, i) => (
+                <a key={id} href={`/c/${companySlug}/marketing/website/photo/${id}`} target="_blank" rel="noopener" className="block overflow-hidden rounded-lg border border-line">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- staff-only photo, never cached */}
+                  <img src={`/c/${companySlug}/marketing/website/photo/${id}`} alt={`Photo ${i + 1} from ${m.name}`} className="size-24 object-cover" loading="lazy" />
+                </a>
+              ))}
+            </div>
+          )}
         </li>
       ))}
     </ul>

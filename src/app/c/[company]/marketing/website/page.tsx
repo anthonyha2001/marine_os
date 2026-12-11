@@ -100,6 +100,8 @@ async function Editor({ params, searchParams }: { params: Promise<{ company: str
               phone: m.phone,
               message: m.message,
               productName: m.productName,
+              serviceName: m.serviceName,
+              photoIds: m.photos.map((p) => p.id),
               status: m.status,
               handledByName: m.handledByName,
               createdAt: m.createdAt.toISOString(),

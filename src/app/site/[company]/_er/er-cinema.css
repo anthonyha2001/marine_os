@@ -95,6 +95,16 @@
 .er-stack__num { font-size: 13px; letter-spacing: 0.24em; color: var(--accent); }
 .er-stack__title { font-family: var(--er-heading); font-weight: 400; font-size: clamp(36px, 3.8vw, 64px); line-height: 1.02; letter-spacing: -0.02em; margin: 0 0 20px; color: #fff; }
 .er-stack__text { margin: 0; color: rgb(255 255 255 / 0.72); font-size: 17px; line-height: 1.65; max-width: 30em; }
+.er-stack__more { display: inline-flex; align-items: center; gap: 12px; margin-top: 28px; min-height: 44px; font-size: 15px; font-weight: 600; color: #fff; }
+.er-stack__arrow { display: inline-block; width: 18px; transition: transform 0.5s var(--ease); }
+.er-stack__more:hover .er-stack__arrow { transform: translateX(6px); }
+.er-row__link { color: inherit; }
+.er-row__link::after { content: ""; position: absolute; inset: 0; }
+.er-service__facts { display: flex; flex-wrap: wrap; gap: 12px; }
+.er-steps { display: grid; gap: 0; counter-reset: step; border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent); }
+.er-step { display: grid; grid-template-columns: 5rem 1fr 1.3fr; gap: 24px; align-items: baseline; padding: 32px 0; border-bottom: 1px solid color-mix(in srgb, currentColor 16%, transparent); }
+.er-step h3 { font-family: var(--er-heading); font-weight: 400; font-size: clamp(24px, 2.2vw, 36px); line-height: 1.1; margin: 0; color: var(--er-navy); }
+.er-step p { margin: 0; line-height: 1.65; opacity: 0.75; }
 .er-stack__shade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
 
 /* services as a list: rows that open their photograph on hover */
@@ -264,6 +274,8 @@
   .er-step h3 { margin-top: 8px; }
   .er-row { grid-template-columns: 3.5rem 1fr; }
   .er-row p { grid-column: 2; }
+  .er-step { grid-template-columns: 3.5rem 1fr; }
+  .er-step p { grid-column: 2; }
   .er-banner__crumb { display: none; }
 }
 @media (max-width: 640px) {

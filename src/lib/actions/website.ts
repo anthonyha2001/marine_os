@@ -1,6 +1,7 @@
 "use server";
 
 import { tooMany, visitorHash } from "@/lib/visitor";
+import { parseFaq, parseSteps } from "@/lib/website-services";
 import { updateTag } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -9,7 +10,7 @@ import { businessToday } from "@/lib/dates";
 import { appointmentsTag } from "@/lib/data/appointments";
 import { companyIdFor } from "@/lib/data/inventory";
 import { APPOINTMENT_SLOTS } from "@/lib/data/portal";
-import { websiteTag } from "@/lib/data/website";
+import { getSite, websiteTag } from "@/lib/data/website";
 import { TRANSACTION_OPTIONS } from "@/lib/item-codes";
 import { nextNumber } from "@/lib/ledger/numbering";
 import { isCompanySlug } from "@/lib/permissions";
@@ -103,6 +104,10 @@ const serviceSchema = z.object({
   title: z.string().trim().min(2, "Give the service a title").max(120),
   description: z.string().trim().min(3, "Describe the service").max(1000),
   imageId: opt(40),
+  details: z.string().trim().max(5000).optional().transform((v) => v || null),
+  duration: z.string().trim().max(120).optional().transform((v) => v || null),
+  steps: z.string().max(4000).optional().transform((v) => parseSteps(v)),
+  faq: z.string().max(12000).optional().transform((v) => parseFaq(v)),
 });
 
 export async function saveWebsiteService(companySlug: string, serviceId: string | null, _prev: WebsiteFormState, formData: FormData): Promise<WebsiteFormState> {
@@ -291,7 +296,22 @@ const contactSchema = z.object({
   phone: z.string().trim().max(60).optional().transform((v) => v || null),
   message: z.string().trim().min(5, "Please write a short message").max(3000),
   productId: z.string().optional().transform((v) => v || null),
+  service: z.string().max(100).optional().transform((v) => v || null),
 });
+
+const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const MAX_PHOTO = 2 * 1024 * 1024;
+
+/** Up to 4 photos with a quote request (D-092), already made smaller in the browser. */
+function quotePhotos(formData: FormData): { error: string } | File[] {
+  const files = formData.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
+  if (files.length > 4) return { error: "Please send 4 photos at most." };
+  for (const f of files) {
+    if (!PHOTO_TYPES.includes(f.type)) return { error: "Photos must be JPG, PNG or WebP." };
+    if (f.size > MAX_PHOTO) return { error: "One of the photos is too large (2 MB at most)." };
+  }
+  return files;
+}
 
 /** Contact form and "Ask for a quote" (with a product). */
 export async function sendWebsiteMessage(slug: string, _prev: PublicFormState, formData: FormData): Promise<PublicFormState> {
@@ -304,12 +324,18 @@ export async function sendWebsiteMessage(slug: string, _prev: PublicFormState, f
   if (!d.email && !d.phone) return { error: "Please give us an email or a phone number so we can reply." };
   const ipHash = await visitorHash();
   if (await tooMany(company.id, ipHash)) return { error: "We received several messages from you already. We'll get back to you soon." };
+  const photos = quotePhotos(formData);
+  if ("error" in photos) return photos;
   const found = d.productId ? await companyProduct(company.id, d.productId) : null;
   const product = found ? { product: await prisma.product.findUniqueOrThrow({ where: { id: found.id }, select: { id: true, name: true, code: true } }) } : null;
+  const serviceName = d.service ? await publishedServiceName(slug, d.service) : null;
+  const data = await Promise.all(photos.map(async (f) => ({ contentType: f.type, data: new Uint8Array(await f.arrayBuffer()) })));
   await prisma.websiteMessage.create({
     data: {
       companyId: company.id,
-      kind: product ? "QUOTE" : "CONTACT",
+      kind: product || serviceName ? "QUOTE" : "CONTACT",
+      serviceName,
+      photos: data.length ? { create: data } : undefined,
       name: d.name,
       email: d.email,
       phone: d.phone,
@@ -320,6 +346,13 @@ export async function sendWebsiteMessage(slug: string, _prev: PublicFormState, f
     },
   });
   return { sent: true };
+}
+
+/** The title of a service shown on the site, found by its address (suggested services included). */
+async function publishedServiceName(slug: string, address: string) {
+  if (!isCompanySlug(slug)) return null;
+  const site = await getSite(slug);
+  return site.services.find((s) => s.published && s.slug === address)?.title ?? null;
 }
 
 const bookingSchema = z.object({

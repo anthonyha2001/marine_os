@@ -11,6 +11,8 @@ import { readTheme } from "@/lib/website-theme";
 // The public websites of both companies, edited in Marketing → Website. Every read is cached
 // and refreshed by websiteTag when something is saved.
 
+import { asFaq, asSteps, serviceSlug } from "@/lib/website-services";
+
 export const websiteTag = (companyId: string) => `website:${companyId}`;
 
 /** Texts used until the company writes its own, so the site is never empty. */
@@ -145,10 +147,15 @@ async function loadSite(slug: CompanySlug, companyId: string) {
     theme: readTheme(s?.theme),
     pages,
     pagesSaved: savedPages.length > 0,
-    services: (services.length ? services : d.services.map((x, i) => ({ id: `default-${i}`, ...x, imageId: null, published: true, position: i }))).map((x) => ({
+    services: (services.length ? services : d.services.map((x, i) => ({ id: `default-${i}`, ...x, imageId: null, published: true, position: i, details: null, duration: null, steps: null, faq: null }))).map((x) => ({
       id: x.id,
       title: x.title,
+      slug: serviceSlug(x.title),
       description: x.description,
+      details: x.details,
+      duration: x.duration,
+      steps: asSteps(x.steps),
+      faq: asFaq(x.faq),
       imageId: x.imageId,
       published: x.published,
       position: x.position,
@@ -178,7 +185,7 @@ export async function getSite(slug: CompanySlug) {
 /** Messages from the website, newest first (not cached: the inbox must be live). */
 export async function websiteMessages(slug: CompanySlug) {
   const companyId = await companyIdFor(slug);
-  return prisma.websiteMessage.findMany({ where: { companyId }, orderBy: { createdAt: "desc" }, take: 300 });
+  return prisma.websiteMessage.findMany({ where: { companyId }, orderBy: { createdAt: "desc" }, take: 300, include: { photos: { select: { id: true } } } });
 }
 
 export async function unreadWebsiteMessages(slug: CompanySlug) {
