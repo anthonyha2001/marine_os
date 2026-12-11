@@ -5,7 +5,7 @@ import { requireModule } from "@/lib/auth";
 import { getSite, websiteMessages } from "@/lib/data/website";
 import { COMPANIES } from "@/lib/permissions";
 import { Badge, PageHeader, secondaryButton } from "@/components/ui";
-import { GalleryEditor, Inbox, ProductsEditor, PublishToggle, ServicesEditor, SettingsForm } from "./editor";
+import { GalleryEditor, Inbox, ProductsEditor, PublishToggle, RentalsToggle, ServicesEditor, SettingsForm } from "./editor";
 import { PagesEditor } from "./pages-editor";
 import { ThemeEditor } from "./theme-editor";
 
@@ -54,6 +54,16 @@ async function Editor({ params, searchParams }: { params: Promise<{ company: str
           {site.published ? "Visitors see your website." : "Visitors see “coming soon”. You can preview it while logged in."} Test address:{" "}
           <code className="rounded bg-surface-2 px-1.5 py-0.5 text-xs">/site/{slug}</code>
         </span>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted">
+        <Badge tone={site.showRentals ? "green" : "gray"}>{site.showRentals ? "Boat rentals on" : "Boat rentals off"}</Badge>
+        <span>{site.showRentals ? "The website has a Rentals page." : "Turn on to rent out boats from the website."}</span>
+        {site.showRentals && (
+          <Link href={`/c/${slug}/rentals`} className="font-medium text-brand hover:underline">
+            Open Boat rentals
+          </Link>
+        )}
+        <RentalsToggle companySlug={slug} on={site.showRentals} />
       </div>
 
       <nav className="mt-6 flex gap-1 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_var(--color-border)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Website sections">

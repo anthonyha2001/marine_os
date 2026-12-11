@@ -69,6 +69,14 @@ export async function setWebsitePublished(companySlug: string, published: boolea
   return {};
 }
 
+/** Turn boat rentals on or off: the Rentals page on the website and Workshop → Boat rentals in the app. */
+export async function setRentalsOn(companySlug: string, on: boolean): Promise<Result> {
+  const { companyId } = await ctx(companySlug);
+  await prisma.websiteSettings.upsert({ where: { companyId }, create: { companyId, showRentals: on }, update: { showRentals: on } });
+  done(companyId);
+  return {};
+}
+
 // ── Pictures ──
 
 const IMAGE_TYPES = ["image/jpeg", "image/webp", "image/png"];

@@ -15,6 +15,7 @@ import {
   messageToCustomer,
   setMessageHandled,
   setWebsitePublished,
+  setRentalsOn,
   uploadWebsiteImage,
   type WebsiteFormState,
 } from "@/lib/actions/website";
@@ -126,6 +127,29 @@ export function PublishToggle({ companySlug, published }: { companySlug: string;
       className={published ? secondaryButton : primaryButton}
     >
       {pending ? "Saving…" : published ? "Unpublish" : "Publish website"}
+    </button>
+  );
+}
+
+/** Boat rentals on or off, at the top of the Website page so it is easy to find (it is also in Texts & contact). */
+export function RentalsToggle({ companySlug, on }: { companySlug: string; on: boolean }) {
+  const [pending, start] = useTransition();
+  const { confirm, toast } = useFeedback();
+  return (
+    <button
+      type="button"
+      disabled={pending}
+      onClick={async () => {
+        if (on && !(await confirm({ title: "Turn off boat rentals?", message: "The Rentals page leaves the website and Boat rentals leaves the app menu. Boats and bookings are kept.", confirmLabel: "Turn off", tone: "danger" }))) return;
+        start(async () => {
+          const res = await setRentalsOn(companySlug, !on);
+          if (res.error) toast.error(res.error);
+          else toast.success(on ? "Boat rentals turned off." : "Boat rentals turned on: add your boats in Workshop → Boat rentals.");
+        });
+      }}
+      className={secondaryButtonSm}
+    >
+      {pending ? "Saving…" : on ? "Turn off" : "Turn on"}
     </button>
   );
 }

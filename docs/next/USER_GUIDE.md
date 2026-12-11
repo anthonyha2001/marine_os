@@ -46,7 +46,7 @@ For everyone who uses Marine OS at Xpert Marine and Eliche Radice. In the app, *
 - **Marketing** overview and **Website** pages. Messages from the website can be turned into a customer or an offer with one click.
 
 ### Boat rentals (when the tick is on)
-- Turn it on in **Marketing → Website → Texts & contact → Boat rentals**. The app gets **Workshop → Boat rentals** and the website gets a **Rentals** page.
+- Turn it on with **Turn on** next to "Boat rentals off" at the top of **Marketing → Website** (the same tick is also in Texts & contact). The app gets **Workshop → Boat rentals** and the website gets a **Rentals** page.
 - **Fleet** tab: add each boat with its price a day and deposit. Untick "Show on the website" to keep a boat for phone bookings only.
 - Website requests appear at the top of **Bookings**: confirm or decline. Only a confirmed booking holds the boat; the app refuses a second booking on the same days.
 - On the day: **Pick-up** (write what you saw: fuel, hull, equipment), tick **Deposit** when you get it, then **Return** with the same check.
