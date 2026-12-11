@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { Clock, MessageCircle, ShieldCheck, Smartphone } from "lucide-react";
 import { findPage, type SiteData } from "@/lib/data/website";
+import { blockData } from "@/lib/website-blocks";
 import { ContactForm } from "../forms";
 import { whatsappLink } from "../site";
 import { Arrow } from "../_xm/chrome";
@@ -225,6 +226,12 @@ export function ErService({ site, base, service }: Ctx & { service: SiteData["se
                 {service.details}
               </p>
             )}
+            <a href={`${base}/propeller-guide`} className="cx-link mt-8 inline-flex min-h-[44px] items-center text-sm font-medium text-[var(--er-navy)]" data-reveal="">
+              How to read a propeller
+              <span className="ml-2 inline-block w-4" aria-hidden="true">
+                <Arrow />
+              </span>
+            </a>
             {service.duration && (
               <div className="er-service__facts mt-8 text-sm text-[var(--er-ink)]/70" data-reveal="">
                 <span className="flex items-center gap-2 rounded-full bg-white px-4 py-2 ring-1 ring-black/5">
@@ -297,6 +304,21 @@ export function ErService({ site, base, service }: Ctx & { service: SiteData["se
           </ol>
         </Section>
       )}
+      <ErScenes />
+    </div>
+  );
+}
+
+/** The propeller guide as a page of its own (D-097). */
+export function ErGuide({ site, base }: Ctx) {
+  const block = (id: string, type: "propellerGuide" | "cta", data: Record<string, unknown>) => ({ id, type, hidden: false, data: blockData(type, data) });
+  return (
+    <div className="cx-home">
+      <SmallHero eyebrow="Propeller guide" title="How to read a propeller" slug="propeller-guide" />
+      <div id="content">
+        <ErBlock block={block("guide", "propellerGuide", { eyebrow: "", title: "" })} ctx={{ site, base, slug: "propeller-guide" }} />
+        <ErBlock block={block("guide-cta", "cta", { title: "Not sure what your boat needs?", text: "Send us the numbers stamped on your propeller and a photo; we tell you what fits.", primaryLabel: "Ask us", primaryLink: "/contact", secondaryLabel: "Book an appointment", secondaryLink: "/book" })} ctx={{ site, base, slug: "propeller-guide" }} />
+      </div>
       <ErScenes />
     </div>
   );

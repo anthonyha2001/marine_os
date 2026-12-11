@@ -15,6 +15,7 @@ import { CountUp } from "./motion";
 import { BeforeAfter, SnapGallery } from "./gallery";
 import { PhoneShowcase } from "./phone";
 import { ShopGrid } from "./shop";
+import { PropellerGuide } from "./propeller-guide";
 import { Button, Heading, Section, TitleLines, img, list, resolveLink, toneOf, videoSource } from "./parts";
 import { ER_PHOTOS, ER_SERVICE_PHOTOS, bannerPhoto } from "./photos";
 
@@ -80,6 +81,13 @@ export function ErBlock({ block, ctx }: { block: SiteBlock; ctx: Ctx }) {
       return <Credentials d={d} />;
     case "team":
       return <Team d={d} />;
+    case "propellerGuide":
+      return (
+        <Section tone={d.tone}>
+          <Heading eyebrow={d.eyebrow} title={d.title} intro={d.intro} />
+          <PropellerGuide calculator={d.calculator !== false} />
+        </Section>
+      );
     default:
       return null;
   }

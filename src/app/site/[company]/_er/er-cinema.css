@@ -427,3 +427,50 @@ html:not(.cx-js) .cx--er .cx-final__media img, .cx--er[data-motion="calm"] .cx-f
 .er-shopbar__order select { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid color-mix(in srgb, currentColor 18%, transparent); background: #fff; color: var(--er-ink); font-size: 14px; }
 .er-shopbar__count { margin: 0 0 0 auto; font-size: 13px; opacity: 0.6; }
 .er-shopbar__none { display: grid; justify-items: start; gap: 16px; padding: 48px 0; font-size: 17px; }
+
+/* Propeller guide (D-097) */
+.pg__grid { display: grid; grid-template-columns: 1fr 1.1fr; gap: clamp(32px, 6vw, 96px); align-items: center; }
+.pg__draw { aspect-ratio: 400 / 440; max-width: 520px; width: 100%; justify-self: center; }
+.pg__svg { width: 100%; height: 100%; overflow: visible; }
+.pg__svg text { font: 500 13px var(--er-body, inherit); fill: currentColor; opacity: 0.7; letter-spacing: 0.04em; }
+.pg__dia { fill: none; stroke: currentColor; stroke-opacity: 0.18; stroke-dasharray: 4 8; transition: stroke-opacity 0.5s var(--ease), stroke 0.5s var(--ease); }
+.pg__dia-line line, .pg__turn path, .pg__pitch path { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; }
+.pg__dia-line, .pg__turn, .pg__pitch, .pg__bubbles, .pg__stamp { opacity: 0; transition: opacity 0.5s var(--ease); }
+.pg__blade { fill: color-mix(in srgb, var(--er-navy) 88%, var(--accent)); stroke: var(--accent); stroke-width: 1.5; transition: fill 0.5s var(--ease); }
+.er-sec--dark .pg__blade { fill: color-mix(in srgb, #fff 12%, var(--er-navy)); }
+.pg__hub { fill: var(--accent); }
+.pg__svg .pg__stamp { fill: var(--er-navy); font-weight: 700; opacity: 0; }
+.pg__prop { transform-origin: 200px 200px; animation: pg-spin 9s linear infinite; }
+.pg__draw[data-on="size"] .pg__dia { stroke-opacity: 0.6; stroke: var(--accent); }
+.pg__draw[data-on="size"] .pg__dia-line, .pg__draw[data-on="size"] .pg__svg .pg__stamp { opacity: 1; }
+.pg__draw[data-on="size"] .pg__prop { animation-play-state: paused; }
+.pg__draw[data-on="pitch"] .pg__pitch { opacity: 1; }
+.pg__draw[data-on="pitch"] .pg__pitch path { stroke-dasharray: 400; animation: pg-draw 2.4s var(--ease) infinite; }
+.pg__draw[data-on="rotation"] .pg__turn { opacity: 1; }
+.pg__draw[data-on="rotation"] .pg__prop { animation-duration: 2.5s; }
+.pg__draw[data-on="blades"] .pg__blade { fill: var(--accent); }
+.pg__draw[data-on="blades"] .pg__prop { animation-duration: 18s; }
+.pg__draw[data-on="material"] .pg__blade { fill: #b9c2cc; }
+.pg__draw[data-on="grip"] .pg__bubbles { opacity: 1; }
+.pg__bubbles circle { fill: none; stroke: var(--accent); stroke-width: 1.5; animation: pg-bubble 1.8s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes pg-spin { to { transform: rotate(360deg); } }
+@keyframes pg-draw { from { stroke-dashoffset: 400; } to { stroke-dashoffset: 0; } }
+@keyframes pg-bubble { 0% { opacity: 0; transform: scale(0.4) translateY(6px); } 40% { opacity: 1; } 100% { opacity: 0; transform: scale(1.3) translateY(-14px); } }
+.pg__parts { display: flex; flex-wrap: wrap; gap: 8px; }
+.pg__panel { margin-top: 28px; min-height: 200px; animation: pg-in 0.6s var(--ease); }
+.pg__panel h3 { margin: 0; font-family: var(--er-heading); font-weight: 400; font-size: clamp(28px, 2.6vw, 40px); line-height: 1.1; }
+.pg__panel p { margin: 16px 0 0; font-size: 17px; line-height: 1.7; opacity: 0.8; max-width: 36em; }
+@keyframes pg-in { from { opacity: 0; transform: translateY(10px); } }
+.pg__check { margin-top: clamp(56px, 7vw, 112px); padding: clamp(28px, 4vw, 48px); border-radius: 28px; background: color-mix(in srgb, currentColor 5%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 10%, transparent); }
+.pg__check h3 { margin: 0; font-family: var(--er-heading); font-weight: 400; font-size: clamp(28px, 2.6vw, 40px); }
+.pg__lead { margin: 12px 0 0; opacity: 0.75; line-height: 1.6; max-width: 44em; }
+.pg__fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 24px; }
+.pg__field { display: grid; gap: 8px; font-size: 14px; }
+.pg__field input { min-height: 48px; padding: 0 16px; border-radius: 14px; border: 1px solid color-mix(in srgb, currentColor 18%, transparent); background: #fff; color: var(--er-ink); font-size: 16px; outline: none; }
+.pg__field input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 20%, transparent); }
+.pg__go { margin-top: 20px; background: var(--accent) !important; border-color: var(--accent) !important; color: var(--er-navy) !important; font-weight: 600; padding: 0 28px; }
+.pg__answer { margin: 20px 0 0; padding: 16px 20px; border-radius: 16px; line-height: 1.6; background: color-mix(in srgb, var(--accent) 14%, transparent); animation: pg-in 0.5s var(--ease); }
+.pg__answer--invalid { background: color-mix(in srgb, #c0392b 12%, transparent); }
+.pg__src { margin: 32px 0 0; font-size: 12px; opacity: 0.55; }
+@media (max-width: 900px) { .pg__grid, .pg__fields { grid-template-columns: 1fr; } .pg__draw { max-width: 340px; } }
+@media (prefers-reduced-motion: reduce) { .pg__prop, .pg__bubbles circle, .pg__pitch path, .pg__panel, .pg__answer { animation: none !important; } }

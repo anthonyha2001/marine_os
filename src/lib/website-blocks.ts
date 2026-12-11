@@ -186,6 +186,12 @@ export const BLOCKS = {
     ] }],
     defaults: { tone: "light", eyebrow: "The team", items: [] },
   },
+  propellerGuide: {
+    label: "Propeller guide",
+    description: "How to read a propeller (size, pitch, blades, rotation, material), with a drawing and a pitch check. General facts from propeller makers; also on its own page at /propeller-guide.",
+    fields: [...heading, tone, { key: "calculator", label: "Pitch check", type: "toggle" }],
+    defaults: { tone: "white", eyebrow: "Propeller guide", title: "How to read a propeller", calculator: true },
+  },
 } satisfies Record<string, BlockDef>;
 
 export type BlockType = keyof typeof BLOCKS;
@@ -258,4 +264,4 @@ export const STARTER_PAGES: PageSeed[] = [
 ];
 
 /** Reserved addresses a custom page can't use. */
-export const RESERVED_SLUGS = ["account", "catalogue", "rentals", "p", "site-media", "api", "c"];
+export const RESERVED_SLUGS = ["account", "catalogue", "rentals", "propeller-guide", "p", "site-media", "api", "c"];
