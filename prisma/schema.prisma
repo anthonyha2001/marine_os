@@ -1543,6 +1543,10 @@ model WebsiteService {
   imageId     String?
   position    Int      @default(0)
   published   Boolean  @default(true)
+  details     String? // longer text on the service page
+  duration    String? // how long it usually takes, in the owner's words
+  steps       Json? // [{ title, text }]
+  faq         Json? // [{ q, a }]
   createdAt   DateTime @default(now())
 
   @@index([companyId, position])
@@ -1612,9 +1616,23 @@ model WebsiteMessage {
   handledAt     DateTime?
   handledByName String?
   ipHash        String? // to slow down spam (never the address itself)
+  serviceName   String? // the service a quote is about
+  photos        WebsiteMessagePhoto[]
   createdAt     DateTime  @default(now())
 
   @@index([companyId, createdAt])
+}
+
+/// A photo a visitor sent with a quote request. Private: served only to signed-in staff.
+model WebsiteMessagePhoto {
+  id          String         @id @default(cuid())
+  messageId   String
+  message     WebsiteMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  contentType String
+  data        Bytes
+  createdAt   DateTime       @default(now())
+
+  @@index([messageId])
 }
 
 /// A conversation between a customer (portal) and one company: questions, quote requests,
