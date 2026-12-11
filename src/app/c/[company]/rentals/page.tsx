@@ -7,18 +7,19 @@ import { listRentals, rentalsEnabled, type RentalBookingRow } from "@/lib/data/r
 import { listCustomers } from "@/lib/data/sales";
 import { mediaUrl } from "@/lib/data/website";
 import { COMPANIES } from "@/lib/permissions";
-import { HOLDING, RENTAL_STATUS, RENTAL_TONE, balance, hm, overlaps, rentalUsd, rentalWhen, timeOf, utilisation, type Range } from "@/lib/rentals";
+import { HOLDING, hoursOn, RENTAL_STATUS, RENTAL_TONE, balance, hm, overlaps, rentalUsd, rentalWhen, timeOf, utilisation, type Range } from "@/lib/rentals";
 import { Modal } from "@/components/modal";
 import { MetricStrip } from "@/components/kit";
 import { Badge, ButtonLink, EmptyState, PageHeader, cardClass, secondaryButton, secondaryButtonSm } from "@/components/ui";
 import { BoatForm, BookingActions, NewBookingForm, RemoveButton } from "./rental-forms";
 import { BlockForm, ExtraForm, SettingsForm } from "./rental-setup";
 import { DayCell, RentalCalendar } from "./calendar";
+import { DateHoursForm } from "./day-lock";
 
 // Boat rental (D-083, D-085, D-086): requests, an availability board with hours and closed days, a month calendar
 // to close and open days, the fleet, extras and price rules, and a report of use and revenue per boat.
 
-type Search = { tab?: string; from?: string; new?: string; boat?: string; extra?: string; block?: string; period?: string; month?: string; cb?: string; start?: string; nb?: string };
+type Search = { tab?: string; from?: string; new?: string; boat?: string; extra?: string; block?: string; period?: string; month?: string; cb?: string; start?: string; nb?: string; hours?: string };
 const short = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 const dayNum = new Intl.DateTimeFormat("en-GB", { day: "numeric", timeZone: "UTC" });
 const dayName = new Intl.DateTimeFormat("en-GB", { weekday: "narrow", timeZone: "UTC" });
@@ -97,6 +98,8 @@ async function RentalsContent({ params, searchParams }: { params: Promise<{ comp
   const customers = search.new ? await listCustomers() : [];
   const futureBlocks = blocks.filter((k) => k.end >= today);
   const open = { from: settings.openFrom, to: settings.openTo };
+  const openRules = { openFrom: settings.openFrom, openTo: settings.openTo, week: settings.weekHours, dates: settings.dateHours };
+  const hoursDay = search.hours && /^\d{4}-\d{2}-\d{2}$/.test(search.hours) && search.hours >= today ? search.hours : null;
   const month = search.month && /^\d{4}-\d{2}$/.test(search.month) ? search.month : today.slice(0, 7);
   const calBoat = search.cb && boats.some((b) => b.id === search.cb) ? search.cb : null;
   // what holds each boat, for the free start times of the booking form
@@ -236,7 +239,7 @@ async function RentalsContent({ params, searchParams }: { params: Promise<{ comp
                       {days.map((d) => {
                         return (
                           <td key={d} className="px-0.5 py-2">
-                            <DayCell base={base} boatId={b.id} day={d} bookings={bookings} blocks={blocks} open={open} />
+                            <DayCell base={base} boatId={b.id} day={d} bookings={bookings} blocks={blocks} open={hoursOn(d, openRules)} />
                           </td>
                         );
                       })}
@@ -258,7 +261,7 @@ async function RentalsContent({ params, searchParams }: { params: Promise<{ comp
                   <i className="size-3 rounded bg-slate-300" /> Closed
                 </span>
                 <span>
-                  Bars inside a day: hours booked, {hm(open.from)} to {hm(open.to)}
+                  Bars inside a day: hours booked within that day&apos;s opening hours (usually {hm(open.from)} to {hm(open.to)}). Striped: closed that weekday
                 </span>
               </p>
             </div>
@@ -392,7 +395,7 @@ async function RentalsContent({ params, searchParams }: { params: Promise<{ comp
         </div>
       )}
 
-      {tab === "calendar" && <RentalCalendar slug={slug} base={base} month={month} boatId={calBoat} boats={active} bookings={bookings} blocks={blocks} today={today} />}
+      {tab === "calendar" && <RentalCalendar slug={slug} base={base} month={month} boatId={calBoat} boats={active} bookings={bookings} blocks={blocks} today={today} hours={openRules} />}
 
       {tab === "reports" && <Reports base={base} boats={boats} bookings={bookings} today={today} period={search.period} />}
 
@@ -411,6 +414,20 @@ async function RentalsContent({ params, searchParams }: { params: Promise<{ comp
           />
         </Modal>
       )}
+      {hoursDay && (
+        <Modal title={`Opening hours on ${new Date(`${hoursDay}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })}`} closeHref={closeHref} size="md">
+          <DateHoursForm
+            key={hoursDay}
+            companySlug={slug}
+            day={hoursDay}
+            current={hoursOn(hoursDay, openRules)}
+            usual={hoursOn(hoursDay, { ...openRules, dates: null })}
+            special={!!settings.dateHours[hoursDay]}
+            closeHref={closeHref}
+          />
+        </Modal>
+      )}
+
       {search.block && active.length > 0 && (
         <Modal title="Close days" closeHref={base} size="md">
           <BlockForm companySlug={slug} boats={active} start={addDays(today, 1)} />

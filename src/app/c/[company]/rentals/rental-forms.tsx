@@ -19,7 +19,7 @@ import {
   type RentalFormState,
 } from "@/lib/actions/rentals";
 import type { RentalBoatRow, RentalExtraRow, RentalSettingsData } from "@/lib/data/rentals";
-import { FUEL_LEVELS, CHARGE_KIND, PAYMENT_KIND, PAYMENT_METHOD, byTheHour, freeStarts, hm, hourChoices, quote, rentalDays, rentalUsd, type HourPackage, type Range } from "@/lib/rentals";
+import { FUEL_LEVELS, CHARGE_KIND, PAYMENT_KIND, PAYMENT_METHOD, byTheHour, closedDayProblem, hoursOn, freeStarts, hm, hourChoices, quote, rentalDays, rentalUsd, type HourPackage, type Range } from "@/lib/rentals";
 import { useFeedback } from "@/components/feedback";
 import { useFocusOnShow } from "@/components/use-focus-on-show";
 import { FormMessage, Kbd, inputClass, labelClass, primaryButton, secondaryButton } from "@/components/ui";
@@ -271,8 +271,10 @@ export function NewBookingForm({
   const boat = boats.find((b) => b.id === boatId);
   const hourly = mode === "HOURS" && !!boat && byTheHour(boat);
   const days = rentalDays(from, hourly ? from : to);
-  const open = { from: settings.openFrom, to: settings.openTo };
-  const choices = boat ? hourChoices(boat, Math.floor((open.to - open.from) / 60)) : [];
+  const openRules = { openFrom: settings.openFrom, openTo: settings.openTo, week: settings.weekHours, dates: settings.dateHours };
+  const open = hoursOn(from, openRules) ?? { from: 0, to: 0 };
+  const closedNote = from ? closedDayProblem(from, hourly ? from : to, openRules, (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short", timeZone: "UTC" })) : null;
+  const choices = boat ? hourChoices(boat, Math.floor((settings.openTo - settings.openFrom) / 60)) : [];
   const len = choices.includes(hours) ? hours : (choices[0] ?? 1);
   const t0 = startTime ? minutes(startTime) : -1;
   const time = hourly && t0 >= 0 ? { start: t0, end: t0 + len * 60 } : null;
@@ -376,6 +378,7 @@ export function NewBookingForm({
         Note for the team
         <input name="staffNote" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. pick-up at Jounieh marina" className={inputClass} />
       </label>
+      {closedNote && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">{closedNote} To take it anyway, set hours for that day in the Calendar.</p>}
       {q && boat && <QuoteBox q={q} deposit={boat.deposit} />}
       <FormMessage error={state.error} />
       <Submit pending={pending} label="Book the boat" />

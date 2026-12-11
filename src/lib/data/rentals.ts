@@ -5,7 +5,7 @@ import { DATA_TAG } from "@/lib/cache-tag";
 import { companyIdFor } from "@/lib/data/inventory";
 import { websiteTag } from "@/lib/data/website";
 import type { CompanySlug } from "@/lib/permissions";
-import { HOLDING, type Discount, type HourPackage, type RentalStatus, type Season } from "@/lib/rentals";
+import { HOLDING, weekOf, type DayHours, type Discount, type HourPackage, type RentalStatus, type Season } from "@/lib/rentals";
 
 // Boat rental data (D-083). Everything is cached per company and dropped when a rental changes.
 
@@ -54,6 +54,8 @@ async function loadRentals(companyId: string) {
       openFrom: settings?.openFrom ?? 480,
       openTo: settings?.openTo ?? 1200,
       instantBook: settings?.instantBook ?? true,
+      weekHours: weekOf({ openFrom: settings?.openFrom ?? 480, openTo: settings?.openTo ?? 1200, week: (settings?.weekHours ?? null) as DayHours[] | null }),
+      dateHours: (settings?.dateHours ?? {}) as Record<string, { from: number; to: number }>,
       fuelEighthPrice: Number(settings?.fuelEighthPrice ?? 0),
     },
     extras: extras.map((e) => ({ id: e.id, name: e.name, price: Number(e.price), per: e.per as "BOOKING" | "DAY", published: e.published, active: e.active })),
@@ -163,7 +165,7 @@ export async function publicFleet(slug: CompanySlug, from: string) {
   return {
     fleet,
     extras: extras.filter((e) => e.active && e.published).map(({ id, name, price, per }) => ({ id, name, price, per })),
-    rules: { seasons: settings.seasons, discounts: settings.discounts, openFrom: settings.openFrom, openTo: settings.openTo, instantBook: settings.instantBook },
+    rules: { seasons: settings.seasons, discounts: settings.discounts, openFrom: settings.openFrom, openTo: settings.openTo, week: settings.weekHours, dates: settings.dateHours, instantBook: settings.instantBook },
   };
 }
 export type PublicRentals = Awaited<ReturnType<typeof publicFleet>>;

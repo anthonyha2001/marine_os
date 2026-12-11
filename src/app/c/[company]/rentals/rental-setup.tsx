@@ -4,7 +4,7 @@ import { useActionState, useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { addRentalBlock, saveRentalExtra, saveRentalSettings, type RentalFormState } from "@/lib/actions/rentals";
 import type { RentalBoatRow, RentalExtraRow, RentalSettingsData } from "@/lib/data/rentals";
-import { hm, minutesOf, type Discount, type Season } from "@/lib/rentals";
+import { WEEKDAYS, hm, minutesOf, type Discount, type Season } from "@/lib/rentals";
 import { useFeedback } from "@/components/feedback";
 import { useFocusOnShow } from "@/components/use-focus-on-show";
 import { FormMessage, Kbd, inputClass, labelClass, primaryButton, secondaryButtonSm } from "@/components/ui";
@@ -124,21 +124,24 @@ export function SettingsForm({ companySlug, settings }: { companySlug: string; s
   const [discounts, setDiscounts] = useState<Discount[]>(settings.discounts);
   const [checklist, setChecklist] = useState<string[]>(settings.checklist);
   const [terms, setTerms] = useState(settings.terms ?? "");
-  const [openFrom, setOpenFrom] = useState(hm(settings.openFrom));
-  const [openTo, setOpenTo] = useState(hm(settings.openTo));
+  const [week, setWeek] = useState(settings.weekHours.map((w) => ({ open: w.open, from: hm(w.from), to: hm(w.to) })));
   const [instantBook, setInstantBook] = useState(settings.instantBook);
   const [fuel, setFuel] = useState(String(settings.fuelEighthPrice || ""));
   const [item, setItem] = useState("");
   useEffect(() => {
     if (state.saved) toast.success("Rental rules saved.");
   }, [state, toast]);
+  const openWeek = week.map((w, i) => ({ open: w.open, from: minutesOf(w.from) ?? settings.weekHours[i].from, to: minutesOf(w.to) ?? settings.weekHours[i].to }));
+  const setDay = (i: number, v: Partial<(typeof week)[number]>) => setWeek(week.map((x, j) => (j === i ? { ...x, ...v } : x)));
   const payload = JSON.stringify({
     seasons: seasons.map((s) => ({ ...s, percent: Number(s.percent) || 0 })),
     discounts: discounts.map((d) => ({ minDays: Number(d.minDays) || 0, percent: Number(d.percent) || 0 })),
     checklist,
     terms: terms.trim() || null,
-    openFrom: minutesOf(openFrom) ?? settings.openFrom,
-    openTo: minutesOf(openTo) ?? settings.openTo,
+    // the usual day (used where no weekday applies): the widest hours of the open days
+    openFrom: Math.min(...openWeek.filter((w) => w.open).map((w) => w.from), 1440),
+    openTo: Math.max(...openWeek.filter((w) => w.open).map((w) => w.to), 0),
+    weekHours: openWeek,
     instantBook,
     fuelEighthPrice: Number(fuel.replace(",", ".")) || 0,
   });
@@ -196,15 +199,34 @@ export function SettingsForm({ companySlug, settings }: { companySlug: string; s
         </button>
       </section>
 
+      <section>
+        <h3 className="font-semibold text-navy">Opening hours</h3>
+        <p className="text-sm text-muted">
+          Each day of the week: open or closed, and the hours boats go out and come back. Pick-up and return happen on open days; rentals by the hour start within these
+          hours. To change one date only, use <strong className="font-medium text-navy">Hours</strong> on that day in the Calendar.
+        </p>
+        <ul className="mt-3 divide-y divide-border rounded-lg border border-border">
+          {WEEKDAYS.map((name, i) => (
+            <li key={name} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm">
+              <label className="flex w-36 items-center gap-2 font-medium text-navy">
+                <input type="checkbox" checked={week[i].open} onChange={(e) => setDay(i, { open: e.target.checked })} className="size-4 accent-brand" />
+                {name}
+              </label>
+              {week[i].open ? (
+                <span className="flex items-center gap-2">
+                  <input aria-label={`${name} from`} type="time" step={1800} value={week[i].from} onChange={(e) => setDay(i, { from: e.target.value })} className={`${inputClass} w-32`} />
+                  <span className="text-muted">to</span>
+                  <input aria-label={`${name} to`} type="time" step={1800} value={week[i].to} onChange={(e) => setDay(i, { to: e.target.value })} className={`${inputClass} w-32`} />
+                </span>
+              ) : (
+                <span className="text-muted">Closed</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+
       <section className="grid gap-4 sm:grid-cols-3">
-        <label className={labelClass}>
-          Boats go out from
-          <input type="time" step={1800} value={openFrom} onChange={(e) => setOpenFrom(e.target.value)} className={inputClass} />
-        </label>
-        <label className={labelClass}>
-          Boats back by
-          <input type="time" step={1800} value={openTo} onChange={(e) => setOpenTo(e.target.value)} className={inputClass} />
-        </label>
         <label className={labelClass}>
           Fuel, each 1/8 missing (USD)
           <input value={fuel} inputMode="decimal" onChange={(e) => setFuel(e.target.value)} placeholder="Suggested at the return" className={inputClass} />

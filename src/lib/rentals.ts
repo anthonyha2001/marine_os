@@ -99,6 +99,36 @@ export function freeStarts(day: string, minutes: number, taken: (Range & { statu
   return starts;
 }
 
+// ── Opening hours (D-087): a week of hours, and other hours on single dates ──
+
+export const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
+export type DayHours = { open: boolean; from: number; to: number };
+export type OpenRules = { openFrom: number; openTo: number; week?: DayHours[] | null; dates?: Record<string, { from: number; to: number }> | null };
+
+/** The seven days, Monday first; missing days take the usual hours. */
+export function weekOf(r: OpenRules): DayHours[] {
+  return WEEKDAYS.map((_, i) => r.week?.[i] ?? { open: true, from: r.openFrom, to: r.openTo });
+}
+/** Monday = 0 … Sunday = 6. */
+export const weekdayOf = (day: string) => (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7;
+
+/** The hours on a date, or null when the business is closed that day. A date's own hours win over its weekday. */
+export function hoursOn(day: string, r: OpenRules): { from: number; to: number } | null {
+  const own = r.dates?.[day];
+  if (own) return { from: own.from, to: own.to };
+  const w = weekOf(r)[weekdayOf(day)];
+  return w.open ? { from: w.from, to: w.to } : null;
+}
+
+/** Why a rental cannot start or end on these days, or null: pick-up and return happen on open days. */
+export function closedDayProblem(start: string, end: string, r: OpenRules, day: (iso: string) => string = (d) => d): string | null {
+  for (const [d, what] of [[start, "pick-up"], [end, "return"]] as const) {
+    if (!hoursOn(d, r)) return `We are closed on ${day(d)}: choose another day for the ${what}.`;
+    if (start === end) break;
+  }
+  return null;
+}
+
 /** When a rental is, in words: "Sat 19 Dec, 10:00 - 14:00" or "Sat 19 Dec - Mon 21 Dec". */
 export function rentalWhen(r: Range, day: (iso: string) => string) {
   const t = timeOf(r);

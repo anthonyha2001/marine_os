@@ -4,7 +4,7 @@ import { useActionState, useRef, useState } from "react";
 import { CheckCircle2, Sailboat } from "lucide-react";
 import { requestRental, type RentalRequestState } from "@/lib/actions/rentals";
 import type { PublicRentals } from "@/lib/data/rentals";
-import { MAX_RENTAL_DAYS, byTheHour, clash, freeStarts, hm, hourChoices, hoursPrice, minutesOf, quote, rentalDays, rentalUsd, timeOf } from "@/lib/rentals";
+import { MAX_RENTAL_DAYS, byTheHour, clash, closedDayProblem, hoursOn, freeStarts, hm, hourChoices, hoursPrice, minutesOf, quote, rentalDays, rentalUsd, timeOf } from "@/lib/rentals";
 
 // The website's rental fleet and booking form (D-083, D-085, D-086). The price is worked out with the company's rules
 // (weekend price, seasons, longer-rental discount, hours and packages, extras). With direct booking on, a free boat is
@@ -34,11 +34,14 @@ export function RentalBoard({ slug, data, tomorrow }: { slug: string; data: Publ
   const bind = (k: keyof typeof who) => ({ value: who[k], onChange: (e: { target: { value: string } }) => setWho((w) => ({ ...w, [k]: e.target.value })) });
   const formRef = useRef<HTMLDivElement>(null);
   const boat = boats.find((b) => b.id === boatId);
-  const open = { from: rules.openFrom, to: rules.openTo };
+  const usual = { from: rules.openFrom, to: rules.openTo };
+  const open = (start && hoursOn(start, rules)) || { from: 0, to: 0 };
+  const longDay = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short", timeZone: "UTC" });
   const hourly = mode === "HOURS" && !!boat && byTheHour(boat);
-  const choices = boat ? hourChoices(boat, Math.floor((open.to - open.from) / 60)) : [];
+  const choices = boat ? hourChoices(boat, Math.floor((usual.to - usual.from) / 60)) : [];
   const len = choices.includes(hours) ? hours : (choices[0] ?? 0);
   const lastDay = hourly ? start : end;
+  const closedNote = start && lastDay ? closedDayProblem(start, lastDay, rules, longDay) : null;
   const days = start && lastDay ? rentalDays(start, lastDay) : 0;
   const held = (b: (typeof boats)[number]) => b.taken.map((t) => ({ ...t, status: "CONFIRMED" }));
   const starts = hourly && start ? freeStarts(start, len * 60, boat.taken, open) : [];
@@ -46,7 +49,7 @@ export function RentalBoard({ slug, data, tomorrow }: { slug: string; data: Publ
   const chosen = hourly && t0 !== null && starts.includes(t0) ? t0 : null;
   const time = chosen !== null ? { start: chosen, end: chosen + len * 60 } : null;
   const taken = boat && days && !hourly ? clash({ start, end }, held(boat)) : undefined;
-  const ready = hourly ? time !== null && hoursPrice(boat, len) !== null : days > 0 && days <= MAX_RENTAL_DAYS && !taken;
+  const ready = closedNote ? false : hourly ? time !== null && hoursPrice(boat, len) !== null : days > 0 && days <= MAX_RENTAL_DAYS && !taken;
   const q =
     boat && ready
       ? quote({ start, end: lastDay, time, boat, seasons: rules.seasons, discounts: rules.discounts, extras: extras.map((e) => ({ ...e, quantity: picked[e.id] ? 1 : 0 })) })
@@ -63,8 +66,7 @@ export function RentalBoard({ slug, data, tomorrow }: { slug: string; data: Publ
     <>
       <div className="rn-fleet" data-stagger="">
         {boats.map((b) => {
-          const free = strip.filter((d) => !clash({ start: d, end: d }, held(b))).length;
-          const width = open.to - open.from;
+          const free = strip.filter((d) => hoursOn(d, rules) && !clash({ start: d, end: d }, held(b))).length;
           return (
             <article key={b.id} className="rn-boat">
               <div className="rn-boat__media">
@@ -93,13 +95,16 @@ export function RentalBoard({ slug, data, tomorrow }: { slug: string; data: Publ
                     const here = b.taken.filter((t) => t.start <= d && t.end >= d);
                     const full = here.some((t) => !timeOf(t));
                     const parts = full ? [] : here.map(timeOf).filter((t): t is [number, number] => !!t);
-                    const status = full ? "booked" : parts.length ? `free except ${parts.map(([a, z]) => `${hm(a)}-${hm(z)}`).join(", ")}` : "free";
+                    const dayOpen = hoursOn(d, rules);
+                    const width = dayOpen ? dayOpen.to - dayOpen.from : 1;
+                    const status = !dayOpen ? "closed" : full ? "booked" : parts.length ? `free except ${parts.map(([a, z]) => `${hm(a)}-${hm(z)}`).join(", ")}` : "free";
                     return (
                       <span key={d} className="rn-day" title={`${show(d)}: ${status}`}>
-                        <i className={full ? "is-taken" : ""}>
-                          {parts.map(([a, z]) => (
-                            <b key={a} style={{ left: `${(Math.max(a - open.from, 0) / width) * 100}%`, width: `${(Math.max(Math.min(z, open.to) - Math.max(a, open.from), 0) / width) * 100}%` }} />
-                          ))}
+                        <i className={full ? "is-taken" : !dayOpen ? "is-closed" : ""}>
+                          {dayOpen &&
+                            parts.map(([a, z]) => (
+                              <b key={a} style={{ left: `${(Math.max(a - dayOpen.from, 0) / width) * 100}%`, width: `${(Math.max(Math.min(z, dayOpen.to) - Math.max(a, dayOpen.from), 0) / width) * 100}%` }} />
+                            ))}
                         </i>
                         {wk.format(new Date(`${d}T00:00:00Z`))}
                       </span>
@@ -116,6 +121,11 @@ export function RentalBoard({ slug, data, tomorrow }: { slug: string; data: Publ
                   <span>
                     <i className="is-part" /> Some hours booked
                   </span>
+                  {strip.some((d) => !hoursOn(d, rules)) && (
+                    <span>
+                      <i className="is-closed" /> Closed
+                    </span>
+                  )}
                   <span>Next two weeks, from {show(tomorrow)}</span>
                 </p>
                 <button type="button" className="cx-btn cx-btn--accent" onClick={() => pick(b.id)} data-magnetic="0.3">
@@ -177,7 +187,11 @@ export function RentalBoard({ slug, data, tomorrow }: { slug: string; data: Publ
                     <label key={k}>
                       <input type="radio" name="mode" value={k} checked={mode === k} onChange={() => setMode(k)} className="accent-[var(--site-accent)]" />
                       {k === "DAY" ? "By the day" : "By the hour"}
-                      {k === "HOURS" && <small>{hm(open.from)} to {hm(open.to)}</small>}
+                      {k === "HOURS" && start && open.to > 0 && (
+                        <small>
+                          {hm(open.from)} to {hm(open.to)}
+                        </small>
+                      )}
                     </label>
                   ))}
                 </div>
@@ -299,10 +313,11 @@ export function RentalBoard({ slug, data, tomorrow }: { slug: string; data: Publ
                 {boat && byTheHour(boat) ? ", rent by the hour" : ""} or another boat.
               </p>
             )}
+            {closedNote && <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">{closedNote}</p>}
             {days > MAX_RENTAL_DAYS && <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">For more than {MAX_RENTAL_DAYS} days, please call us.</p>}
             {start && lastDay && !days && <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">The last day cannot be before the first day.</p>}
             {state.error && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{state.error}</p>}
-            <button type="submit" disabled={pending || !!taken || !boat || (hourly && !time)} className="cx-btn cx-btn--accent disabled:opacity-50">
+            <button type="submit" disabled={pending || !!taken || !boat || !!closedNote || (hourly && !time)} className="cx-btn cx-btn--accent disabled:opacity-50">
               <span className="cx-roll">
                 <span>{pending ? "Sending…" : cta}</span>
                 <span aria-hidden="true">{pending ? "Sending…" : cta}</span>

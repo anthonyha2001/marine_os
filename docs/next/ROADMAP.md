@@ -171,6 +171,12 @@ Researched first: Reservety, SpeedyDock, SuperSaaS, Booqable, WPRentals, Guesty.
 - Calendar tab: month view per boat or for every boat; close and open single days; the + starts a booking on that day.
 - Board and website strip show the hours booked inside each day.
 
+## Phase 20: Opening hours for each day (done 2026-12-11, D-087)
+
+- A week of opening hours: each day open or closed, with its own hours.
+- Other hours on single dates from the calendar (also opens a closed weekday).
+- No pick-up or return on a closed day; hour rentals within that day's hours; the board, calendar and website show closed weekdays.
+
 ---
 
 ## Not planned

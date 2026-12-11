@@ -1879,5 +1879,7 @@ model RentalSettings {
   openFrom        Int      @default(480) // D-086: first rental hour, minutes after midnight (08:00)
   openTo          Int      @default(1200) // D-086: boats back by (20:00)
   instantBook     Boolean  @default(true) // D-086: website bookings are confirmed at once when the boat is free
+  weekHours       Json? // D-087: [{open, from, to}] Monday to Sunday; empty = every day openFrom to openTo
+  dateHours       Json? // D-087: {"YYYY-MM-DD": {from, to}}: other hours on one date (also opens a day closed in the week)
   updatedAt       DateTime @updatedAt
 }

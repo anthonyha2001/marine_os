@@ -150,3 +150,19 @@ test("rental money format", async () => {
   assert.equal(rentalUsd(84.7), "$84.70");
   assert.equal(rentalUsd(-84.7), "−$84.70");
 });
+
+import { closedDayProblem, hoursOn, weekOf } from "./rentals";
+
+test("opening hours: the week, a closed weekday, and a date's own hours", () => {
+  const week = weekOf({ openFrom: 480, openTo: 1200 });
+  week[0] = { open: false, from: 480, to: 1200 }; // Mondays closed
+  week[5] = { open: true, from: 420, to: 1260 }; // Saturdays 07:00-21:00
+  const r = { openFrom: 480, openTo: 1200, week, dates: { "2026-12-21": { from: 600, to: 840 } } };
+  assert.equal(hoursOn("2026-12-14", r), null); // a Monday
+  assert.deepEqual(hoursOn("2026-12-19", r), { from: 420, to: 1260 }); // a Saturday
+  assert.deepEqual(hoursOn("2026-12-16", r), { from: 480, to: 1200 }); // a Wednesday
+  assert.deepEqual(hoursOn("2026-12-21", r), { from: 600, to: 840 }); // a Monday opened for that date
+  assert.match(closedDayProblem("2026-12-14", "2026-12-14", r)!, /closed on 2026-12-14/);
+  assert.match(closedDayProblem("2026-12-12", "2026-12-14", r)!, /return/);
+  assert.equal(closedDayProblem("2026-12-13", "2026-12-16", r), null); // runs over a closed Monday: fine
+});

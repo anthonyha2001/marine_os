@@ -39,6 +39,7 @@
 .rn-legend i { width: 12px; height: 12px; border-radius: 3px; background: color-mix(in srgb, var(--er-navy) 8%, transparent); }
 .rn-legend i.is-taken { background: color-mix(in srgb, var(--er-navy) 70%, transparent); }
 .rn-legend i.is-part { background: linear-gradient(90deg, color-mix(in srgb, var(--er-navy) 8%, transparent) 50%, color-mix(in srgb, var(--er-navy) 70%, transparent) 50%); }
+.rn-day i.is-closed, .rn-legend i.is-closed { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--er-navy) 18%, transparent) 0 3px, transparent 3px 6px); }
 .rn-choice { display: flex; flex-wrap: wrap; gap: 8px; }
 .rn-choice label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px; border: 1px solid rgb(203 213 225); border-radius: 12px; background: #fff; font-size: 14px; color: rgb(30 41 59); cursor: pointer; }
 .rn-choice label:has(input:checked) { border-color: var(--site-accent); box-shadow: 0 0 0 3px var(--site-accent-soft); }

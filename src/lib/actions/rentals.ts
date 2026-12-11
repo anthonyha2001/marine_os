@@ -24,7 +24,9 @@ import {
   MAX_RENTAL_DAYS,
   balance,
   byTheHour,
+  closedDayProblem,
   hm,
+  hoursOn,
   hoursPrice,
   minutesOf,
   quote,
@@ -32,10 +34,13 @@ import {
   rentalUsd,
   timesClash,
   type Discount,
+  type DayHours,
   type ExtraPick,
   type HourPackage,
+  type OpenRules,
   type RentalStatus,
   type Season,
+  WEEKDAYS,
 } from "@/lib/rentals";
 import { tooMany, visitorHash } from "@/lib/visitor";
 
@@ -100,16 +105,24 @@ async function rules(companyId: string) {
     seasons: (s?.seasons ?? []) as Season[],
     discounts: (s?.discounts ?? []) as Discount[],
     checklist: (s?.checklist ?? []) as string[],
-    open: { from: s?.openFrom ?? 480, to: s?.openTo ?? 1200 },
+    hours: openRules(s),
     instantBook: s?.instantBook ?? true,
   };
 }
+const openRules = (s: { openFrom: number; openTo: number; weekHours: unknown; dateHours: unknown } | null): OpenRules => ({
+  openFrom: s?.openFrom ?? 480,
+  openTo: s?.openTo ?? 1200,
+  week: (s?.weekHours ?? null) as DayHours[] | null,
+  dates: (s?.dateHours ?? null) as Record<string, { from: number; to: number }> | null,
+});
 
 type PricedBoat = ReturnType<typeof boatPrices>;
 
 /** The time asked for on a form: whole days, or hours on one day (fields mode=HOURS, startTime "HH:MM", hours). */
-function askedTime(formData: FormData, days: number, boat: PricedBoat, open: { from: number; to: number }): { time: Time; error?: string } {
+function askedTime(formData: FormData, days: number, boat: PricedBoat, day: string, rulesOf: OpenRules): { time: Time; error?: string } {
   if (formData.get("mode") !== "HOURS") return { time: null };
+  const open = hoursOn(day, rulesOf);
+  if (!open) return { time: null, error: "We are closed that day: choose another day." };
   if (days !== 1) return { time: null, error: "A rental by the hour is on one day: choose the same first and last day." };
   if (!byTheHour(boat)) return { time: null, error: "This boat is rented by the day only." };
   const start = minutesOf(String(formData.get("startTime") ?? ""));
@@ -118,7 +131,7 @@ function askedTime(formData: FormData, days: number, boat: PricedBoat, open: { f
   if (!Number.isInteger(hours) || hours < 1 || hours > 24) return { time: null, error: "Choose how many hours." };
   const end = start + hours * 60;
   if (start % 30) return { time: null, error: "Start on the hour or the half hour." };
-  if (start < open.from || end > open.to) return { time: null, error: `Rentals by the hour run from ${hm(open.from)} to ${hm(open.to)}.` };
+  if (start < open.from || end > open.to) return { time: null, error: `That day, rentals by the hour run from ${hm(open.from)} to ${hm(open.to)}.` };
   if (hoursPrice(boat, hours) === null) return { time: null, error: `${hours} hour${hours === 1 ? " is" : "s are"} not offered for this boat.` };
   return { time: [start, end] };
 }
@@ -280,6 +293,46 @@ export async function lockRentalDay(companySlug: string, boatId: string | null, 
 }
 
 /**
+ * Calendar: other opening hours on one date (D-087), for example a short day before a holiday, or a closed weekday
+ * opened for once. Refused when a booking by the hour that day would fall outside the new hours.
+ */
+export async function setRentalDateHours(companySlug: string, date: string, from: number, to: number): Promise<Result> {
+  const { companyId } = await ctx(companySlug);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "Choose a day." };
+  if (date < businessToday()) return { error: "This day is past." };
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to > 1440 || from % 30 || to % 30) return { error: "Choose times on the hour or the half hour." };
+  if (to - from < 60) return { error: "Open at least an hour." };
+  const outside = await prisma.rentalBooking.findFirst({
+    where: { companyId, status: { in: HOLDING }, startDate: d0(date), endDate: d0(date), startMinute: { not: null }, OR: [{ startMinute: { lt: from } }, { endMinute: { gt: to } }] },
+    select: { number: true, startMinute: true, endMinute: true },
+  });
+  if (outside) return { error: `${outside.number} runs ${hm(outside.startMinute!)} to ${hm(outside.endMinute!)}, outside these hours. Move it first.` };
+  await saveDateHours(companyId, (all) => ({ ...all, [date]: { from, to } }));
+  done(companyId);
+  return {};
+}
+
+/** Calendar: back to the usual hours of the weekday on one date. */
+export async function clearRentalDateHours(companySlug: string, date: string): Promise<Result> {
+  const { companyId } = await ctx(companySlug);
+  await saveDateHours(companyId, (all) => {
+    const next = { ...all };
+    delete next[date];
+    return next;
+  });
+  done(companyId);
+  return {};
+}
+
+async function saveDateHours(companyId: string, change: (all: Record<string, { from: number; to: number }>) => Record<string, { from: number; to: number }>) {
+  const s = await prisma.rentalSettings.findUnique({ where: { companyId }, select: { dateHours: true } });
+  const today = businessToday();
+  // past dates are dropped: only what is still to come is kept
+  const kept = Object.fromEntries(Object.entries(change((s?.dateHours ?? {}) as Record<string, { from: number; to: number }>)).filter(([k]) => k >= today));
+  await prisma.rentalSettings.upsert({ where: { companyId }, create: { companyId, dateHours: kept }, update: { dateHours: kept } });
+}
+
+/**
  * Calendar: open one day again. Removes the day from the closures that hold it for this boat (or, for every boat,
  * the closures of every boat): a closure over several days is cut in two around that day.
  */
@@ -335,6 +388,7 @@ const settingsSchema = z.object({
   openFrom: z.number().int().min(0).max(1440),
   openTo: z.number().int().min(0).max(1440),
   instantBook: z.boolean(),
+  weekHours: z.array(z.object({ open: z.boolean(), from: z.number().int().min(0).max(1440), to: z.number().int().min(0).max(1440) })).length(7),
   fuelEighthPrice: z.number().min(0).max(100000),
 });
 
@@ -349,6 +403,9 @@ export async function saveRentalSettings(companySlug: string, _prev: RentalFormS
   const parsed = settingsSchema.safeParse(raw);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   if (parsed.data.openTo - parsed.data.openFrom < 60) return { error: "The boats must be out for at least an hour a day: check the opening hours." };
+  const short = parsed.data.weekHours.findIndex((w) => w.open && (w.to - w.from < 60 || w.from % 30 || w.to % 30));
+  if (short >= 0) return { error: `${WEEKDAYS[short]}: open at least an hour, on the hour or the half hour.` };
+  if (!parsed.data.weekHours.some((w) => w.open)) return { error: "Open at least one day of the week." };
   const d = { ...parsed.data, terms: parsed.data.terms || null };
   await prisma.rentalSettings.upsert({ where: { companyId }, create: { companyId, ...d }, update: d });
   done(companyId);
@@ -379,8 +436,10 @@ export async function createRentalBooking(companySlug: string, _prev: RentalForm
   const boat = await prisma.rentalBoat.findFirst({ where: { id: d.boatId, companyId, active: true } });
   if (!boat) return { error: "Choose a boat of the fleet." };
   const prices = boatPrices(boat);
-  const { seasons, discounts, open } = await rules(companyId);
-  const asked = askedTime(formData, days, prices, open);
+  const { seasons, discounts, hours } = await rules(companyId);
+  const closed = closedDayProblem(d.start, d.end, hours);
+  if (closed) return { error: `${closed} To take it anyway, set hours for that day in the calendar.` };
+  const asked = askedTime(formData, days, prices, d.start, hours);
   if (asked.error) return { error: asked.error };
   const customer = d.customerId ? await prisma.customer.findUnique({ where: { id: d.customerId }, select: { id: true, name: true, phone: true, email: true } }) : null;
   const name = customer?.name ?? d.customerName?.trim();
@@ -734,8 +793,10 @@ export async function requestRental(slug: string, _prev: RentalRequestState, for
   const boat = await prisma.rentalBoat.findFirst({ where: { id: d.boatId, companyId: company.id, active: true, published: true } });
   if (!boat) return { error: "This boat is not available any more." };
   const prices = boatPrices(boat);
-  const { seasons, discounts, open, instantBook } = await rules(company.id);
-  const asked = askedTime(formData, days, prices, open);
+  const { seasons, discounts, hours, instantBook } = await rules(company.id);
+  const closed = closedDayProblem(d.start, d.end, hours);
+  if (closed) return { error: closed };
+  const asked = askedTime(formData, days, prices, d.start, hours);
   if (asked.error) return { error: asked.error };
   const ipHash = await visitorHash();
   if (await tooMany(company.id, ipHash)) return { error: "We received several requests from you already. We'll call you soon." };
