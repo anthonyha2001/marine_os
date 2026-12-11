@@ -7,6 +7,7 @@ import { z } from "zod";
 import { prisma, type Tx } from "@/lib/prisma";
 import { requireModule } from "@/lib/auth";
 import { customerNamed } from "@/lib/customer-record";
+import { portalCustomer } from "@/lib/data/portal";
 import { businessToday } from "@/lib/dates";
 import { companyIdFor } from "@/lib/data/inventory";
 import { ledgerTag } from "@/lib/data/ledger";
@@ -802,7 +803,9 @@ export async function requestRental(slug: string, _prev: RentalRequestState, for
   if (await tooMany(company.id, ipHash)) return { error: "We received several requests from you already. We'll call you soon." };
   const q = quote({ start: d.start, end: d.end, time: asked.time && { start: asked.time[0], end: asked.time[1] }, boat: prices, seasons, discounts, extras: await pickedExtras(company.id, formData, true) });
   // booked at once: the customer record is made now, as a confirmation by the desk would
-  const linked = instantBook ? await customerNamed(d.name, { phone: d.phone, email: d.email }) : null;
+  // signed in to the customer app (D-090): the booking goes on their account whether or not it is confirmed now
+  const me = await portalCustomer(String(formData.get("portal") ?? ""));
+  const linked = me ?? (instantBook ? await customerNamed(d.name, { phone: d.phone, email: d.email }) : null);
   let number = "";
   try {
     await prisma.$transaction(async (tx) => {
@@ -823,7 +826,8 @@ export async function requestRental(slug: string, _prev: RentalRequestState, for
           dayPrice: boat.dayPrice,
           deposit: boat.deposit,
           source: "WEBSITE",
-          ...(linked ? { status: "CONFIRMED", customerId: linked.id } : {}),
+          ...(linked ? { customerId: linked.id } : {}),
+          ...(instantBook ? { status: "CONFIRMED" } : {}),
           customerNote: d.note,
           ...priced(q),
         },
@@ -837,7 +841,7 @@ export async function requestRental(slug: string, _prev: RentalRequestState, for
           name: d.name,
           email: d.email,
           phone: d.phone,
-          message: `${linked ? "Booked online" : "Rental request"} ${number}: ${boat.name}, ${when}, quoted $${q.total}${extras}${d.note ? `\n\n${d.note}` : ""}`,
+          message: `${instantBook ? "Booked online" : "Rental request"} ${number}: ${boat.name}, ${when}, quoted $${q.total}${extras}${d.note ? `\n\n${d.note}` : ""}`,
           ipHash,
         },
       });
@@ -847,5 +851,5 @@ export async function requestRental(slug: string, _prev: RentalRequestState, for
     throw e;
   }
   done(company.id);
-  return { sent: true, number, total: q.total, booked: !!linked };
+  return { sent: true, number, total: q.total, booked: instantBook };
 }

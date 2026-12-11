@@ -136,6 +136,10 @@ model Customer {
   notes       String?
   pdfLanguage String   @default("EN") // EN | EN_AR (bilingual documents)
   portalToken String?  @unique // private link to the customer portal
+  passwordHash      String? // customer app sign-in (optional; the private link still works)
+  passwordSetAt     DateTime?
+  signInFails       Int       @default(0)
+  signInLockedUntil DateTime?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 

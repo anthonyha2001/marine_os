@@ -1,0 +1,56 @@
+/* The customer app (D-090): its micro-animations, from the sea and the workshop (docs: Customer app plan).
+   Short answers to a tap, a turning propeller only while something loads, and nothing moves with reduce motion on. */
+
+@keyframes mo-spin { to { transform: rotate(360deg); } }
+@keyframes mo-bob { 0%, 100% { transform: translateY(0) rotate(0); } 40% { transform: translateY(-5px) rotate(-6deg); } 70% { transform: translateY(1px) rotate(3deg); } }
+@keyframes mo-rock { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+@keyframes mo-sail { 0% { transform: translateX(-150px) rotate(-4deg); } 70% { transform: translateX(6px) rotate(2deg); } 100% { transform: translateX(0) rotate(0); } }
+@keyframes mo-pop { 0% { transform: scale(0); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
+@keyframes mo-ring { from { transform: scale(0.3); opacity: 0.8; } to { transform: scale(2.4); opacity: 0; } }
+
+/* Propeller loader: every wait */
+.mo-prop { display: block; animation: mo-spin 0.7s linear infinite; transform-origin: 50% 50%; }
+.mo-loading { display: grid; place-items: center; gap: 12px; padding: 64px 16px; color: var(--color-muted, #64748b); font-size: 14px; }
+
+/* Tab buoy: the chosen tab's icon bobs once */
+.mo-tab[aria-current="page"] svg { animation: mo-bob 0.35s ease-out; }
+
+/* Button press: sinks a little under the finger */
+.mo-press { transition: transform 0.12s ease-out; }
+.mo-press:active { transform: scale(0.96); }
+
+/* Anchored: an empty list rocks three times, then rests */
+.mo-anchored .mo-anchored__boat { transform-box: fill-box; transform-origin: 50% 100%; animation: mo-rock 2.4s ease-in-out 3; }
+
+/* Drop on a choice: a ring spreads from a picked day, time or option */
+.mo-drop { position: relative; }
+.mo-drop::after { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 2px solid #c9a24a; opacity: 0; pointer-events: none; }
+.mo-drop:has(input:checked)::after, .mo-drop[aria-pressed="true"]::after { animation: mo-ring 0.5s ease-out; }
+
+/* Booking confirmed (also on the website's Rentals page, in rentals.css) */
+.mo-sail { display: block; color: #0b7a75; overflow: visible; }
+.mo-sail__boat { animation: mo-sail 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.mo-sail__tick { transform-box: fill-box; transform-origin: 50% 50%; animation: mo-pop 0.35s ease-out 0.75s both; }
+
+/* The rental board inside the app: the website's booking form, in the app's colours */
+.app-rent { --er-navy: #0a1929; --er-ink: #0f172a; --er-heading: Georgia, "Times New Roman", serif; --serif: var(--er-heading); --site-accent: #0a1929; --site-accent-soft: rgb(10 25 41 / 0.12); --ease: cubic-bezier(0.2, 0.8, 0.2, 1); }
+.app-rent .rn-boat { grid-template-columns: 1fr; border-radius: 20px; }
+.app-rent .rn-boat__media { min-height: 0; aspect-ratio: 16 / 9; }
+.app-rent .rn-boat__body { padding: 20px; gap: 10px; }
+.app-rent .rn-boat__name { font-size: 28px; }
+.app-rent .rn-boat__price strong { font-size: 24px; }
+.app-rent .rn-fleet { gap: 18px; }
+.app-rent .rn-request { grid-template-columns: 1fr; margin-top: 28px; border-radius: 20px; padding: 20px; gap: 18px; }
+.app-rent .rn-request__title { font-size: 30px; }
+.app-rent .cx-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 22px; border-radius: 999px; background: #0a1929; color: #fff; font-weight: 600; font-size: 15px; border: 0; cursor: pointer; transition: transform 0.12s ease-out, background 0.2s; width: 100%; }
+.app-rent .cx-btn:hover { background: #13304f; }
+.app-rent .cx-btn:active { transform: scale(0.96); }
+.app-rent .cx-roll > span + span { display: none; }
+@media (min-width: 900px) {
+  .app-rent .rn-fleet { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mo-prop, .mo-tab[aria-current="page"] svg, .mo-anchored .mo-anchored__boat, .mo-sail__boat, .mo-sail__tick, .mo-drop::after { animation: none !important; }
+  .mo-press:active, .app-rent .cx-btn:active { transform: none; }
+}

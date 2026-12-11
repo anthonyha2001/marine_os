@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useRef, useState } from "react";
-import { CheckCircle2, Sailboat } from "lucide-react";
+import { Sailboat } from "lucide-react";
 import { requestRental, type RentalRequestState } from "@/lib/actions/rentals";
 import type { PublicRentals } from "@/lib/data/rentals";
 import { MAX_RENTAL_DAYS, byTheHour, clash, closedDayProblem, hoursOn, freeStarts, hm, hourChoices, hoursPrice, minutesOf, quote, rentalDays, rentalUsd, timeOf } from "@/lib/rentals";
@@ -19,7 +19,10 @@ const show = (s: string) => fmt.format(new Date(`${s}T00:00:00Z`));
 const plus = (s: string, n: number) => new Date(Date.parse(`${s}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 const STRIP = 14;
 
-export function RentalBoard({ slug, data, tomorrow, boat: firstBoat }: { slug: string; data: PublicRentals; tomorrow: string; boat?: string }) {
+/** Who is signed in to the customer app (D-090): the form is filled in and the booking goes on their account. */
+export type RentalMe = { token: string; name: string; phone: string | null; email: string | null };
+
+export function RentalBoard({ slug, data, tomorrow, boat: firstBoat, me }: { slug: string; data: PublicRentals; tomorrow: string; boat?: string; me?: RentalMe }) {
   const { fleet: boats, extras, rules } = data;
   const [state, action, pending] = useActionState<RentalRequestState, FormData>(requestRental.bind(null, slug), {});
   const [boatId, setBoatId] = useState(boats.some((b) => b.id === firstBoat) ? firstBoat! : (boats[0]?.id ?? ""));
@@ -30,7 +33,7 @@ export function RentalBoard({ slug, data, tomorrow, boat: firstBoat }: { slug: s
   const [startTime, setStartTime] = useState("");
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   // Controlled so a refused request keeps what the visitor typed.
-  const [who, setWho] = useState({ name: "", phone: "", email: "", note: "" });
+  const [who, setWho] = useState({ name: me?.name ?? "", phone: me?.phone ?? "", email: me?.email ?? "", note: "" });
   const bind = (k: keyof typeof who) => ({ value: who[k], onChange: (e: { target: { value: string } }) => setWho((w) => ({ ...w, [k]: e.target.value })) });
   const formRef = useRef<HTMLDivElement>(null);
   const boat = boats.find((b) => b.id === boatId);
@@ -151,7 +154,7 @@ export function RentalBoard({ slug, data, tomorrow, boat: firstBoat }: { slug: s
         </div>
         {state.sent ? (
           <div role="status" className="rounded-2xl border border-green-200 bg-green-50 p-6 text-green-900">
-            <CheckCircle2 className="size-8 text-green-600" aria-hidden />
+            <SailIn />
             <p className="mt-3 text-lg font-semibold">
               {state.booked ? "Booked" : "Request sent"}
               {state.number ? `: ${state.number}` : ""}
@@ -164,6 +167,7 @@ export function RentalBoard({ slug, data, tomorrow, boat: firstBoat }: { slug: s
           </div>
         ) : (
           <form action={action} className="relative space-y-4">
+            {me && <input type="hidden" name="portal" value={me.token} />}
             <div className="absolute -left-[9999px]" aria-hidden>
               <label>
                 Website <input name="website" tabIndex={-1} autoComplete="off" />
@@ -327,5 +331,24 @@ export function RentalBoard({ slug, data, tomorrow, boat: firstBoat }: { slug: s
         )}
       </div>
     </>
+  );
+}
+
+/** Booking saved: a boat sails in along the water line and a tick appears (the "booking confirmed" moment). */
+function SailIn() {
+  return (
+    <svg className="mo-sail" viewBox="-100 -40 200 80" width="160" height="64" aria-hidden="true">
+      <path d="M-100 22q10-6 20 0t20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0" stroke="currentColor" strokeOpacity=".45" strokeWidth="2" fill="none" />
+      <g className="mo-sail__boat">
+        <path d="M-40 6H32L22 22H-32Z" fill="#0a1929" />
+        <path d="M-16 6V-22L12 6Z" fill="#c9a24a" />
+      </g>
+      <g transform="translate(62 -18)">
+        <g className="mo-sail__tick">
+          <circle r="13" fill="#16a34a" />
+          <path d="M-6 0l4 4 8-8" stroke="#fff" strokeWidth="3" fill="none" />
+        </g>
+      </g>
+    </svg>
   );
 }

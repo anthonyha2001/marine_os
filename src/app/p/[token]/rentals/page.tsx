@@ -5,7 +5,10 @@ import { customerRentals } from "@/lib/data/rentals";
 import { COMPANIES } from "@/lib/permissions";
 import { RENTAL_STATUS, RENTAL_TONE, rentalWhen, timeOf, balance, rentalUsd } from "@/lib/rentals";
 import { Badge, cardClass } from "@/components/ui";
-import { Empty, PageHead } from "../_parts";
+import Link from "next/link";
+import { PageHead } from "../_parts";
+import { Anchored } from "../../_app/motion";
+import { primaryButton } from "@/components/ui";
 
 // The customer's boat rentals (D-085): dates, what was booked, what is paid and the deposit.
 
@@ -21,10 +24,18 @@ async function Rentals({ params }: { params: Promise<{ token: string }> }) {
   const rentals = await customerRentals(customer.id);
   return (
     <>
-      <PageHead title="Boat rentals" sub="Your bookings, what is paid and your deposit." />
+      <PageHead title="Trips" sub="Your boat rentals: times, what is paid and your deposit." />
       {rentals.length === 0 ? (
         <div className={cardClass}>
-          <Empty>No rental on your account yet.</Empty>
+          <Anchored
+            action={
+              <Link href={`/p/${token}/rent`} className={`${primaryButton} mo-press`}>
+                Rent a boat
+              </Link>
+            }
+          >
+            No trips yet.
+          </Anchored>
         </div>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">

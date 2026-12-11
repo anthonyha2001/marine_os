@@ -35,6 +35,8 @@ self.addEventListener("message", (event) => {
 });
 
 const isStaffPage = (url) => url.origin === self.location.origin && url.pathname.startsWith("/c/") && !/\/(pdf|receipt|api)(\/|$)/.test(url.pathname);
+// The customer app (D-090): its boats to rent stay readable offline (booking itself needs the connection).
+const isAppPage = (url) => url.origin === self.location.origin && /^\/p\/(rent|start|[A-Za-z0-9_-]{20,}\/rent)$/.test(url.pathname);
 const isAsset = (url) => url.origin === self.location.origin && (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/fonts/") || url.pathname.startsWith("/icons/") || url.pathname.startsWith("/logos/"));
 // One saved copy per address (path and query: a filtered list is its own page).
 const pageKey = (url) => url.origin + url.pathname + url.search;
@@ -83,7 +85,7 @@ async function offlinePage(url) {
         .join("")}</ul>`
     : `<p style="margin:0 0 16px;color:#5b6676">No page is saved on this device yet. Pages you open while online are kept for times like this.</p>`;
   return new Response(
-    `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Marine OS · offline</title>
+    `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${url.pathname.startsWith("/p/") ? "My boat" : "Marine OS"} · offline</title>
 <body style="margin:0;display:grid;place-items:center;min-height:100vh;font:15px system-ui,sans-serif;background:#f6f7f9;color:#0b1f3a">
 <div style="text-align:center;padding:24px;max-width:28rem;width:100%"><img src="/icons/icon-192.png" width="64" height="64" alt="" style="border-radius:14px">
 <h1 style="font-size:20px;margin:14px 0 6px">You're offline</h1><p style="margin:0 0 14px;color:#5b6676">This page wasn't saved on this device.</p>${list}
@@ -130,7 +132,7 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     fetch(request)
       .then((res) => {
-        if (isStaffPage(url)) event.waitUntil(savePage(url, res.clone()));
+        if (isStaffPage(url) || isAppPage(url)) event.waitUntil(savePage(url, res.clone()));
         return res;
       })
       .catch(() => offlinePage(url)),
