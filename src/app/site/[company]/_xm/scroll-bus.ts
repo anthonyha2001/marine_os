@@ -38,7 +38,7 @@ const ease = (t: number) => 1 - Math.pow(1 - t, 4);
  * each wheel notch, trackpad flick or finger swipe glides to the next or previous stop and settles there.
  * Past the first or last stop the page scrolls on as usual. `stops` returns scroll positions, low to high.
  */
-export function stepScroll(lenis: Lenis, stops: () => number[], { duration = 0.9 } = {}) {
+export function stepScroll(lenis: Lenis, stops: () => number[], { duration = 0.9, enterPastFirst = false } = {}) {
   let busy = false;
   let lastT = 0;
   let lastAbs = 0;
@@ -89,7 +89,8 @@ export function stepScroll(lenis: Lenis, stops: () => number[], { duration = 0.9
     } else if (!fresh) return take(d);
 
     let target: number | undefined;
-    if (before) target = first;
+    // a scene whose first stop is only a waiting state (a closed window) opens on the scroll that reaches it
+    if (before) target = enterPastFirst ? p[1] : first;
     else if (after) target = last;
     else target = dir > 0 ? p.find((v) => v > y + 2) : [...p].reverse().find((v) => v < y - 2);
     if (target === undefined) return true; // past the last stop: carry on down (or up) the page
@@ -98,17 +99,21 @@ export function stepScroll(lenis: Lenis, stops: () => number[], { duration = 0.9
     return take(d);
   };
 
-  // a scroll that stops between two stops (scrollbar, keys, a long fling into the scene) settles on the nearest
+  // a scroll that stops between two stops (scrollbar, keys, a long fling into the scene) carries on to the
+  // next stop in the direction it was going, so a scene never rests half played or springs back
+  let lastDir = 1;
   const onScroll = () => {
     window.clearTimeout(settle);
     if (busy) return;
+    if (lenis.direction) lastDir = lenis.direction;
     settle = window.setTimeout(() => {
       const p = stops();
       const y = lenis.scroll;
       if (busy || p.length < 2 || y < p[0] - 2 || y > p[p.length - 1] + 2) return;
-      const nearest = p.reduce((a, b) => (Math.abs(b - y) < Math.abs(a - y) ? b : a));
-      if (Math.abs(nearest - y) > 2) go(nearest);
-    }, 160);
+      if (p.some((v) => Math.abs(v - y) <= 2)) return;
+      const target = lastDir > 0 ? p.find((v) => v > y) : [...p].reverse().find((v) => v < y);
+      if (target !== undefined) go(target);
+    }, 140);
   };
   const onTouchStart = () => {
     touchUsed = false;

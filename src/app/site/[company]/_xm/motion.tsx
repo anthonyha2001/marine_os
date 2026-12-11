@@ -79,7 +79,21 @@ export function XmMotion() {
     const tick = (t: number) => lenis!.raf(t * 1000);
     gsap.ticker.add(tick);
     gsap.ticker.lagSmoothing(0);
+    // photos load as the page scrolls and can make it taller; the scroll scenes measured their places
+    // before that, so they re-measure whenever the page height changes (or they pin out of place)
+    let lastH = document.body.offsetHeight;
+    let reflow = 0;
+    const ro = new ResizeObserver(() => {
+      const h = document.body.offsetHeight;
+      if (h === lastH) return;
+      lastH = h;
+      window.clearTimeout(reflow);
+      reflow = window.setTimeout(() => ScrollTrigger.refresh(), 150);
+    });
+    ro.observe(document.body);
     off.push(() => {
+      ro.disconnect();
+      window.clearTimeout(reflow);
       gsap.ticker.remove(tick);
       setLenis(null);
       lenis?.destroy();

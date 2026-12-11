@@ -66,8 +66,11 @@ export function ErScenes() {
           const undoStack = stackScene(true);
           stepsScene(true);
           charterScene(true);
-          finalScene(true);
-          return undoStack;
+          const undoFinal = finalScene(true);
+          return () => {
+            undoStack?.();
+            undoFinal();
+          };
         });
         mm.add("(max-width: 1023px)", () => {
           heroScroll(false);
@@ -75,8 +78,11 @@ export function ErScenes() {
           const undoStack = stackScene(false);
           stepsScene(false);
           charterScene(false);
-          finalScene(false);
-          return undoStack;
+          const undoFinal = finalScene(false);
+          return () => {
+            undoStack?.();
+            undoFinal();
+          };
         });
       }
       ScrollTrigger.refresh();
@@ -220,16 +226,21 @@ export function ErScenes() {
 
     // closing call: a window grows to the whole screen, then the words rise
     function finalScene(wide: boolean) {
+      const undos: (() => void)[] = [];
       $$("[data-er-final]").forEach((sec) => {
         const split = room(SplitText.create($(".cx-final__title", sec)!, { type: "lines,chars", mask: "lines", charsClass: "cx-char" }));
         const rest = $$("[data-final-fade]", sec);
-        gsap
-          .timeline({ scrollTrigger: { trigger: sec, start: "top top", end: wide ? "+=120%" : "+=90%", scrub: 0.6, pin: true } })
+        const tl = gsap.timeline({ scrollTrigger: { trigger: sec, start: "top top", end: wide ? "+=120%" : "+=90%", scrub: 0.6, pin: true } });
+        tl
           .fromTo($(".cx-final__media", sec), { clipPath: wide ? "inset(22% 30% 22% 30% round 28px)" : "inset(20% 7% 20% 7% round 24px)" }, { clipPath: "inset(0% 0% 0% 0% round 0px)", duration: 1, ease: "power2.inOut" })
           .to($(".cx-final__media img", sec), { scale: 1, duration: 1, ease: "power2.inOut" }, 0)
           .from(split.chars, { yPercent: 115, duration: 0.6, ease: "power3.out", stagger: 0.02 }, 0.65)
           .from(rest, { y: 40, opacity: 0, duration: 0.4, stagger: 0.1 }, 0.95);
+        // one scroll opens the window all the way and settles it
+        const st = tl.scrollTrigger!;
+        undos.push(withLenis((lenis) => stepScroll(lenis, () => [st.start, st.end], { duration: 1.3, enterPastFirst: true })));
       });
+      return () => undos.forEach((f) => f());
     }
 
     // footer: the name rises letter by letter as it arrives

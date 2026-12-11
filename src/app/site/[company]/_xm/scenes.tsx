@@ -49,20 +49,18 @@ export function HomeScenes() {
       });
       mm.add("(min-width: 1024px)", () => {
         heroScroll(true);
-        const undoSteps = servicesScene(true);
-        processScene();
+        const undos = [servicesScene(true), processScene()];
         coastScene(1);
-        finalScene(true);
-        return undoSteps;
+        undos.push(finalScene(true));
+        return () => undos.forEach((f) => f?.());
       });
       // phones get the same scenes, sized for a phone screen
       mm.add("(max-width: 1023px)", () => {
         heroScroll(false);
-        const undoSteps = servicesScene(false);
-        processScene();
+        const undos = [servicesScene(false), processScene()];
         coastScene(0.4);
-        finalScene(false);
-        return undoSteps;
+        undos.push(finalScene(false));
+        return () => undos.forEach((f) => f?.());
       });
       marqueeScene(ctx);
       ScrollTrigger.refresh();
@@ -174,7 +172,7 @@ export function HomeScenes() {
     }
 
     // process: held on screen; each step wipes its photograph over the last, the counter rolls, the bars fill
-    function processScene() {
+    function processScene(): (() => void) | undefined {
       const sec = $(".cx-process");
       if (!sec) return;
       const imgs = $$(".cx-process__media img", sec);
@@ -183,7 +181,9 @@ export function HomeScenes() {
       const digits = $(".cx-process__digits > span", sec);
       const n = steps.length;
       const tl = gsap.timeline({ scrollTrigger: { trigger: sec, start: "top top", end: `+=${n * 70}%`, scrub: 0.6, pin: true } });
+      const shown: number[] = []; // timeline time at which each step is fully on screen
       for (let k = 0; k < n; k++) {
+        shown.push(tl.duration());
         tl.to(bars[k], { scaleX: 1, duration: 1, ease: "none" });
         if (k < n - 1) {
           const at = tl.duration();
@@ -194,6 +194,11 @@ export function HomeScenes() {
             .to(digits, { y: `${-(k + 1)}em`, duration: 0.6, ease: "power3.inOut" }, at + 0.1);
         }
       }
+      // one scroll, one step: each scroll plays the next step through and settles on it
+      const st = tl.scrollTrigger!;
+      const total = tl.duration();
+      const stops = () => [...shown, total].map((t) => st.start + (t / total) * (st.end - st.start));
+      return withLenis((lenis) => stepScroll(lenis, stops, { duration: 1.2 }));
     }
 
     // marquee: two lines run in opposite directions and speed up and lean with the scroll
@@ -247,18 +252,21 @@ export function HomeScenes() {
     }
 
     // closing: a window grows to the whole screen, then the call to action rises
-    function finalScene(wide: boolean) {
+    function finalScene(wide: boolean): (() => void) | undefined {
       const sec = $(".cx-final");
       if (!sec) return;
       const title = $(".cx-final__title", sec)!;
       const split = SplitText.create(title, { type: "lines,chars", mask: "lines", charsClass: "cx-char" });
       const rest = $$("[data-final-fade]", sec);
-      gsap
-        .timeline({ scrollTrigger: { trigger: sec, start: "top top", end: wide ? "+=120%" : "+=90%", scrub: 0.6, pin: true } })
+      const tl = gsap.timeline({ scrollTrigger: { trigger: sec, start: "top top", end: wide ? "+=120%" : "+=90%", scrub: 0.6, pin: true } });
+      tl
         .fromTo($(".cx-final__media", sec), { clipPath: wide ? "inset(22% 30% 22% 30% round 28px)" : "inset(20% 7% 20% 7% round 24px)" }, { clipPath: "inset(0% 0% 0% 0% round 0px)", duration: 1, ease: "power2.inOut" })
         .to($(".cx-final__media img", sec), { scale: 1, duration: 1, ease: "power2.inOut" }, 0)
         .from(split.chars, { yPercent: 115, duration: 0.6, ease: "power3.out", stagger: 0.02 }, 0.65)
         .from(rest, { y: 40, opacity: 0, duration: 0.4, stagger: 0.1 }, 0.95);
+      // one scroll opens the window all the way and settles it
+      const st = tl.scrollTrigger!;
+      return withLenis((lenis) => stepScroll(lenis, () => [st.start, st.end], { duration: 1.3, enterPastFirst: true }));
     }
 
     // footer: the name rises letter by letter as it arrives
