@@ -380,3 +380,34 @@ html:not(.cx-js) .cx--er .cx-final__media img, .cx--er[data-motion="calm"] .cx-f
 .er-sec--dark .er-person__name { color: #fff; }
 .er-person__role { margin: 4px 0 0; font-size: 13px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); }
 .er-person__text { margin: 10px 0 0; line-height: 1.6; opacity: 0.75; }
+
+/* The customer app tour (D-095) */
+.er-show { display: grid; justify-items: center; gap: 56px; }
+.er-phone__page { position: absolute; inset: 52px 18px 64px; display: flex; flex-direction: column; gap: 12px; opacity: 0; transform: translateY(14px); transition: opacity 0.6s var(--ease), transform 0.8s var(--ease); pointer-events: none; }
+.er-phone__page.is-on { opacity: 1; transform: none; }
+.er-phone__tabs { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; justify-content: space-around; padding: 10px 6px; border-radius: 22px; background: #fff; font-size: 11px; color: color-mix(in srgb, var(--er-ink) 50%, transparent); box-shadow: 0 10px 30px -18px rgb(10 25 41 / 0.4); }
+.er-phone__tabs span { padding: 4px 10px; border-radius: 999px; transition: background 0.4s var(--ease), color 0.4s var(--ease); }
+.er-phone__tabs span.is-on { background: var(--er-navy); color: #fff; }
+.er-pass { border-radius: 18px; background: #fff; padding: 16px; box-shadow: 0 10px 30px -18px rgb(10 25 41 / 0.4); display: grid; gap: 12px; justify-items: center; text-align: center; }
+.er-pass__top small { display: block; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: color-mix(in srgb, var(--er-ink) 55%, transparent); }
+.er-pass__top b { display: block; margin-top: 4px; font-size: 15px; font-weight: 600; }
+.er-pass__top span { display: block; margin-top: 2px; font-size: 11px; color: color-mix(in srgb, var(--er-ink) 55%, transparent); }
+.er-pass__cut { width: 100%; border-top: 1.5px dashed color-mix(in srgb, var(--er-ink) 20%, transparent); }
+.er-pass__qr { display: grid; grid-template-columns: repeat(7, 10px); gap: 2px; }
+.er-pass__qr i { width: 10px; height: 10px; border-radius: 2px; background: color-mix(in srgb, var(--er-ink) 8%, transparent); }
+.er-pass__qr i.is-on { background: var(--er-navy); }
+.er-pass__note { font-size: 11px; color: color-mix(in srgb, var(--er-ink) 55%, transparent); }
+.er-chat { display: grid; gap: 8px; }
+.er-chat p { margin: 0; max-width: 85%; padding: 10px 12px; border-radius: 16px; font-size: 12.5px; line-height: 1.4; }
+.er-chat__me { justify-self: end; background: var(--er-navy); color: #fff; border-bottom-right-radius: 4px; }
+.er-chat__us { justify-self: start; background: #fff; border-bottom-left-radius: 4px; box-shadow: 0 10px 30px -18px rgb(10 25 41 / 0.4); }
+.er-chat__note { justify-self: center; font-size: 11px !important; color: color-mix(in srgb, var(--er-ink) 55%, transparent); padding: 4px 0 !important; }
+.er-show__ctrl { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.er-show__dot, .er-show__pause { min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid rgb(255 255 255 / 0.2); background: transparent; color: rgb(255 255 255 / 0.75); font-size: 14px; cursor: pointer; transition: background 0.3s var(--ease), color 0.3s var(--ease), transform 0.2s var(--ease); }
+.er-show__dot:hover, .er-show__pause:hover { background: rgb(255 255 255 / 0.08); color: #fff; }
+.er-show__dot:active, .er-show__pause:active { transform: scale(0.97); }
+.er-show__dot[aria-pressed="true"] { background: #fff; color: var(--er-navy); border-color: #fff; }
+.er-show__pause { width: 44px; padding: 0; display: grid; place-items: center; }
+.er-show__pause svg { width: 16px; height: 16px; }
+.er-phone__glow { pointer-events: none; }
+.er-show__ctrl { position: relative; z-index: 1; }

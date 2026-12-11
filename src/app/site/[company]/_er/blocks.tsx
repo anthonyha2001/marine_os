@@ -13,6 +13,7 @@ import type { Photo } from "../_xm/photos";
 import { StandIn } from "../_xm/stand-in";
 import { CountUp } from "./motion";
 import { BeforeAfter, SnapGallery } from "./gallery";
+import { PhoneShowcase } from "./phone";
 import { Button, Heading, Section, TitleLines, img, list, resolveLink, toneOf, videoSource } from "./parts";
 import { ER_PHOTOS, ER_SERVICE_PHOTOS, bannerPhoto } from "./photos";
 
@@ -449,8 +450,8 @@ function Portal({ d, ctx }: { d: Row; ctx: Ctx }) {
         <div>
           <Heading eyebrow={d.eyebrow} title={d.title} intro={d.text} />
           <div className="er-btns" data-reveal="">
-            <Button href="/account" label="Open my account" base={ctx.base} />
-            <Button href="/account#new" label="Create my account" variant="secondary" base={ctx.base} />
+            <Button href="/p/start" label="Get the app" base="" />
+            <Button href="/account" label="Open my account" variant="secondary" base={ctx.base} />
           </div>
           {items.length > 0 && (
             <div className="er-feats" data-stagger="">
@@ -472,37 +473,7 @@ function Portal({ d, ctx }: { d: Row; ctx: Ctx }) {
             // eslint-disable-next-line @next/next/no-img-element
             <img src={photo} alt="" className="w-full rounded-[28px] object-cover" style={{ aspectRatio: "4 / 5" }} />
           ) : (
-            <div className="er-phone" aria-hidden="true">
-              <div className="er-phone__glow" />
-              <div className="er-phone__screen">
-                <span className="er-phone__notch" />
-                <span className="er-phone__hi">{ctx.site.name}</span>
-                <span className="er-phone__title">Your work</span>
-                <div className="er-phone__card">
-                  <small>Work order</small>
-                  <b>Propeller repair</b>
-                  <ul className="er-track">
-                    {["Received", "Inspection & quote", "Repair & balancing", "Ready"].map((t, i) => (
-                      <li key={t} className={i < 2 ? "is-on" : undefined}>
-                        <i />
-                        {t}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-                <div className="er-phone__row">
-                  <div className="er-phone__tile">
-                    Your boats<b>Engines & history</b>
-                  </div>
-                  <div className="er-phone__tile">
-                    Invoices<b>Statements</b>
-                  </div>
-                </div>
-                <div className="er-phone__tile">
-                  Messages<b>Ask us anything</b>
-                </div>
-              </div>
-            </div>
+            <PhoneShowcase name={ctx.site.name} rentals={ctx.site.showRentals} />
           )}
         </div>
       </div>
