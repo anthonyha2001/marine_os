@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { requireCompany } from "@/lib/auth";
 import { noticesFor } from "@/lib/data/notices";
+import { rentalsEnabled } from "@/lib/data/rentals";
 import { threadCounts } from "@/lib/data/portal-inbox";
 import { navFor, visibleNav } from "@/lib/navigation";
 import { COMPANIES, ROLE_LABELS, allowedCompanies, canAccessModule } from "@/lib/permissions";
@@ -10,7 +11,7 @@ import { AppShell } from "./shell/app-shell";
 async function Shell({ params, children }: { params: Promise<{ company: string }>; children: React.ReactNode }) {
   const { company } = await params;
   const { user, slug } = await requireCompany(company);
-  const groups = navFor(user, slug);
+  const groups = navFor(user, slug, { rentals: await rentalsEnabled(slug) });
   const [notices, jar, threads] = await Promise.all([
     noticesFor(user, slug),
     cookies(),

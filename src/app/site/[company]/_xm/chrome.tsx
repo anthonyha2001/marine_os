@@ -49,6 +49,7 @@ export function xmLinks(site: SiteData, base: string) {
     about: `${base}/about`,
     catalogue: site.showCatalogue && site.listings.length ? `${base}/catalogue` : null,
     gallery: site.showGallery && site.gallery.some((g) => g.published && g.imageId) ? `${base}/gallery` : null,
+    rentals: site.showRentals ? `${base}/rentals` : null,
     contact: `${base}/contact`,
   };
 }
@@ -64,6 +65,7 @@ export function XmChrome({ site, base, preview, children }: { site: SiteData; ba
     { href: l.about, label: "About" },
     ...(l.catalogue ? [{ href: l.catalogue, label: "Parts" }] : []),
     ...(l.gallery ? [{ href: l.gallery, label: "Work" }] : []),
+    ...(l.rentals ? [{ href: l.rentals, label: "Rentals" }] : []),
     { href: l.contact, label: "Contact" },
   ];
   const word = site.name.replace(/\s*s\.?a\.?r\.?l\.?$/i, "").toUpperCase();

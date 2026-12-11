@@ -12,7 +12,7 @@ import { Card, CardLink, Facts, MetricStrip } from "@/components/kit";
 // Marketing overview (D-067): what the website brings in, and the messages still to answer.
 // Only tools that exist are shown; the ones not built yet are in the roadmap, not here.
 
-const KIND: Record<string, string> = { CONTACT: "Message", QUOTE: "Quote request", BOOKING: "Booking request" };
+const KIND: Record<string, string> = { CONTACT: "Message", QUOTE: "Quote request", BOOKING: "Booking request", RENTAL: "Rental request" };
 const stamp = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Beirut" });
 
 async function Hub({ params }: { params: Promise<{ company: string }> }) {

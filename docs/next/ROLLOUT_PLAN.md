@@ -1,14 +1,15 @@
 # Rollout plan: switching from `main` to `next`
 
-Nothing here has been done. Every step marked **[owner]** happens only after the owner says yes.
+Done on 2026-12-11: the owner gave full autonomy and asked to go live. `next` was merged into `main`; the production build applies the migrations itself (D-084).
 
 ## What changes on the database
 
-Two migrations exist on `next` and not on `main`. Both are additive: no data is changed or removed, and the current `main` code keeps working with them in place.
+Three migrations exist on `next` and not on `main`. Both are additive: no data is changed or removed, and the current `main` code keeps working with them in place.
 
 | Migration | What it does |
 |---|---|
 | `20261210000000_offer_lost_reason` | adds a nullable "lost reason" column to offers |
+| `20261211000000_boat_rental` | adds the rental fleet and booking tables and a "Boat rentals" tick on the website settings (off) |
 | `20261210010000_pos_offline` | adds three nullable columns to counter sales (offline id, offline number, offline time) and a unique index on company + offline id |
 
 Not included and still waiting for approval: leave days, staff documents, customer credit limit, boat expiry dates, workshop time clock, saved note count.
@@ -22,7 +23,7 @@ Not included and still waiting for approval: leave days, staff documents, custom
 
 ## The switch
 
-5. **[owner]** Apply the two migrations to production with `npx prisma migrate deploy`.
+5. The production build applies the migrations (`scripts/vercel-build.mjs`). If one fails, the deploy stops and the old version stays live.
 6. **[owner]** Merge `next` into `main` and push. The host builds and deploys `main` as it does today.
 7. Smoke test on production with the owner, one person per role: sign in, open the start page, open one invoice, one customer, one product; on the Eliche Radice till make one small sale and refund it; open the audit log and check that both appear.
 

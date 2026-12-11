@@ -137,17 +137,13 @@ Keep working through internet and power cuts. Today the app is installable but s
 
 ## Phase 16: Eliche Radice website rebuilt in the cinematic direction (done 2026-12-11, D-082)
 
-## Phase 17: Boat rental in the app (needs the owner to approve 3 new tables and a "Boat rentals" tick on the website settings)
+## Phase 17: Boat rental, app and website, and go-live (done 2026-12-11, D-083)
 
-- Off by default for every company. Ticking "Boat rentals" in Marketing → Website turns it on for that company: the Rentals menu in the app and the Rentals page on its own website. No separate rental website (owner, 2026-12-11).
-
-- Rental fleet, bookings calendar without double booking, pick-up and return check, deposit, invoice from the booking.
-
-## Phase 18: Boat rental on the website
-
-- A Rentals page inside the company's existing website, shown only when the tick is on. Fleet page with filters, boat page with live availability and full price, request to book, status in the customer account. No online payment until a provider is connected.
-
-## Phase 19: Testing and rollout of the website and rental
+- Off by default. Ticking "Boat rentals" in Marketing → Website turns on **Workshop → Boat rentals** in the app and a **Rentals** page in that company's own website (menu and footer). No separate rental website.
+- App: fleet (name, type, length, guests, price a day, deposit, photo, shown on the website or not, in service or not), bookings by phone, website requests to confirm or decline, a 14-day availability board, pick-up and return checks with a note, deposit received tick. A boat can never be held twice on the same day (checked inside the save, with the boat row locked).
+- Website: every boat open for booking with its booked days, a request form with the full price before sending, nothing paid online. A request also lands in Marketing → Website → Messages.
+- Go-live: `next` merged into `main`; production builds apply the pending migrations first (`scripts/vercel-build.mjs`).
+- Not built yet: invoice from a booking, rental requests in the customer account, online payment (no provider connected).
 
 ---
 

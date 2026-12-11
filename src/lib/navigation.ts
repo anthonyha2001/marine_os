@@ -65,6 +65,7 @@ export type NavItem = {
   create?: boolean; // listed in the top bar's "+ New" menu
   pay?: PayLinkKind; // opens the payment pop-up on the current page instead of going to `path`
   companies?: CompanySlug[]; // only in these companies (default: all)
+  rentals?: boolean; // only when the company ticked "Boat rentals" in Marketing → Website (D-080)
 };
 
 /** One sidebar entry. Its pages show as tabs at the top of the page. */
@@ -111,8 +112,10 @@ export const NAV: NavGroup[] = [
       { label: "Appointments", path: "appointments", module: "workshop", icon: "appointments" },
       { label: "Job cards", path: "workshop", module: "workshop", icon: "jobCards" },
       { label: "Warranties", path: "warranties", module: "workshop", icon: "warranties" },
+      { label: "Boat rentals", tab: "Rentals", path: "rentals", module: "workshop", icon: "vessels", rentals: true },
       { label: "New appointment", path: "appointments?new=1", module: "workshop", hidden: true, create: true },
       { label: "New job card", path: "workshop/new", module: "workshop", hidden: true, create: true },
+      { label: "New rental booking", path: "rentals?new=1", module: "workshop", hidden: true, create: true, rentals: true },
     ],
   },
   {
@@ -213,9 +216,9 @@ export const NAV: NavGroup[] = [
 ];
 
 /** Items this person may open (including shortcut-only ones), with no empty groups. */
-export function navFor(user: { role: Role; companySlug: CompanySlug | null; access?: CustomAccess }, company: CompanySlug): NavGroup[] {
+export function navFor(user: { role: Role; companySlug: CompanySlug | null; access?: CustomAccess }, company: CompanySlug, opts: { rentals?: boolean } = {}): NavGroup[] {
   const allowed = modulesFor(user);
-  return NAV.map((g) => ({ ...g, items: g.items.filter((i) => allowed.includes(i.module) && (!i.companies || i.companies.includes(company))) })).filter(
+  return NAV.map((g) => ({ ...g, items: g.items.filter((i) => allowed.includes(i.module) && (!i.companies || i.companies.includes(company)) && (!i.rentals || opts.rentals)) })).filter(
     (g) => g.items.length > 0,
   );
 }

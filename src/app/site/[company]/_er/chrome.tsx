@@ -27,7 +27,10 @@ const BODY = { inter: "var(--font-inter)", manrope: "var(--er-f-manrope)", jost:
 export function ErChrome({ site, base, preview, children }: { site: SiteData; base: string; preview: boolean; children: React.ReactNode }) {
   const t = site.theme;
   const home = base || "/";
-  const nav = site.pages.filter((p) => p.inNav && p.published && p.slug !== "").map((p) => ({ href: `${base}/${p.slug}`, label: p.title }));
+  const nav = [
+    ...site.pages.filter((p) => p.inNav && p.published && p.slug !== "").map((p) => ({ href: `${base}/${p.slug}`, label: p.title })),
+    ...(site.showRentals ? [{ href: `${base}/rentals`, label: "Rentals" }] : []),
+  ];
   const account = `${base}/account`;
   const book = `${base}/book`;
   const wa = whatsappLink(site.whatsapp, `Hello ${site.name}, `);

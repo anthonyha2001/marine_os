@@ -16,6 +16,11 @@ gsap.registerPlugin(ScrollTrigger, SplitText);
 const $ = <T extends Element = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector<T>(sel);
 const $$ = <T extends Element = HTMLElement>(sel: string, root: ParentNode = document) => Array.from(root.querySelectorAll<T>(sel));
 const EXPO = "expo.out";
+/** Line masks clip; give them room below so italic descenders (the "y" of "day") are not cut off. */
+const room = (split: SplitText) => {
+  split.masks.forEach((m) => Object.assign((m as HTMLElement).style, { paddingBottom: "0.16em", marginBottom: "-0.16em" }));
+  return split;
+};
 
 export function ErScenes() {
   useEffect(() => {
@@ -39,7 +44,7 @@ export function ErScenes() {
       ctx.add(() => {
         heroIntro(intro);
         $$("[data-split]").forEach((h) => {
-          const split = SplitText.create(h, { type: "lines", mask: "lines" });
+          const split = room(SplitText.create(h, { type: "lines", mask: "lines" }));
           gsap.from(split.lines, { yPercent: 110, duration: 1.3, ease: EXPO, stagger: 0.09, scrollTrigger: { trigger: h, start: "top 88%" } });
         });
         $$("[data-reveal]").forEach((el) => gsap.from(el, { y: 40, opacity: 0, duration: 1.2, ease: EXPO, scrollTrigger: { trigger: el, start: "top 90%" } }));
@@ -81,7 +86,7 @@ export function ErScenes() {
       const hero = $("[data-er-hero], [data-er-banner]");
       if (!hero) return;
       const img = $(".cx-hero__img, .er-banner__img", hero);
-      const chars = $$(".er-tl", hero).flatMap((l) => SplitText.create(l, { type: "lines,chars", mask: "lines", charsClass: "cx-char" }).chars);
+      const chars = $$(".er-tl", hero).flatMap((l) => room(SplitText.create(l, { type: "lines,chars", mask: "lines", charsClass: "cx-char" })).chars);
       gsap.set($$("[data-hero-in]", hero), { visibility: "visible" });
       if (img) tl.from(img, { scale: 1.3, duration: 2.4, ease: EXPO }, 0);
       tl.from(chars, { yPercent: 115, rotate: 5, duration: 1.3, ease: EXPO, stagger: 0.02 }, 0.1).from($$("[data-hero-fade]", hero), { y: 30, opacity: 0, duration: 1.1, ease: EXPO, stagger: 0.08 }, 0.5);
@@ -195,7 +200,7 @@ export function ErScenes() {
         gsap.fromTo($("img", media), { scale: 1.35 }, { scale: 1, ease: "none", scrollTrigger: { ...st, end: "bottom top" } });
         const title = $("[data-chars]", stage);
         if (title) {
-          const split = SplitText.create(title, { type: "lines,chars", mask: "lines", charsClass: "cx-char" });
+          const split = room(SplitText.create(title, { type: "lines,chars", mask: "lines", charsClass: "cx-char" }));
           gsap.from(split.chars, { yPercent: 115, duration: 1.2, ease: EXPO, stagger: 0.025, scrollTrigger: { trigger: stage, start: "top 35%" } });
         }
       });
@@ -204,7 +209,7 @@ export function ErScenes() {
     // closing call: a window grows to the whole screen, then the words rise
     function finalScene(wide: boolean) {
       $$("[data-er-final]").forEach((sec) => {
-        const split = SplitText.create($(".cx-final__title", sec)!, { type: "lines,chars", mask: "lines", charsClass: "cx-char" });
+        const split = room(SplitText.create($(".cx-final__title", sec)!, { type: "lines,chars", mask: "lines", charsClass: "cx-char" }));
         const rest = $$("[data-final-fade]", sec);
         if (!wide) {
           gsap.from(split.chars, { yPercent: 110, duration: 1.1, ease: EXPO, stagger: 0.02, scrollTrigger: { trigger: sec, start: "top 70%" } });

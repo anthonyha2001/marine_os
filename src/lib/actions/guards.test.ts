@@ -15,7 +15,7 @@ const AUTH = /\b(requireModule|requireCompany|requireUser|requireAdmin|requireCa
 const HELPERS = ["ctx", "start", "binItem", "requirePos", "portalCustomer", "offerForCustomer"];
 // Deliberately public: signing in and out, and the forms on the public website (they check a token,
 // the company and a spam field instead).
-const PUBLIC = new Set(["auth.ts:login", "auth.ts:logout", "website.ts:sendWebsiteMessage", "website.ts:bookFromWebsite", "website-account.ts:askForMyLink", "website-account.ts:createMyAccount"]);
+const PUBLIC = new Set(["auth.ts:login", "auth.ts:logout", "website.ts:sendWebsiteMessage", "website.ts:bookFromWebsite", "website-account.ts:askForMyLink", "website-account.ts:createMyAccount", "rentals.ts:requestRental"]);
 
 const files = readdirSync(DIR).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"));
 const source = Object.fromEntries(files.map((f) => [f, readFileSync(join(DIR, f), "utf8")]));

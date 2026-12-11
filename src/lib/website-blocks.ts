@@ -236,4 +236,4 @@ export const STARTER_PAGES: PageSeed[] = [
 ];
 
 /** Reserved addresses a custom page can't use. */
-export const RESERVED_SLUGS = ["account", "catalogue", "p", "site-media", "api", "c"];
+export const RESERVED_SLUGS = ["account", "catalogue", "rentals", "p", "site-media", "api", "c"];

@@ -192,6 +192,7 @@ export function SettingsForm({ companySlug, raw, site }: { companySlug: string; 
               ["showCatalogue", "Show the product catalogue (no prices, “Ask for a quote”)", site.showCatalogue],
               ["showGallery", "Show the gallery", site.showGallery],
               ["showBooking", "Show “Book a service” (requests arrive in Appointments)", site.showBooking],
+              ["showRentals", "Boat rentals: a Rentals page on the website and Rentals in the app menu (requests arrive in Workshop → Rentals)", site.showRentals],
             ] as const
           ).map(([name, label, on]) => (
             <label key={name} className="flex items-center gap-2 text-sm">
@@ -523,7 +524,7 @@ export function GalleryEditor({ companySlug, items }: { companySlug: string; ite
 // ── Inbox ──
 
 type Message = { id: string; kind: string; name: string; email: string | null; phone: string | null; message: string; productName: string | null; status: string; handledByName: string | null; createdAt: string };
-const KIND = { CONTACT: "Message", QUOTE: "Quote request", BOOKING: "Booking request" } as Record<string, string>;
+const KIND = { CONTACT: "Message", QUOTE: "Quote request", BOOKING: "Booking request", RENTAL: "Rental request" } as Record<string, string>;
 const stamp = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Beirut" });
 
 export function Inbox({ companySlug, messages }: { companySlug: string; messages: Message[] }) {

@@ -55,7 +55,7 @@ export async function saveWebsiteSettings(companySlug: string, _prev: WebsiteFor
   const parsed = settingsSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const on = (k: string) => formData.get(k) === "on";
-  const data = { ...parsed.data, showCatalogue: on("showCatalogue"), showGallery: on("showGallery"), showBooking: on("showBooking") };
+  const data = { ...parsed.data, showCatalogue: on("showCatalogue"), showGallery: on("showGallery"), showBooking: on("showBooking"), showRentals: on("showRentals") };
   await prisma.websiteSettings.upsert({ where: { companyId }, create: { companyId, ...data }, update: data });
   done(companyId);
   return { saved: true };

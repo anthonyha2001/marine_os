@@ -139,6 +139,7 @@ async function loadSite(slug: CompanySlug, companyId: string) {
     seoDescription: text(s?.seoDescription, text(s?.heroText, d.heroText)),
     showCatalogue: s?.showCatalogue ?? true,
     showGallery: s?.showGallery ?? true,
+    showRentals: s?.showRentals ?? false,
     showBooking: s?.showBooking ?? true,
     raw: s,
     theme: readTheme(s?.theme),
