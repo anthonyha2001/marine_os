@@ -10,7 +10,7 @@ import { ErGuide } from "../_er/render";
 export async function generateMetadata({ params }: PageProps<"/site/[company]/propeller-guide">): Promise<Metadata> {
   const { company } = await params;
   if (company !== "eliche-radice") return {};
-  return sitePageMetadata(company, "propeller-guide", { title: "How to read a propeller", description: "Diameter, pitch, blades, rotation and material explained, with a check of your propeller's pitch from your engine speed." });
+  return sitePageMetadata(company, "propeller-guide", { title: "How to read a propeller", description: "Diameter, pitch, blades, rotation, material, cavitation and ventilation explained simply." });
 }
 
 async function Guide({ params }: { params: Promise<{ company: string }> }) {

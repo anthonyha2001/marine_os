@@ -188,9 +188,9 @@ export const BLOCKS = {
   },
   propellerGuide: {
     label: "Propeller guide",
-    description: "How to read a propeller (size, pitch, blades, rotation, material), with a drawing and a pitch check. General facts from propeller makers; also on its own page at /propeller-guide.",
-    fields: [...heading, tone, { key: "calculator", label: "Pitch check", type: "toggle" }],
-    defaults: { tone: "white", eyebrow: "Propeller guide", title: "How to read a propeller", calculator: true },
+    description: "How to read a propeller (size, pitch, blades, rotation, material), with a drawing and an optional pitch check. General facts from propeller makers; also on its own page at /propeller-guide.",
+    fields: [...heading, tone, { key: "calculator", label: "Pitch check (a rule-of-thumb estimate from engine speed)", type: "toggle", hint: "Off by default: the plan said no recommendation tool until you agree" }],
+    defaults: { tone: "white", eyebrow: "Propeller guide", title: "How to read a propeller", calculator: false },
   },
 } satisfies Record<string, BlockDef>;
 

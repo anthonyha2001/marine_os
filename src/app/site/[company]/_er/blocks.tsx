@@ -85,7 +85,7 @@ export function ErBlock({ block, ctx }: { block: SiteBlock; ctx: Ctx }) {
       return (
         <Section tone={d.tone}>
           <Heading eyebrow={d.eyebrow} title={d.title} intro={d.intro} />
-          <PropellerGuide calculator={d.calculator !== false} />
+          <PropellerGuide calculator={d.calculator === true} />
         </Section>
       );
     default:
