@@ -14,6 +14,7 @@ import { StandIn } from "../_xm/stand-in";
 import { CountUp } from "./motion";
 import { BeforeAfter, SnapGallery } from "./gallery";
 import { PhoneShowcase } from "./phone";
+import { IntentChoice } from "../_xm/intent";
 import { ShopGrid } from "./shop";
 import { PropellerGuide } from "./propeller-guide";
 import { Button, Heading, Section, TitleLines, img, list, resolveLink, toneOf, videoSource } from "./parts";
@@ -124,11 +125,16 @@ function Hero({ d, ctx }: { d: Row; ctx: Ctx }) {
                   {s(d.text)}
                 </p>
               ) : null}
-              {Boolean(d.primaryLabel || d.secondaryLabel) && (
-                <div className="cx-hero__btns" data-hero-fade="">
-                  <Button href={d.primaryLink} label={d.primaryLabel} base={ctx.base} />
-                  <Button href={d.secondaryLink} label={d.secondaryLabel} variant="secondary" base={ctx.base} />
-                </div>
+              {ctx.site.showRentals ? (
+                // D-099: a company that also rents boats asks first what the visitor came for
+                <IntentChoice work={resolveLink(s(d.primaryLink) || (ctx.site.showBooking ? "/book" : "/services"), ctx.base)} rent={`${ctx.base}/rentals`} />
+              ) : (
+                Boolean(d.primaryLabel || d.secondaryLabel) && (
+                  <div className="cx-hero__btns" data-hero-fade="">
+                    <Button href={d.primaryLink} label={d.primaryLabel} base={ctx.base} />
+                    <Button href={d.secondaryLink} label={d.secondaryLabel} variant="secondary" base={ctx.base} />
+                  </div>
+                )
               )}
             </div>
           </div>

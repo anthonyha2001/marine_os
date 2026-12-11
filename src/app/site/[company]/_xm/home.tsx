@@ -2,6 +2,7 @@ import { mediaUrl, type SiteData } from "@/lib/data/website";
 import { Arrow, CxButton, xmLinks } from "./chrome";
 import { XM_PHOTOS, slot } from "./photos";
 import { HomeScenes } from "./scenes";
+import { IntentChoice } from "./intent";
 
 // Xpert Marine home page, cinematic direction (D-081). The scenes, top to bottom (motion in ./motion.tsx):
 //  hero       the photograph settles, the headline rises letter by letter; scrolling frames it like a still
@@ -75,14 +76,18 @@ export function XmHome({ site, base }: { site: SiteData; base: string }) {
                 <p className="cx-hero__lead" data-hero-fade>
                   {site.heroText}
                 </p>
-                <div className="cx-hero__btns" data-hero-fade>
-                  <CxButton href={l.book} variant="accent">
-                    {l.bookLabel}
-                  </CxButton>
-                  <CxButton href="#services" variant="ghost" arrow={false}>
-                    See the services
-                  </CxButton>
-                </div>
+                {l.rentals ? (
+                  <IntentChoice work={l.book} rent={l.rentals} />
+                ) : (
+                  <div className="cx-hero__btns" data-hero-fade>
+                    <CxButton href={l.book} variant="accent">
+                      {l.bookLabel}
+                    </CxButton>
+                    <CxButton href="#services" variant="ghost" arrow={false}>
+                      See the services
+                    </CxButton>
+                  </div>
+                )}
               </div>
               <a className="cx-badge" href={l.book} aria-label={l.bookLabel} data-magnetic="0.4">
                 <svg className="cx-badge__ring" viewBox="0 0 148 148" aria-hidden="true">
