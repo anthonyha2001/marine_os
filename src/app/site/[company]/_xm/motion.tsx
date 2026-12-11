@@ -70,7 +70,9 @@ export function XmMotion() {
     }
 
     // ---------- smooth scroll ----------
-    lenis = new Lenis({ lerp: 0.085, wheelMultiplier: 1, smoothWheel: true });
+    // syncTouch: a finger swipe glides and settles the same way the mouse wheel does, so phones get
+    // the smooth scroll too (not only the browser's own touch scroll)
+    lenis = new Lenis({ lerp: 0.085, wheelMultiplier: 1, smoothWheel: true, syncTouch: true, syncTouchLerp: 0.075, touchInertiaExponent: 1.7 });
     lenis.on("scroll", ScrollTrigger.update);
     const tick = (t: number) => lenis!.raf(t * 1000);
     gsap.ticker.add(tick);

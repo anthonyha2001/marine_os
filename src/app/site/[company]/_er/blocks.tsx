@@ -21,8 +21,9 @@ type Row = Record<string, unknown>;
 const s = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v));
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** A block's own photo, or the stand-in (with its sizes) when it has none. */
-function Picture({ own, fallback, className, sizes = "100vw", alt = "", priority = false }: { own: string | null; fallback: Photo; className?: string; sizes?: string; alt?: string; priority?: boolean }) {
+/** A block's own photo, or the stand-in (with its sizes) when it has none. Full-screen photos on a tall phone are cropped from the
+ * middle of a wide image, so they ask for one about 1.6 screen-heights wide ("(orientation: portrait) 160vh"). */
+function Picture({ own, fallback, className, sizes = "(orientation: portrait) 160vh, 100vw", alt = "", priority = false }: { own: string | null; fallback: Photo; className?: string; sizes?: string; alt?: string; priority?: boolean }) {
   return own ? (
     // eslint-disable-next-line @next/next/no-img-element -- photos served by /site-media
     <img src={own} alt={alt} className={className} loading={priority ? "eager" : "lazy"} decoding="async" />

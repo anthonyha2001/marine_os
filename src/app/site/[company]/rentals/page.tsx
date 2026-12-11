@@ -32,7 +32,7 @@ async function Rentals({ params }: { params: Promise<{ company: string }> }) {
       <section className="er-banner er-banner--short" data-er-banner="" aria-labelledby="er-banner-title">
         <div className="er-banner__media">
           {/* eslint-disable-next-line @next/next/no-img-element -- licensed stand-in */}
-          <img className="er-banner__img" src={banner.src} srcSet={banner.srcSet} sizes="100vw" alt={banner.alt} fetchPriority="high" />
+          <img className="er-banner__img" src={banner.src} srcSet={banner.srcSet} sizes="(orientation: portrait) 160vh, 100vw" alt={banner.alt} fetchPriority="high" />
           <div className="er-banner__shade" />
         </div>
         <div className="er-banner__content">

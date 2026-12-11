@@ -6,6 +6,8 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
 
 gsap.registerPlugin(ScrollTrigger, SplitText);
+// The phone address bar showing or hiding must not re-measure pinned scenes mid-scroll.
+ScrollTrigger.config({ ignoreMobileResize: true });
 
 // The home page scenes. This component sits inside the home page, so it runs only after React has hydrated
 // that page: GSAP may then wrap, split and pin its sections without React rebuilding them underneath.
@@ -48,12 +50,15 @@ export function HomeScenes() {
         heroScroll(true);
         servicesScene(true);
         processScene();
-        coastScene();
+        coastScene(1);
         finalScene(true);
       });
+      // phones get the same scenes, sized for a phone screen
       mm.add("(max-width: 1023px)", () => {
         heroScroll(false);
         servicesScene(false);
+        processScene();
+        coastScene(0.4);
         finalScene(false);
       });
       marqueeScene(ctx);
@@ -122,10 +127,6 @@ export function HomeScenes() {
       if (!sec) return;
       const track = $(".cx-track", sec)!;
       const cards = $$(".cx-card", track);
-      if (!wide) {
-        cards.forEach((c) => gsap.from(c, { y: 80, opacity: 0, scale: 0.96, duration: 1.2, ease: EXPO, scrollTrigger: { trigger: c, start: "top 88%" } }));
-        return;
-      }
       const distance = () => track.scrollWidth - innerWidth;
       const count = $(".cx-services__count", sec);
       const total = cards.length;
@@ -134,7 +135,8 @@ export function HomeScenes() {
         ease: "none",
         scrollTrigger: {
           trigger: sec,
-          start: "top top",
+          // on a phone the section is about a screen tall: hold it once its bottom (the cards) is in view
+          start: wide ? "top top" : "bottom bottom",
           end: () => `+=${distance()}`,
           scrub: 0.8,
           pin: true,
@@ -144,7 +146,7 @@ export function HomeScenes() {
           },
         },
       });
-      gsap.to($(".cx-progress i", sec), { scaleX: 1, ease: "none", scrollTrigger: { trigger: sec, start: "top top", end: () => `+=${distance()}`, scrub: true } });
+      gsap.to($(".cx-progress i", sec), { scaleX: 1, ease: "none", scrollTrigger: { trigger: sec, start: wide ? "top top" : "bottom bottom", end: () => `+=${distance()}`, scrub: true } });
       cards.forEach((c) => {
         const img = $(".cx-card__img", c);
         if (img) gsap.fromTo(img, { objectPosition: "15% 50%" }, { objectPosition: "85% 50%", ease: "none", scrollTrigger: { trigger: c, containerAnimation: slide, start: "left right", end: "right left", scrub: true } });
@@ -215,12 +217,12 @@ export function HomeScenes() {
     }
 
     // coast: five photographs at five speeds around one line
-    function coastScene() {
+    function coastScene(k: number) {
       const sec = $(".cx-coast");
       if (!sec) return;
       $$(".cx-coast__img", sec).forEach((el) => {
         const s = Number(el.dataset.speed) || 1;
-        gsap.fromTo(el, { y: 140 * s }, { y: -140 * s, ease: "none", scrollTrigger: { trigger: sec, start: "top bottom", end: "bottom top", scrub: true } });
+        gsap.fromTo(el, { y: 140 * s * k }, { y: -140 * s * k, ease: "none", scrollTrigger: { trigger: sec, start: "top bottom", end: "bottom top", scrub: true } });
         gsap.fromTo($("img", el), { scale: 1.3 }, { scale: 1, ease: "none", scrollTrigger: { trigger: sec, start: "top bottom", end: "bottom top", scrub: true } });
       });
       gsap.fromTo($(".cx-coast__title h2", sec), { scale: 0.82 }, { scale: 1.08, ease: "none", scrollTrigger: { trigger: sec, start: "top bottom", end: "bottom top", scrub: true } });
@@ -233,14 +235,9 @@ export function HomeScenes() {
       const title = $(".cx-final__title", sec)!;
       const split = SplitText.create(title, { type: "lines,chars", mask: "lines", charsClass: "cx-char" });
       const rest = $$("[data-final-fade]", sec);
-      if (!wide) {
-        gsap.from(split.chars, { yPercent: 110, duration: 1.1, ease: EXPO, stagger: 0.02, scrollTrigger: { trigger: sec, start: "top 70%" } });
-        gsap.from(rest, { y: 30, opacity: 0, duration: 1, ease: EXPO, stagger: 0.1, delay: 0.3, scrollTrigger: { trigger: sec, start: "top 70%" } });
-        return;
-      }
       gsap
-        .timeline({ scrollTrigger: { trigger: sec, start: "top top", end: "+=120%", scrub: 0.6, pin: true } })
-        .fromTo($(".cx-final__media", sec), { clipPath: "inset(22% 30% 22% 30% round 28px)" }, { clipPath: "inset(0% 0% 0% 0% round 0px)", duration: 1, ease: "power2.inOut" })
+        .timeline({ scrollTrigger: { trigger: sec, start: "top top", end: wide ? "+=120%" : "+=90%", scrub: 0.6, pin: true } })
+        .fromTo($(".cx-final__media", sec), { clipPath: wide ? "inset(22% 30% 22% 30% round 28px)" : "inset(20% 7% 20% 7% round 24px)" }, { clipPath: "inset(0% 0% 0% 0% round 0px)", duration: 1, ease: "power2.inOut" })
         .to($(".cx-final__media img", sec), { scale: 1, duration: 1, ease: "power2.inOut" }, 0)
         .from(split.chars, { yPercent: 115, duration: 0.6, ease: "power3.out", stagger: 0.02 }, 0.65)
         .from(rest, { y: 40, opacity: 0, duration: 0.4, stagger: 0.1 }, 0.95);

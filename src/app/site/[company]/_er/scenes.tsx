@@ -6,6 +6,8 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
 
 gsap.registerPlugin(ScrollTrigger, SplitText);
+// The phone address bar showing or hiding must not re-measure pinned scenes mid-scroll.
+ScrollTrigger.config({ ignoreMobileResize: true });
 
 // The Eliche Radice page scenes (D-082). This component sits at the end of each page, so it runs only after
 // React has hydrated that page: GSAP may then split, wrap and pin the blocks without React rebuilding them.
@@ -130,12 +132,9 @@ export function ErScenes() {
         gsap.fromTo($(".er-stack__media img", c), { scale: 1.25 }, { scale: 1, ease: "none", scrollTrigger: { trigger: c, start: "top bottom", end: "top 30%", scrub: true } });
         gsap.from($$(".er-stack__body > *", c), { y: 50, opacity: 0, duration: 1.2, ease: EXPO, stagger: 0.1, scrollTrigger: { trigger: c, start: "top 70%" } });
       });
-      if (!wide) {
-        cards.forEach((c) => gsap.from($(".er-stack__inner", c), { y: 70, scale: 0.95, opacity: 0, duration: 1.2, ease: EXPO, scrollTrigger: { trigger: c, start: "top 90%" } }));
-        return;
-      }
+      // phones stack the cards too (each one holds under the header while the next slides over it)
       cards.slice(0, -1).forEach((c, i) => {
-        const st = { trigger: cards[i + 1], start: "top bottom", end: "top 104px", scrub: true };
+        const st = { trigger: cards[i + 1], start: "top bottom", end: wide ? "top 104px" : "top 76px", scrub: true };
         gsap.to($(".er-stack__inner", c), { scale: 0.9, ease: "none", scrollTrigger: st });
         gsap.to($(".er-stack__shade", c), { opacity: 0.55, ease: "none", scrollTrigger: st });
       });
@@ -145,12 +144,9 @@ export function ErScenes() {
     function stepsScene(wide: boolean) {
       $$("[data-er-steps]").forEach((list) => {
         const steps = $$(".er-step", list);
-        if (!wide) {
-          gsap.from(steps, { y: 60, opacity: 0, duration: 1.2, ease: EXPO, stagger: 0.1, scrollTrigger: { trigger: list, start: "top 85%" } });
-          return;
-        }
+        // on phones the line runs down the side of the steps
         const line = $(".er-steps__line i", list)!;
-        const tl = gsap.timeline({ scrollTrigger: { trigger: list, start: "top 80%", end: "bottom 55%", scrub: 0.6 } });
+        const tl = gsap.timeline({ scrollTrigger: { trigger: list, start: wide ? "top 80%" : "top 75%", end: wide ? "bottom 55%" : "bottom 65%", scrub: 0.6 } });
         tl.fromTo(line, { "--p": 0 }, { "--p": 1, duration: steps.length, ease: "none" }, 0);
         steps.forEach((st, k) => {
           tl.fromTo(st, { opacity: 0.18, y: 30 }, { opacity: 1, y: 0, duration: 0.6, ease: "power2.out" }, k);
@@ -211,14 +207,9 @@ export function ErScenes() {
       $$("[data-er-final]").forEach((sec) => {
         const split = room(SplitText.create($(".cx-final__title", sec)!, { type: "lines,chars", mask: "lines", charsClass: "cx-char" }));
         const rest = $$("[data-final-fade]", sec);
-        if (!wide) {
-          gsap.from(split.chars, { yPercent: 110, duration: 1.1, ease: EXPO, stagger: 0.02, scrollTrigger: { trigger: sec, start: "top 70%" } });
-          gsap.from(rest, { y: 30, opacity: 0, duration: 1, ease: EXPO, stagger: 0.1, delay: 0.3, scrollTrigger: { trigger: sec, start: "top 70%" } });
-          return;
-        }
         gsap
-          .timeline({ scrollTrigger: { trigger: sec, start: "top top", end: "+=120%", scrub: 0.6, pin: true } })
-          .fromTo($(".cx-final__media", sec), { clipPath: "inset(22% 30% 22% 30% round 28px)" }, { clipPath: "inset(0% 0% 0% 0% round 0px)", duration: 1, ease: "power2.inOut" })
+          .timeline({ scrollTrigger: { trigger: sec, start: "top top", end: wide ? "+=120%" : "+=90%", scrub: 0.6, pin: true } })
+          .fromTo($(".cx-final__media", sec), { clipPath: wide ? "inset(22% 30% 22% 30% round 28px)" : "inset(20% 7% 20% 7% round 24px)" }, { clipPath: "inset(0% 0% 0% 0% round 0px)", duration: 1, ease: "power2.inOut" })
           .to($(".cx-final__media img", sec), { scale: 1, duration: 1, ease: "power2.inOut" }, 0)
           .from(split.chars, { yPercent: 115, duration: 0.6, ease: "power3.out", stagger: 0.02 }, 0.65)
           .from(rest, { y: 40, opacity: 0, duration: 0.4, stagger: 0.1 }, 0.95);

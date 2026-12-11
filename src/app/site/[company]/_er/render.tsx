@@ -38,7 +38,7 @@ function SmallHero({ eyebrow, title, slug }: { eyebrow: string; title: string; s
     <section className="er-banner er-banner--short" data-er-banner="" aria-labelledby="er-banner-title">
       <div className="er-banner__media">
         {/* eslint-disable-next-line @next/next/no-img-element -- licensed stand-in */}
-        <img className="er-banner__img" src={p.src} srcSet={p.srcSet} sizes="100vw" alt={p.alt} fetchPriority="high" />
+        <img className="er-banner__img" src={p.src} srcSet={p.srcSet} sizes="(orientation: portrait) 160vh, 100vw" alt={p.alt} fetchPriority="high" />
         <div className="er-banner__shade" />
       </div>
       <div className="er-banner__content">

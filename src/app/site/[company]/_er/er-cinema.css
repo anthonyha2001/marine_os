@@ -247,17 +247,21 @@
 /* ---------- tablet and phone ---------- */
 @media (max-width: 1023px) {
   .er-logo__name { display: none; }
-  .er-stack__card { position: relative; top: auto; height: auto; min-height: 0; }
-  .er-stack__inner { grid-template-columns: 1fr; }
-  .er-stack__media { aspect-ratio: 4 / 3; }
+  /* phones: the cards still stack, each one holding under the header */
+  .er-stack__card { top: 76px; height: calc(100svh - 100px); min-height: 0; max-height: 720px; }
+  .er-stack__inner { grid-template-columns: 1fr; grid-template-rows: minmax(0, 44%) 1fr; border-radius: 24px; }
+  .er-stack__media { aspect-ratio: auto; }
+  .er-stack__body { overflow: hidden; }
   .er-products, .er-quotes, .er-fleet { grid-template-columns: 1fr 1fr; }
   .er-split, .er-portal, .er-faq__grid, .er-wait { grid-template-columns: 1fr; }
   .er-split--flip > :first-child { order: 0; }
   .er-split__media { aspect-ratio: 4 / 3; }
-  .er-steps { grid-template-columns: 1fr 1fr; row-gap: 56px; }
-  .er-steps__line { display: none; }
-  .er-step::before { display: none; }
-  .er-step { border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent); padding-top: 24px; }
+  /* phones: one column, the gold line runs down the left side */
+  .er-steps { grid-template-columns: 1fr; row-gap: 44px; padding-top: 0; padding-left: 32px; }
+  .er-steps__line { right: auto; bottom: 0; width: 1px; height: auto; }
+  .er-steps__line i { transform: scaleY(var(--p, 1)); transform-origin: top; }
+  .er-step::before { top: 34px; left: -38px; }
+  .er-step h3 { margin-top: 8px; }
   .er-row { grid-template-columns: 3.5rem 1fr; }
   .er-row p { grid-column: 2; }
   .er-banner__crumb { display: none; }

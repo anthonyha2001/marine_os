@@ -50,7 +50,7 @@ export function XmHome({ site, base }: { site: SiteData; base: string }) {
       <section className="cx-hero" aria-labelledby="hero-h">
         <div className="cx-hero__media">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="cx-hero__img" src={hero.src} srcSet={hero.srcSet} sizes="100vw" alt={hero.alt} fetchPriority="high" />
+          <img className="cx-hero__img" src={hero.src} srcSet={hero.srcSet} sizes="(orientation: portrait) 160vh, 100vw" alt={hero.alt} fetchPriority="high" />
           <div className="cx-hero__shade" />
           <div className="cx-hero__grain" />
         </div>
@@ -294,7 +294,7 @@ export function XmHome({ site, base }: { site: SiteData; base: string }) {
       <section className="cx-final" aria-labelledby="final-h">
         <div className="cx-final__media">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={close.src} srcSet={close.srcSet} sizes="100vw" alt={close.alt} loading="lazy" />
+          <img src={close.src} srcSet={close.srcSet} sizes="(orientation: portrait) 160vh, 100vw" alt={close.alt} loading="lazy" />
         </div>
         <div className="cx-final__content">
           <div className="cx-wrap">

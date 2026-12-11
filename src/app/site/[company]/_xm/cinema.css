@@ -326,16 +326,19 @@ html.cx-js:not(.cx-safe) [data-hero-in] { visibility: hidden; }
   .cx-hero__row { flex-direction: column; align-items: flex-start; }
   .cx-badge { display: none; }
   .cx-scrollcue { display: none; }
-  .cx-track { width: auto; flex-direction: column; padding-top: 32px; }
-  .cx-card { width: 100%; height: 62vh; max-height: 480px; }
-  .cx-progress { display: none; }
-  .cx-process { height: auto; padding: 80px 0 48px; }
-  .cx-process .cx-wrap { grid-template-columns: 1fr; }
-  .cx-steps { height: auto; }
-  .cx-step { position: static; opacity: 1 !important; margin-bottom: 32px; }
-  .cx-process__count, .cx-process__bar { display: none; }
-  .cx-process__media { height: 60vh; }
-  .cx-process__media img + img { clip-path: none; display: none; }
+  /* phones: the service strip still runs sideways while the screen holds */
+  .cx-track { padding: 24px var(--pad) 56px; }
+  .cx-card { width: 80vw; height: min(58svh, 520px); }
+  .cx-progress { bottom: 28px; }
+  /* phones: the process still holds the screen; photo on top, the steps change below */
+  .cx-process { height: 100svh; min-height: 0; }
+  .cx-process .cx-wrap { grid-template-columns: 1fr; align-content: center; gap: 18px; padding-block: 64px 20px; }
+  .cx-process__media { order: -1; height: 32svh; border-radius: 20px; }
+  .cx-process .cx-h2 { font-size: 34px !important; margin-top: 10px !important; }
+  .cx-process__count { font-size: 40px; margin: 10px 0 6px; }
+  .cx-steps { height: 10.5em; }
+  .cx-step h3 { font-size: 24px; margin-bottom: 8px; }
+  .cx-step p { font-size: 15px; line-height: 1.5; }
   .cx-about__grid { grid-template-columns: 1fr; }
   .cx-about__media { aspect-ratio: 4 / 3; }
   .cx-coast { height: auto; min-height: 0; padding: 96px 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding-inline: var(--pad); }
