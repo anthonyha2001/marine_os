@@ -1,22 +1,15 @@
 import { Suspense } from "react";
-import type { Metadata } from "next";
 import { portalCustomer } from "@/lib/data/portal";
 import { cardClass } from "@/components/ui";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 import { INTERFACE_NAME, interfaceHome } from "@/lib/app-interface";
-import { currentInterface, customerKinds, lastInterface, rentingCompanies } from "@/lib/data/customer-interface";
-import { appMeta } from "../../_app/meta";
+import { currentInterface, customerKinds, rentingCompanies } from "@/lib/data/customer-interface";
 import { PageHead } from "../_parts";
 import { PasswordForm, SignOutButton } from "../../_app/forms";
 import { NotificationsCard } from "../../_app/trip-forms";
 import { pushPublicKey } from "@/lib/push";
 import { ProfileForm } from "../portal-forms";
-
-/** Both interfaces have this page (D-098): it installs the one the customer is in. */
-export async function generateMetadata(): Promise<Metadata> {
-  return appMeta((await lastInterface()) ?? "boat");
-}
 
 async function Profile({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;

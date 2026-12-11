@@ -9,6 +9,7 @@ import { siteContext } from "../site";
 import { ER_PHOTOS } from "../_er/photos";
 import { StandIn } from "../_xm/stand-in";
 import { Button, Heading, Section } from "../_er/parts";
+import { appLink, type AppBrand } from "@/lib/app-brand";
 import { PhoneShowcase } from "../_er/phone";
 import { ErScenes } from "../_er/scenes";
 import { XM_VARS } from "../_er/xm-vars";
@@ -74,8 +75,8 @@ async function Rentals({ params, searchParams }: Props) {
               <div>
                 <Heading title="Already booked? Keep your trip in the app" intro="See when and where, check in before you come, and show your boarding pass at the dock. You can ask for another day or time there too." />
                 <div className="er-btns" data-reveal="">
-                  <Button href="/p/signin?for=rent" label="Open my trips" base="" />
-                  <Button href="/p/join?for=rent" label="Create an account" variant="secondary" base="" />
+                  <Button href={appLink("/p/signin?for=rent", site.slug as AppBrand)} label="Open my trips" base="" />
+                  <Button href={appLink("/p/join?for=rent", site.slug as AppBrand)} label="Create an account" variant="secondary" base="" />
                 </div>
               </div>
               <div className="er-portal__visual" data-er-phone="">

@@ -8,8 +8,10 @@ import { primaryButton, secondaryButton } from "@/components/ui";
 import { INTERFACE_NAME, asInterface } from "@/lib/app-interface";
 import { customerHome, rentingCompanies } from "@/lib/data/customer-interface";
 import { portalCustomer } from "@/lib/data/portal";
+import { COMPANIES } from "@/lib/permissions";
 import { signedInToken } from "@/lib/customer-session";
-import { appMeta } from "../_app/meta";
+import { APP_META } from "../_app/meta";
+import { appBrand } from "@/lib/data/app-brand";
 import { Loading, Propeller } from "../_app/motion";
 
 // Where the installed customer app opens (D-090). A signed-in customer goes straight to their interface; anyone else
@@ -19,7 +21,8 @@ type Props = { searchParams: Promise<{ for?: string }> };
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const which = asInterface((await searchParams).for) ?? "boat";
-  return { ...appMeta(which), title: `${INTERFACE_NAME[which]} · Eliche Radice & Xpert Marine` };
+  const brand = await appBrand();
+  return { ...APP_META, title: `${INTERFACE_NAME[which]} · ${brand ? COMPANIES[brand].name : "Eliche Radice & Xpert Marine"}` };
 }
 
 const wide = "mo-press h-12 flex-1 text-base";
@@ -29,7 +32,7 @@ async function Start({ searchParams }: Props) {
   const token = await signedInToken();
   const me = token ? await portalCustomer(token) : null;
   if (token && me) redirect(await customerHome(token, me.id, wanted));
-  const renting = (await rentingCompanies()).length > 0;
+  const [renting, brand] = await Promise.all([rentingCompanies().then((r) => r.length > 0), appBrand()]);
   if (wanted === "rent" && renting) redirect("/p/rent");
   if (wanted === "boat") redirect("/p/signin?for=boat");
   return (
@@ -37,7 +40,7 @@ async function Start({ searchParams }: Props) {
       <div className="flex flex-col items-center gap-3 text-center">
         <Propeller size={56} />
         <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-navy">{renting ? "Your boat, or one of ours?" : "Everything about your boat"}</h1>
-        <p className="text-sm text-muted">Eliche Radice and Xpert Marine</p>
+        <p className="text-sm text-muted">{brand ? COMPANIES[brand].name : "Eliche Radice and Xpert Marine"}</p>
       </div>
       <div className={`grid gap-4 ${renting ? "md:grid-cols-2" : "mx-auto w-full max-w-md"}`}>
         <section data-app="boat" aria-labelledby="door-boat" className="flex flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-card">

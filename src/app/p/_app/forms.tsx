@@ -69,7 +69,7 @@ function CompanyPick({ name = "company", picked }: { name?: string; picked?: str
 
 /** New customer: the account is made at once and the app opens on it. A known phone or email gets the link instead. */
 export function JoinForm({ which, company }: { which?: AppInterface | null; company?: string }) {
-  const rent = which === "rent" && !!company; // renters: no boat name and no workshop to choose (D-098)
+  const rent = which === "rent"; // renters: no boat name (D-098); the company is known when they came from its website (D-100)
   const [state, action, pending] = useActionState<AccountState & Typed, FormData>(async (prev, fd) => {
     const slug = String(fd.get("company") ?? "eliche-radice");
     return { ...(await createMyAccount(slug, prev, fd)), typed: typedOf(fd) };
@@ -111,7 +111,7 @@ export function JoinForm({ which, company }: { which?: AppInterface | null; comp
         Password * <span className="font-normal text-muted">(at least 8 characters)</span>
         <input name="password" type="password" required minLength={8} autoComplete="new-password" className={`${inputClass} mt-1.5 h-12 text-base`} />
       </label>
-      {rent ? <input type="hidden" name="company" value={company} /> : <CompanyPick picked={t.company} />}
+      {company ? <input type="hidden" name="company" value={company} /> : <CompanyPick picked={t.company} />}
       <FormMessage error={state.error} />
       <button type="submit" disabled={pending} className={big}>
         <Busy pending={pending} idle="Create my account" busy="Creating" />

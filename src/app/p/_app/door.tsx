@@ -14,7 +14,7 @@ export function Door({ which, children }: { which: AppInterface | null; children
         </p>
       </div>
       {children}
-      <InstallApp title={`Install ${INTERFACE_NAME[which]}`} dismissKey="customer-app:install-dismissed" />
+      <InstallApp title="Install the app" dismissKey="customer-app:install-dismissed" />
     </div>
   );
 }

@@ -3,6 +3,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, verifySession } from "@/lib/session-token";
 import { siteForHost } from "@/lib/site-domains";
+import { BRAND_COOKIE, BRAND_PARAM, asBrand } from "@/lib/app-brand";
 
 const PUBLIC_PATHS = ["/login"];
 // For search engines (D-089): which pages may be indexed and where the public websites' pages are. No data.
@@ -17,6 +18,15 @@ export async function proxy(request: NextRequest) {
   if (site) {
     if (pathname.startsWith("/site-media/") || pathname.startsWith("/_next/") || pathname.startsWith("/logos/") || pathname.startsWith("/icons/")) return NextResponse.next();
     return NextResponse.rewrite(new URL(`/site/${site}${pathname === "/" ? "" : pathname}${search}`, request.url));
+  }
+  // The customer app opened from a company's website (D-100): remember that company on this device, then drop the mark.
+  const brand = pathname.startsWith("/p/") && !pathname.endsWith(".webmanifest") ? asBrand(request.nextUrl.searchParams.get(BRAND_PARAM)) : null;
+  if (brand) {
+    const url = request.nextUrl.clone();
+    url.searchParams.delete(BRAND_PARAM);
+    const res = NextResponse.redirect(url);
+    res.cookies.set(BRAND_COOKIE, brand, { path: "/p", maxAge: 365 * 24 * 60 * 60, sameSite: "lax" });
+    return res;
   }
   // Customer portal, shared offers and the public websites: no login.
   if (pathname.startsWith("/p/") || pathname.startsWith("/site/") || pathname.startsWith("/site-media/")) return NextResponse.next();

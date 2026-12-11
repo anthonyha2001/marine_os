@@ -6,11 +6,11 @@ import { portalCustomer } from "@/lib/data/portal";
 import { prisma } from "@/lib/prisma";
 import { Loading } from "../_app/motion";
 import { AppShell } from "./portal-nav";
-import { appMeta } from "../_app/meta";
+import { APP_META } from "../_app/meta";
 import { RememberDevice } from "../_app/forms";
 
 /** Installs as My boat unless the page says Boat rentals (D-098); opening a private link keeps this device signed in. */
-export const metadata: Metadata = appMeta("boat");
+export const metadata: Metadata = APP_META;
 
 async function Frame({ params, children }: { params: Promise<{ token: string }>; children: React.ReactNode }) {
   const { token } = await params;

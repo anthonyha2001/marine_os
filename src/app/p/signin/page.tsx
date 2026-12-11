@@ -6,7 +6,8 @@ import { cardClass } from "@/components/ui";
 import { signedInToken } from "@/lib/customer-session";
 import { INTERFACE_NAME, asInterface } from "@/lib/app-interface";
 import { rentingCompanies } from "@/lib/data/customer-interface";
-import { appMeta } from "../_app/meta";
+import { APP_META } from "../_app/meta";
+import { appBrand } from "@/lib/data/app-brand";
 import { Door } from "../_app/door";
 import { AskLinkForm, SignInForm } from "../_app/forms";
 import { Loading } from "../_app/motion";
@@ -15,7 +16,7 @@ type Props = { searchParams: Promise<{ for?: string }> };
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const which = asInterface((await searchParams).for) ?? "boat";
-  return { ...appMeta(which), title: `Sign in · ${INTERFACE_NAME[which]}` };
+  return { ...APP_META, title: `Sign in · ${INTERFACE_NAME[which]}` };
 }
 
 async function SignIn({ searchParams }: Props) {
@@ -23,7 +24,9 @@ async function SignIn({ searchParams }: Props) {
   const rent = which === "rent";
   const q = which ? `?for=${which}` : "";
   if (await signedInToken()) redirect(`/p/start${q}`);
-  const desk = rent ? (await rentingCompanies())[0] : undefined;
+  // The company they came from (D-100); renters otherwise go to the first rentals desk
+  const brand = await appBrand();
+  const desk = brand ?? (rent ? (await rentingCompanies())[0] : undefined);
   return (
     <Door which={which}>
       <div className="mx-auto flex max-w-md flex-col gap-6 px-4 pb-16 pt-8">

@@ -15,6 +15,7 @@ import { CountUp } from "./motion";
 import { BeforeAfter, SnapGallery } from "./gallery";
 import { PhoneShowcase } from "./phone";
 import { IntentChoice } from "../_xm/intent";
+import { appLink, type AppBrand } from "@/lib/app-brand";
 import { ShopGrid } from "./shop";
 import { PropellerGuide } from "./propeller-guide";
 import { Button, Heading, Section, TitleLines, img, list, resolveLink, toneOf, videoSource } from "./parts";
@@ -442,7 +443,7 @@ function Portal({ d, ctx }: { d: Row; ctx: Ctx }) {
         <div>
           <Heading eyebrow={d.eyebrow} title={d.title} intro={d.text} />
           <div className="er-btns" data-reveal="">
-            <Button href="/p/start?for=boat" label="Get the app" base="" />
+            <Button href={appLink("/p/start?for=boat", ctx.site.slug as AppBrand)} label="Get the app" base="" />
             <Button href="/account" label="Open my account" variant="secondary" base={ctx.base} />
           </div>
           {items.length > 0 && (

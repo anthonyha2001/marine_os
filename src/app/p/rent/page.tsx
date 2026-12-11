@@ -5,10 +5,11 @@ import { redirect } from "next/navigation";
 import { signedInToken } from "@/lib/customer-session";
 import { AppRent } from "../_app/rent";
 import { Door } from "../_app/door";
-import { appMeta } from "../_app/meta";
+import { APP_META } from "../_app/meta";
+import { appBrand } from "@/lib/data/app-brand";
 import { Loading } from "../_app/motion";
 
-export const metadata: Metadata = { ...appMeta("rent"), title: "Rent a boat" };
+export const metadata: Metadata = { ...APP_META, title: "Rent a boat" };
 
 type Props = { searchParams: Promise<{ company?: string; boat?: string }> };
 
@@ -28,7 +29,7 @@ async function Rent({ searchParams }: Props) {
             Sign in to see your trips
           </Link>
         </div>
-        <AppRent base="/p/rent" company={sp.company} boat={sp.boat} />
+        <AppRent base="/p/rent" company={sp.company ?? (await appBrand()) ?? undefined} boat={sp.boat} />
       </div>
     </Door>
   );

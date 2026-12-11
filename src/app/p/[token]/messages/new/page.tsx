@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { appBrand } from "@/lib/data/app-brand";
 import { currentInterface, rentingCompanies } from "@/lib/data/customer-interface";
 import { portalCustomer, portalVessels } from "@/lib/data/portal";
 import { COMPANIES, isCompanySlug } from "@/lib/permissions";
@@ -15,6 +16,7 @@ async function NewMessage({ params, searchParams }: { params: Promise<{ token: s
   if (!customer) return null;
   const [vessels, which, renting] = await Promise.all([portalVessels(customer.id), currentInterface(customer.id), rentingCompanies()]);
   const rentDesks = renting.filter(isCompanySlug);
+  const brand = await appBrand();
   // A link that names a topic or a boat comes from the My boat pages.
   const rent = which === "rent" && !search.topic && !search.boat && rentDesks.length > 0;
   const topic = search.topic === "QUOTE" || search.topic === "SERVICE" ? search.topic : "QUESTION";
@@ -38,7 +40,7 @@ async function NewMessage({ params, searchParams }: { params: Promise<{ token: s
                   ]
             }
             vessels={rent ? [] : vessels}
-            defaults={{ topic, vesselId: search.boat, subject: search.subject, company: search.company && isCompanySlug(search.company) ? search.company : undefined }}
+            defaults={{ topic, vesselId: search.boat, subject: search.subject, company: search.company && isCompanySlug(search.company) ? search.company : (brand ?? undefined) }}
           />
         </div>
       </div>

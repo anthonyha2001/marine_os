@@ -9,14 +9,14 @@ import { RENTAL_STATUS, RENTAL_TONE, rentalWhen, timeOf, balance, rentalUsd, che
 import { Badge, cardClass } from "@/components/ui";
 import Link from "next/link";
 import { PageHead } from "../_parts";
-import { appMeta } from "../../_app/meta";
+import { APP_META } from "../../_app/meta";
 import { Anchored, Loading } from "../../_app/motion";
 import { primaryButton } from "@/components/ui";
 
 // The customer's boat rentals (D-085): dates, what was booked, what is paid and the deposit. It is the home of the
 // Boat rentals interface (D-098): the next trip first, then the ones after it, then the past ones.
 
-export const metadata: Metadata = { ...appMeta("rent"), title: "Your trips" };
+export const metadata: Metadata = { ...APP_META, title: "Your trips" };
 
 const fmt = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const day = (s: string) => fmt.format(new Date(`${s}T00:00:00Z`));

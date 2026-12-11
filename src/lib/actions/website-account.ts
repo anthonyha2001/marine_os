@@ -10,6 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { salesTags } from "@/lib/data/sales";
 import { vesselsTag } from "@/lib/data/vessels";
 import { isCompanySlug } from "@/lib/permissions";
+import { appLink } from "@/lib/app-brand";
 import { tooMany, visitorHash } from "@/lib/visitor";
 
 // "My account" on the website: new customers create their account and enter their app straight
@@ -115,5 +116,5 @@ export async function createMyAccount(slug: string, _prev: AccountState, formDat
   if (d.boat) updateTag(vesselsTag);
   await rememberOnDevice(token);
   // The renters' door opens on the boats, every other one on My boat (D-098)
-  redirect(formData.get("for") === "rent" ? `/p/${token}/rent?welcome=1` : `/p/${token}?app=boat&welcome=1`);
+  redirect(appLink(formData.get("for") === "rent" ? `/p/${token}/rent?welcome=1` : `/p/${token}?app=boat&welcome=1`, slug)); // under the company they joined (D-100)
 }

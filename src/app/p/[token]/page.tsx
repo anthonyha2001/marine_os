@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { CalendarDays, FileText, Hammer, MessageCircle, Receipt, Sailboat, Wallet } from "lucide-react";
 import { homeInterface, interfaceHome } from "@/lib/app-interface";
 import { businessToday, dayFormat } from "@/lib/dates";
+import { appBrand } from "@/lib/data/app-brand";
 import { customerKinds, lastInterface, rentalInvoiceIds } from "@/lib/data/customer-interface";
 import { APPOINTMENT_STATUS, JOB_STAGES, jobStage, portalCustomer, portalHome } from "@/lib/data/portal";
 import { formatMoney, round2 } from "@/lib/money";
@@ -24,7 +25,7 @@ async function Home({ params, searchParams }: { params: Promise<{ token: string 
     const kinds = await customerKinds(customer.id);
     if (homeInterface(kinds, await lastInterface()) === "rent") redirect(interfaceHome(token, "rent", kinds.rent));
   }
-  const [data, rentalInvoices] = await Promise.all([portalHome(customer.id), rentalInvoiceIds(customer.id)]);
+  const [data, rentalInvoices, brand] = await Promise.all([portalHome(customer.id), rentalInvoiceIds(customer.id), appBrand()]);
   const base = `/p/${token}`;
   const today = businessToday();
   const open = data.invoices.filter((i) => i.balance > 0);
@@ -49,7 +50,7 @@ async function Home({ params, searchParams }: { params: Promise<{ token: string 
       <div className="rounded-2xl bg-navy px-5 py-6 text-white sm:px-7">
         <p className="text-sm text-white/70">{greeting},</p>
         <h1 className="mt-0.5 text-2xl font-semibold tracking-tight">{customer.contactName || customer.name}</h1>
-        <p className="mt-1 text-sm text-white/70">Everything about your boats with {COMPANIES["xpert-marine"].name} and {COMPANIES["eliche-radice"].name}, in one place.</p>
+        <p className="mt-1 text-sm text-white/70">Everything about your boats with {brand ? COMPANIES[brand].name : `${COMPANIES["xpert-marine"].name} and ${COMPANIES["eliche-radice"].name}`}, in one place.</p>
         <div className="mt-5 flex flex-wrap gap-2">
           <Link href={`${base}/appointments#book`} className={`${primaryButton} bg-white! text-navy! hover:bg-white/90!`}>
             <CalendarDays className="size-4" aria-hidden /> Book a service

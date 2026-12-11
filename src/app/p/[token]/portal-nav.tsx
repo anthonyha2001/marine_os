@@ -156,7 +156,7 @@ export function AppShell({ token, name, unread, kinds, home, last, children }: P
           </div>
         </div>
       )}
-      <InstallApp title={`Install ${INTERFACE_NAME[mode]}`} dismissKey="customer-app:install-dismissed" />
+      <InstallApp title="Install the app" dismissKey="customer-app:install-dismissed" />
     </div>
   );
 }

@@ -11,14 +11,14 @@ import { portalCustomer } from "@/lib/data/portal";
 import { customerTrip } from "@/lib/data/rentals";
 import { COMPANIES } from "@/lib/permissions";
 import { RENTAL_STATUS, RENTAL_TONE, balance, checkinWindow, rentalUsd as usd, rentalWhen, timeOf } from "@/lib/rentals";
-import { appMeta } from "../../../_app/meta";
+import { APP_META } from "../../../_app/meta";
 import { Loading } from "../../../_app/motion";
 import { ChangeForm, CheckInForm } from "../../../_app/trip-forms";
 
 // One trip in the customer app (D-091): when and where, what it costs, check-in, the boarding pass for the dock,
 // and a change or cancel request. Parts the company has not written (meeting point, rules) are left out.
 
-export const metadata: Metadata = { ...appMeta("rent"), title: "Your trip" };
+export const metadata: Metadata = { ...APP_META, title: "Your trip" };
 
 const fmt = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 const day = (s: string) => fmt.format(new Date(`${s}T00:00:00Z`));

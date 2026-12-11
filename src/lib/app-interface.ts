@@ -1,4 +1,4 @@
-// The customer app has two interfaces (D-098): "boat" for people whose boat we look after, "rent" for people who
+// The customer app has two interfaces (D-098, D-100): "boat" for people whose boat we look after, "rent" for people who
 // rent one of ours. Each has its own menu, home and look; a customer with both kinds of records gets a switch.
 
 export type AppInterface = "boat" | "rent";
