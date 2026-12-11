@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
+import { stepScroll, withLenis } from "./scroll-bus";
 
 gsap.registerPlugin(ScrollTrigger, SplitText);
 // The phone address bar showing or hiding must not re-measure pinned scenes mid-scroll.
@@ -48,18 +49,20 @@ export function HomeScenes() {
       });
       mm.add("(min-width: 1024px)", () => {
         heroScroll(true);
-        servicesScene(true);
+        const undoSteps = servicesScene(true);
         processScene();
         coastScene(1);
         finalScene(true);
+        return undoSteps;
       });
       // phones get the same scenes, sized for a phone screen
       mm.add("(max-width: 1023px)", () => {
         heroScroll(false);
-        servicesScene(false);
+        const undoSteps = servicesScene(false);
         processScene();
         coastScene(0.4);
         finalScene(false);
+        return undoSteps;
       });
       marqueeScene(ctx);
       ScrollTrigger.refresh();
@@ -122,7 +125,7 @@ export function HomeScenes() {
     }
 
     // services: the strip slides sideways while the section holds the screen; each photo drifts in its frame
-    function servicesScene(wide: boolean) {
+    function servicesScene(wide: boolean): (() => void) | undefined {
       const sec = $(".cx-services");
       if (!sec) return;
       const track = $(".cx-track", sec)!;
@@ -142,7 +145,13 @@ export function HomeScenes() {
           pin: true,
           invalidateOnRefresh: true,
           onUpdate: (self) => {
-            if (count) count.textContent = `${String(Math.min(total, Math.floor(self.progress * total) + 1)).padStart(2, "0")} / ${String(total).padStart(2, "0")}`;
+            if (!count) return;
+            // the card number is the last card whose left edge has reached the strip's start
+            const x = self.progress * distance();
+            const x0 = cards[0].offsetLeft;
+            const next = cards.findIndex((c) => c.offsetLeft - x0 > x + 8);
+            const now = self.progress > 0.995 || next < 0 ? total : next;
+            count.textContent = `${String(now).padStart(2, "0")} / ${String(total).padStart(2, "0")}`;
           },
         },
       });
@@ -153,6 +162,15 @@ export function HomeScenes() {
         gsap.from(c, { rotate: 3, y: 40, ease: "none", scrollTrigger: { trigger: c, containerAnimation: slide, start: "left 110%", end: "left 60%", scrub: true } });
       });
       gsap.from(cards.slice(0, 2), { y: 120, opacity: 0, duration: 1.4, ease: EXPO, stagger: 0.12, scrollTrigger: { trigger: sec, start: "top 70%" } });
+      // one scroll, one card: each wheel notch or swipe glides the strip to the next card and settles it
+      const st = slide.scrollTrigger!;
+      const stops = () => {
+        const d = distance();
+        const x0 = cards[0].offsetLeft;
+        const at = cards.map((c) => st.start + Math.min(1, Math.max(0, (c.offsetLeft - x0) / d)) * (st.end - st.start));
+        return at.filter((v, i) => i === 0 || v - at[i - 1] > 4);
+      };
+      return withLenis((lenis) => stepScroll(lenis, stops));
     }
 
     // process: held on screen; each step wipes its photograph over the last, the counter rolls, the bars fill

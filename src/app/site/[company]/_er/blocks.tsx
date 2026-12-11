@@ -8,7 +8,8 @@ import { BookingForm, ContactForm } from "../forms";
 import { whatsappLink } from "../site";
 import { Arrow } from "../_xm/chrome";
 import type { Photo } from "../_xm/photos";
-import { CountUp, Lightbox } from "./motion";
+import { CountUp } from "./motion";
+import { SnapGallery } from "./gallery";
 import { Button, Heading, Section, TitleLines, img, list, resolveLink, toneOf, videoSource } from "./parts";
 import { ER_PHOTOS, ER_SERVICE_PHOTOS, bannerPhoto } from "./photos";
 
@@ -359,7 +360,7 @@ function GalleryBlock({ d, ctx }: { d: Row; ctx: Ctx }) {
   return (
     <Section tone={d.tone}>
       <Heading eyebrow={d.eyebrow} title={d.title} intro={d.intro} />
-      <Lightbox items={items.map((g) => ({ src: img(g.imageId)!, title: g.title, caption: g.caption }))} />
+      <SnapGallery items={items.map((g) => ({ src: img(g.imageId)!, title: g.title, caption: g.caption }))} />
       {d.buttonLabel ? (
         <div className="er-btns" style={{ marginTop: 48 }} data-reveal="">
           <Button href={d.buttonLink} label={d.buttonLabel} variant="secondary" base={ctx.base} />

@@ -6,6 +6,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
 import Lenis from "lenis";
 import "lenis/dist/lenis.css";
+import { runGates, setLenis } from "./scroll-bus";
 
 gsap.registerPlugin(ScrollTrigger, SplitText);
 
@@ -72,13 +73,15 @@ export function XmMotion() {
     // ---------- smooth scroll ----------
     // syncTouch: a finger swipe glides and settles the same way the mouse wheel does, so phones get
     // the smooth scroll too (not only the browser's own touch scroll)
-    lenis = new Lenis({ lerp: 0.085, wheelMultiplier: 1, smoothWheel: true, syncTouch: true, syncTouchLerp: 0.075, touchInertiaExponent: 1.7 });
+    lenis = new Lenis({ lerp: 0.085, wheelMultiplier: 1, smoothWheel: true, syncTouch: true, syncTouchLerp: 0.075, touchInertiaExponent: 1.7, virtualScroll: runGates });
+    setLenis(lenis);
     lenis.on("scroll", ScrollTrigger.update);
     const tick = (t: number) => lenis!.raf(t * 1000);
     gsap.ticker.add(tick);
     gsap.ticker.lagSmoothing(0);
     off.push(() => {
       gsap.ticker.remove(tick);
+      setLenis(null);
       lenis?.destroy();
     });
     // in-page links glide (delegated, so links React renders later work too)

@@ -1,0 +1,119 @@
+import type Lenis from "lenis";
+import type { VirtualScrollData } from "lenis";
+
+// The site's one smooth-scroll instance (made in motion.tsx) and the scenes that want to steer it.
+// A "gate" sees every wheel / touch move before Lenis does; returning false means the gate handled it.
+
+type Gate = (d: VirtualScrollData) => boolean;
+let current: Lenis | null = null;
+const gates = new Set<Gate>();
+
+export function setLenis(l: Lenis | null) {
+  current = l;
+  if (l) window.dispatchEvent(new Event("cx:lenis"));
+}
+
+/** Runs fn with the Lenis instance now, or as soon as it exists. Returns an undo. */
+export function withLenis(fn: (l: Lenis) => void | (() => void)) {
+  let undo: void | (() => void);
+  if (current) undo = fn(current);
+  const late = () => current && (undo = fn(current));
+  if (!current) window.addEventListener("cx:lenis", late, { once: true });
+  return () => {
+    window.removeEventListener("cx:lenis", late);
+    if (undo) undo();
+  };
+}
+
+export const runGates = (d: VirtualScrollData) => {
+  for (const g of gates) if (!g(d)) return false;
+  return true;
+};
+
+const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+/**
+ * One gesture, one step: while the page is inside a scene that has stops (a photo strip, a gallery),
+ * each wheel notch, trackpad flick or finger swipe glides to the next or previous stop and settles there.
+ * Past the first or last stop the page scrolls on as usual. `stops` returns scroll positions, low to high.
+ */
+export function stepScroll(lenis: Lenis, stops: () => number[], { duration = 1.05 } = {}) {
+  let busy = false;
+  let lastT = 0;
+  let lastAbs = 0;
+  let touchUsed = false;
+  let touchAcc = 0;
+  let settle = 0;
+
+  const go = (y: number) => {
+    busy = true;
+    lenis.scrollTo(y, { duration, easing: ease, lock: true, force: true, onComplete: () => (busy = false) });
+  };
+
+  const gate: Gate = (d) => {
+    const dy = d.deltaY;
+    if (!dy) return true;
+    const p = stops();
+    if (p.length < 2) return true;
+    const y = lenis.scroll;
+    const dir = dy > 0 ? 1 : -1;
+    const near = innerHeight * 0.5;
+    const first = p[0];
+    const last = p[p.length - 1];
+    const inside = y > first - 2 && y < last + 2;
+    const before = dir > 0 && y <= first - 2 && y > first - near;
+    const after = dir < 0 && y >= last + 2 && y < last + near;
+    if (!inside && !before && !after) return true;
+    if (busy) return false;
+
+    const isTouch = d.event.type.startsWith("touch");
+    if (isTouch) {
+      if (touchUsed) return false;
+      touchAcc += dy;
+      if (Math.abs(touchAcc) < 14) return false;
+    } else {
+      // a trackpad keeps sending a fading tail after one flick: only a new push counts
+      const now = performance.now();
+      const fresh = now - lastT > 180 || Math.abs(dy) > lastAbs * 1.6 + 4;
+      lastT = now;
+      lastAbs = Math.abs(dy);
+      if (!fresh) return false;
+    }
+
+    let target: number | undefined;
+    if (before) target = first;
+    else if (after) target = last;
+    else target = dir > 0 ? p.find((v) => v > y + 2) : [...p].reverse().find((v) => v < y - 2);
+    if (target === undefined) return true; // past the last stop: carry on down (or up) the page
+    if (isTouch) touchUsed = true;
+    go(target);
+    return false;
+  };
+
+  // a scroll that stops between two stops (scrollbar, keys, a long fling into the scene) settles on the nearest
+  const onScroll = () => {
+    window.clearTimeout(settle);
+    if (busy) return;
+    settle = window.setTimeout(() => {
+      const p = stops();
+      const y = lenis.scroll;
+      if (busy || p.length < 2 || y < p[0] - 2 || y > p[p.length - 1] + 2) return;
+      const nearest = p.reduce((a, b) => (Math.abs(b - y) < Math.abs(a - y) ? b : a));
+      if (Math.abs(nearest - y) > 2) go(nearest);
+    }, 160);
+  };
+  const onTouchStart = () => {
+    touchUsed = false;
+    touchAcc = 0;
+  };
+
+  gates.add(gate);
+  const offScroll = lenis.on("scroll", onScroll);
+  window.addEventListener("touchstart", onTouchStart, { passive: true });
+  return () => {
+    gates.delete(gate);
+    offScroll();
+    window.removeEventListener("touchstart", onTouchStart);
+    window.clearTimeout(settle);
+  };
+}

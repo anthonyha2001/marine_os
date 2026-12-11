@@ -7,6 +7,7 @@ import { publicFleet } from "@/lib/data/rentals";
 import { siteContext } from "../site";
 import { ER_PHOTOS } from "../_er/photos";
 import { ErScenes } from "../_er/scenes";
+import { XM_VARS } from "../_er/xm-vars";
 import { RentalBoard } from "./board";
 import "../_er/er-cinema.css";
 import "./rentals.css";
@@ -16,7 +17,6 @@ import "./rentals.css";
 
 export const metadata: Metadata = { title: "Boat rental" };
 
-const XM_VARS = { "--er-navy": "var(--bg)", "--er-cream": "var(--paper)", "--er-ink": "var(--paper-ink)", "--er-heading": "var(--sans)" } as React.CSSProperties;
 
 async function Rentals({ params }: { params: Promise<{ company: string }> }) {
   await connection(); // "taken" and "tomorrow" depend on today, read per request (before the session check too)
