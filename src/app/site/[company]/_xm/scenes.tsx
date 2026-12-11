@@ -87,24 +87,20 @@ export function HomeScenes() {
       }
     }
 
-    // hero on scroll. Wide screens: held, the words clear out fast, then the photo is framed like a film still.
-    // Phones: no hold and no frame; the photo drifts slower than the page and the words simply scroll away.
+    // hero on scroll: no hold. From the first scroll the words clear out and the photo frames down into a
+    // rounded still as the hero moves up, the same on phones and wide screens.
     function heroScroll(wide: boolean) {
       const hero = $(".cx-hero");
       if (!hero) return;
       const media = $(".cx-hero__media", hero)!;
       const img = $(".cx-hero__img", hero)!;
-      const content = $(".cx-hero__content", hero)!;
-      if (!wide) {
-        gsap.to(img, { yPercent: 12, ease: "none", scrollTrigger: { trigger: hero, start: "top top", end: "bottom top", scrub: true } });
-        return;
-      }
+      const inset = wide ? "inset(9% 7% 9% 7% round 32px)" : "inset(6% 5% 6% 5% round 24px)";
       gsap
-        .timeline({ scrollTrigger: { trigger: hero, start: "top top", end: "+=90%", scrub: true, pin: true, pinSpacing: true } })
-        .to(content, { yPercent: -30, opacity: 0, duration: 0.3, ease: "power2.in" }, 0)
+        .timeline({ scrollTrigger: { trigger: hero, start: "top top", end: "bottom top", scrub: true } })
+        .to($(".cx-hero__content", hero), { yPercent: -30, opacity: 0, duration: 0.35, ease: "power2.in" }, 0)
         .to($(".cx-hero__meta", hero), { opacity: 0, duration: 0.2 }, 0)
-        .fromTo(media, { clipPath: "inset(0% 0% 0% 0% round 0px)" }, { clipPath: "inset(9% 7% 9% 7% round 32px)", duration: 1, ease: "none" }, 0.1)
-        .to(img, { scale: 1.18, duration: 1.1, ease: "none" }, 0);
+        .fromTo(media, { clipPath: "inset(0% 0% 0% 0% round 0px)" }, { clipPath: inset, duration: 1, ease: "none" }, 0)
+        .to(img, { scale: 1.18, yPercent: 8, duration: 1, ease: "none" }, 0);
     }
 
     // statement: each word lights up as it passes, the small photographs open inside the sentence
