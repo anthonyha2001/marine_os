@@ -204,7 +204,7 @@ export function HomeScenes() {
       const sec = $(".cx-about");
       if (!sec) return;
       const media = $(".cx-about__media", sec)!;
-      gsap.fromTo(media, { clipPath: "inset(100% 0% 0% 0% round 28px)" }, { clipPath: "inset(0% 0% 0% 0% round 28px)", duration: 1.6, ease: "expo.inOut", scrollTrigger: { trigger: media, start: "top 80%" } });
+      gsap.fromTo(media, { clipPath: "inset(100% 0% 0% 0% round 28px)" }, { clipPath: "inset(0% 0% 0% 0% round 28px)", duration: 1.6, ease: "expo.inOut", scrollTrigger: { trigger: media, start: "top 95%" } });
       gsap.fromTo($("img", media), { yPercent: -8, scale: 1.25 }, { yPercent: 8, scale: 1, ease: "none", scrollTrigger: { trigger: sec, start: "top bottom", end: "bottom top", scrub: true } });
       $$(".cx-hl li", sec).forEach((li, i) => {
         const st = { trigger: li, start: "top 88%" };

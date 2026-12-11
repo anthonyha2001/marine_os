@@ -313,6 +313,9 @@ html.cx-js:not(.cx-safe) [data-hero-in] { visibility: hidden; }
 
 /* ---------- tablet and phone ---------- */
 @media (max-width: 1023px) {
+  .cx-marquee { padding: 40px 0; }
+  .cx-about { padding: 64px 0 96px; }
+  .cx-statement { padding: 96px 0; }
   .cx-nav, .cx-header__actions .cx-link, .cx-header__actions .cx-btn { display: none; }
   .cx-burger { display: block; }
   .cx-header__actions { margin-left: auto; }
